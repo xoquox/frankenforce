@@ -158,6 +158,8 @@ nix-shell --run 'python3 tools/benchmark.py --resolution 1280x720'
 nix-shell --run 'python3 tools/benchmark.py --profile low --resolution 640x480'
 ```
 
+Der X11-Fokustest prüft Spielstart, Tastatureingaben, Fokusverlust und Fortsetzen auf einem isolierten Xvfb-/Openbox-Desktop. Er verwendet synthetisches Gelände und benötigt keine Geodaten.
+
 Der SDL-Front-End-Test bedient die echten Menüs, startet eine Mission mit Ausrüstung, speichert und lädt Einstellungen, prüft die weiterlaufende Simulation im Menü und tritt einem LAN-Host über das Multiplayer-Menü bei.
 
 C-Tests prüfen Bewegung, Missionsabschluss, Treffer, Nachladen, Respawn, Sichtdeckung, genaue Hausumrisse, Projektion, vorderes Gelände vor Hauswänden, Nah-Clipping und Netzwerkformat. Python-Geometrietests prüfen konkave Grundrisse und geschlossene Satteldächer. OSM-Tests prüfen umgekehrte und ungeordnete Polygonränder, Innenringe, Inseln, unvollständige Grenzen und die tatsächlich gespeicherte nördliche Waldfläche. Scope-Tests prüfen Eingaben, feine Mausbewegung, tatsächliche Vergrößerung der Hausprojektion und den Erhalt der Vergrößerung beim Auflösungswechsel. Der UDP-Test startet einen Server und zwei getrennte C-Clients und prüft Bewegung, gemeinsamen Zustand und Ablehnung falscher Karten sowie veralteter/abgeschnittener Eingaben oder falscher UDP-Absender.

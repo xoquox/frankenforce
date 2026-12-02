@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "92bac2320f602a76fd8675b2b75e935593e87bd74215fba01b25f5dbfef58d2b"
+      "sha256": "fd2184eb191bcff6ab9dc3a67aaf96465f3587080565cab16c99cd9697a7ab99"
     },
     {
       "path": "AGENTS.md",
@@ -44,7 +44,7 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "97ad9037a2f6246b0476e991030b464cca601bc828794cda9cdf9f689bc86d02"
+      "sha256": "0274bf93e34a5a359165af1ab5179314df3ad9d582bc6341be15cc449e0f122b"
     },
     {
       "path": ".gitignore",
@@ -68,7 +68,7 @@
     },
     {
       "path": "src/main.c",
-      "sha256": "50f6efbaf86ea9274b3daa5536283073015ae80dbb47d4419ef3403eba88c1bf"
+      "sha256": "e5ceeb02bd2d827a152d6fc31fd5f1a0d11c97e96cbaa3288fc10092f6dfb201"
     },
     {
       "path": "src/menu.c",
@@ -108,7 +108,7 @@
     },
     {
       "path": "src/video.c",
-      "sha256": "f679a4db25896e6fbbe3f5901d6f46de8c3c1b276060ee6e1255caf54646e3c4"
+      "sha256": "c74b20cfa597da2735863190fad80a47e4bc3e9e7d12dd8ce1265bb3a88bf44a"
     },
     {
       "path": "src/video.h",
@@ -156,11 +156,15 @@
     },
     {
       "path": "tests/platform_test.c",
-      "sha256": "15d3a16e647e3846394ca6f1c96140f288d241570165aa313a5672f00a0d4cda"
+      "sha256": "3f2bd2ad12b57948270e61126e8e2f9b7684a912a2dc16b40072ea3b389a0ac3"
     },
     {
       "path": "tests/wine_interop.py",
       "sha256": "38ecf44a9a74403d156161c410da226731523d863611e136adabd8436284ed4b"
+    },
+    {
+      "path": "tests/x11_focus.py",
+      "sha256": "3e257fc31093fb812608797046e3dc25000dd2717c350970f6e63352ef9c4f54"
     },
     {
       "path": "scripts/build-sdl12.py",
@@ -192,7 +196,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "48d3d54d00d339d32f8887377d835a13bda40b825db7e5c9067b736b7fe0efec"
+      "sha256": "ebcbf41ddb6fc91c02c29467337f7a42690bc8d9dd5fe0212d6347ba3a3aa150"
     }
   ]
 }

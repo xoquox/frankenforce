@@ -114,6 +114,9 @@ WINEPREFIX=/pfad/zum/testpraefix python3 tests/wine_interop.py
 Die Plattformtests verwenden echte SDL-1.2-Ereignisse und prüfen Texteingabe,
 Mausrad, Fokuswechsel, Ereigniswarteschlange, Fenstergröße, Skalierung auf eine
 16-Bit-Oberfläche, Zeitmessung und das Ersetzen vorhandener Einstellungen.
+`tests/x11_focus.py` prüft auf einem isolierten Xvfb-/Openbox-Desktop den
+Spielstart, echte Tastatureingaben, tatsächlichen Fokusverlust und Fortsetzen.
+Die Testkarte besteht aus synthetischem Gelände ohne externe Geodaten.
 Der Wine-Test prüft POSIX-Host/Win32-Client und Win32-Host/POSIX-Client einschließlich
 Host-Mission, Ausrüstung, Bewegung und Abmeldung. Die GitHub-CI baut native SDL 1.2
 für Linux-Tests und eine Windows-PE32-Datei; sie lädt keine geografische Karte.

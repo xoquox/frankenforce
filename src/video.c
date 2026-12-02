@@ -195,7 +195,11 @@ int ff_poll_event(FFEvent *out) {
       out->data.button.y = e.button.y;
       return 1;
     case SDL_ACTIVEEVENT:
-      if ((e.active.state & SDL_APPINPUTFOCUS) && !e.active.gain) {
+      /* Grabbing the keyboard can queue FocusOut followed by FocusIn.
+       * SDL_PollEvent has already pumped both, so use the current focus state.
+       */
+      if ((e.active.state & SDL_APPINPUTFOCUS) && !e.active.gain &&
+          !(SDL_GetAppState() & SDL_APPINPUTFOCUS)) {
         out->type = FF_WINDOWEVENT;
         out->data.window.event = FF_FOCUS_LOST;
         return 1;

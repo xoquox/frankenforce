@@ -50,8 +50,14 @@ int main(int argc, char **argv) {
   native.type = SDL_ACTIVEEVENT;
   native.active.state = SDL_APPINPUTFOCUS;
   native.active.gain = 0;
-  CHECK(raw(&native, &e) && e.type == FF_WINDOWEVENT &&
-        e.data.window.event == FF_FOCUS_LOST);
+  /* SDL_PushEvent does not change SDL's native focus state. */
+  int focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
+  int delivered = raw(&native, &e);
+  if (focused)
+    CHECK(!delivered);
+  else
+    CHECK(delivered && e.type == FF_WINDOWEVENT &&
+          e.data.window.event == FF_FOCUS_LOST);
   e.type = FF_MOUSEMOTION;
   CHECK(ff_push_event(&e) == 1);
   e.type = FF_QUIT;

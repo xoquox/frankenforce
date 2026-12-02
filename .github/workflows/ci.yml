@@ -10,11 +10,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev python3
+        run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev python3 libx11-dev libxext-dev libxrandr-dev libxrender-dev xvfb xauth openbox xdotool
       - name: Build native SDL 1.2
-        run: python3 scripts/build-sdl12.py --dummy-only
+        run: python3 scripts/build-sdl12.py
       - name: Build CPU renderer and test SDL 1.2 integration
         run: make all test-platform SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+      - name: Real X11 start, focus loss and resume regression
+        run: python3 tests/x11_focus.py
       - name: Geometry and OSM topology tests
         run: |
           python3 tests/geometry_test.py

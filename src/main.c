@@ -1099,7 +1099,8 @@ int main(int argc, char **argv) {
                                            sizeof(float))
                                     : 0),
           v->w, v->h);
-      fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d", v->zoom, peak_players);
+      fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d,\"mouse_captured\":%s",
+              v->zoom, peak_players, app.captured ? "true" : "false");
       fprintf(f,
               ",\"terrain_ms\":%.3f,\"building_ms\":%.3f,\"sprite_ms\":%.3f,"
               "\"ui_ms\":%.3f",
