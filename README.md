@@ -1,6 +1,6 @@
 # Frankenforce
 
-Ein kleiner taktischer First-Person-Prototyp in C, dessen einzige gestalterische Vorlage das frühe **Delta Force** ist. Der Spieltitel ist **Frankenforce**. `delta-craft` bleibt als Projektordner und kompatibler Programm-Alias erhalten. Es gibt keine Minecraft-Gestaltung, Blockbau- oder Crafting-Mechanik. Code, HUD, Waffenzeichnung und Sprites sind eigene Arbeiten, keine Originaldateien von Delta Force.
+Ein kleiner taktischer First-Person-Prototyp in C, dessen einzige gestalterische Vorlage das frühe **Delta Force** ist. Der Spieltitel ist **Frankenforce**. Code, HUD, Waffenzeichnung und Sprites sind eigene Arbeiten, keine Originaldateien von Delta Force.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 
