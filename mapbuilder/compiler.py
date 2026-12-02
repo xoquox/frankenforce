@@ -308,6 +308,9 @@ def build(tiles):
     for coords in garden_walls:
         parts=wall_segments(coords,ground,height=.85,width=.3,gate=0)
         detailed.extend(parts);wall_count+=len(parts);garden_wall_sections+=len(parts)
+    from .parking import layout as parking_layout
+    parked = parking_layout(street_geometry,garden_houses,detailed,garden_plants,kind,CELL,ground)
+    detailed.extend(parked)
     # Deterministic forest sprites and occasional trees on open ground; no trees in roads/houses/water.
     trees=[]
     for y in range(3,N-3,4):
@@ -324,7 +327,7 @@ def build(tiles):
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP009',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP010',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -339,16 +342,16 @@ def build(tiles):
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP009','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP010','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
       'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
-      'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
+      'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'parked_vehicles':len(parked),'trees':len(trees),'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
       'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'stettfeld-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
-      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and low open garden walls are inferred; garden walls do not represent surveyed parcel boundaries.'}
+      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and low open garden walls are inferred; garden walls do not represent surveyed parcel boundaries. Parked vehicles are inferred decoration, not surveyed traffic.'}
 
     manifest_tmp=ROOT/'data/sources.json.tmp'
     manifest_tmp.write_text(json.dumps(manifest,indent=2)+'\n')

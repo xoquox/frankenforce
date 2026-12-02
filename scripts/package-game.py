@@ -24,6 +24,7 @@ def package(platform, output, sdl_source=None):
         files=[(binary,'frankenforce.exe'),(ROOT/'run.bat','run.bat'),(ROOT/'build/windows/SDL.dll','SDL.dll'),(sdl_source,'licenses/SDL-1.2.15.tar.gz')]
     else:
         files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
+    files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
     files += [(mapfile,'data/stettfeld.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
               (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
     files += [(p,'licenses/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]

@@ -1,6 +1,9 @@
 Frankenforce
 Copyright (c) 2026 Christian Ehehalt and Frankenforce contributors
-Own source code: MIT (LICENSE). Data are excluded from this software license.
+Own source code and original vehicle artwork: MIT (LICENSE).
+Weapon and soldier images: original AI-generated artwork, offered under MIT to
+the extent rights apply; provenance and prompts: assets/art/PROMPTS.md.
+Geographic data are excluded from this software/artwork license.
 
 PREPARED MAP DATA SOURCES
 
@@ -10,7 +13,8 @@ Open Data Commons Open Database License (ODbL) 1.0
 https://opendatacommons.org/licenses/odbl/1-0/
 Modified: regional extraction, coordinate conversion, multipolygon assembly,
 land-cover/road rasterization, CPU road strips, building geometry and usage
-profiles, mapped walls and benches, inferred cemetery decoration and vegetation.
+profiles, mapped walls and benches, inferred cemetery decoration, vegetation
+and parked vehicles.
 
 Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 (Daten verändert), Lizenz: CC BY 4.0.

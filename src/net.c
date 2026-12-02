@@ -145,7 +145,8 @@ static void pack_snapshot(uint8_t *p) {
     put(p + 24, (uint32_t)a->ammo | ((uint32_t)a->active << 8) |
                     ((a->flash > 0u ? 1u : 0u) << 9) |
                     ((a->hit > 0 ? 1u : 0u) << 10) |
-                    ((uint32_t)a->weapon << 11) | ((uint32_t)a->kit << 13));
+                    ((uint32_t)a->weapon << 11) | ((uint32_t)a->kit << 13) |
+                    ((a->speed > .15f ? 1u : 0u) << 15));
     put(p + 28, (uint32_t)a->kills);
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
                     ((uint32_t)(clampf(a->respawn, 0, 60) * 1000) << 16));
@@ -168,6 +169,7 @@ static void unpack_snapshot(const uint8_t *p) {
     a->pitch = unfixed(p + 16, 10000);
     a->hp = unfixed(p + 20, 100);
     uint32_t b = get(p + 24);
+    a->speed = (b & (1u << 15)) ? 1.6f : 0;
     a->ammo = (int)(b & 255);
     a->active = (b >> 8) & 1;
     a->weapon = (b >> 11) & 3;
@@ -378,13 +380,17 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
+  game.actors[PLAYERS].speed = 1.6f;
+  game.actors[PLAYERS + 1].speed = 0;
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
   int fail = fabsf(game.actors[PLAYERS].x - before.actors[PLAYERS].x) > .011f ||
              game.actors[PLAYERS].ammo != before.actors[PLAYERS].ammo ||
              game.actors[PLAYERS].weapon != before.actors[PLAYERS].weapon ||
-             game.actors[PLAYERS].kit != before.actors[PLAYERS].kit;
+             game.actors[PLAYERS].kit != before.actors[PLAYERS].kit ||
+             game.actors[PLAYERS].speed < .15f ||
+             game.actors[PLAYERS + 1].speed != 0;
   game = before;
   return fail;
 }

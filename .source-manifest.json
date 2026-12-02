@@ -8,19 +8,19 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "12fac99c298c57b9080e5dd3fc8a31e176a8c723ea7a857d1df0062db899a82f"
+      "sha256": "7025e1696974607615afb1012560da0d48f3d7413134f0d6d895aa50d340b349"
     },
     {
       "path": "NOTICE",
-      "sha256": "d6ec4d75d633785f3cd2383a542c2d36e5f68ad0a1b7abf3e9c74bf945020e2b"
+      "sha256": "61253fa8649c16e0833f9a18770255f72e443005cd0a3a9fdaeb292c26c09fb2"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "8de711d6be33e8f59cc860ad77528b3ebd1988c0740c4f99eecd444788277fff"
+      "sha256": "1081f66ca394b302a05e1a0b6fa98beb9deab11b4ca9e959045055e83a34b0fb"
     },
     {
       "path": "README.md",
-      "sha256": "2b60a641e2c19d8eaed9ea6b287cdbf64e62b536d5190e124304ebcf582ce0d5"
+      "sha256": "b7cc106d812b139da22b62094e270784c669c464bb4ccb5ac8c9b504364df8e4"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "54b44fe87f8ab74b059a38239824c96eb0ffd7fee0a46d141d87a09d26ee14ce"
+      "sha256": "82f1963e33f0f25749506b98d1fc574e9191d901b282b9c4f6b61dff22199e92"
     },
     {
       "path": "shell.nix",
@@ -44,7 +44,7 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "0274bf93e34a5a359165af1ab5179314df3ad9d582bc6341be15cc449e0f122b"
+      "sha256": "af3b24f1ab5f437c59b1f2973b254318e6fbbac76604d6eac766c0dad763ad54"
     },
     {
       "path": ".gitignore",
@@ -56,19 +56,55 @@
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "47d53dea3fc800cde116c241112c111dd3e03f2f1752246adc3fb1840de59e17"
+      "sha256": "ba8ebf37e5db87276a30e41f5f95eaca240a07f1549b04de7dfa4d14a13b3124"
     },
     {
       "path": "data/forest-benchmark.json",
       "sha256": "bdb33f3be3a203eac204615ab2a73bfb7a39eb81c986721241a93e00f684cfc8"
     },
     {
+      "path": "assets/visuals.ffz",
+      "sha256": "0fcc4f8b1caed84a80c7a4876f15efc9b0f7c72eadcf0a4ddceb4edd07aff6c1"
+    },
+    {
+      "path": "assets/art/PROMPTS.md",
+      "sha256": "f053b698b97d2dcde6521108ffd5c4a3a4fdd459d32229fb71b82cf414c45609"
+    },
+    {
+      "path": "assets/art/soldier-idle.png",
+      "sha256": "34f5e6d397917cc39703395a8830fb3bdb410d129630fa09c803db23d6a6b119"
+    },
+    {
+      "path": "assets/art/soldier-walk-left.png",
+      "sha256": "d80e12917913f9f8cab6c86810d82a3ebf3297f19d86b4ac565d96e8b4808948"
+    },
+    {
+      "path": "assets/art/soldier-walk-right.png",
+      "sha256": "65a847a468dc746610ec3f79bb0fb750b7cfbe5c27728d5cedd3910c74e1441e"
+    },
+    {
+      "path": "assets/art/vehicles-preview.png",
+      "sha256": "3aa9dc0d194e376a220783860de07e4e74a8576dfecbefa5e7718f2d893dbfc7"
+    },
+    {
+      "path": "assets/art/weapon-assault.png",
+      "sha256": "81a8e33d953c23b1258224bc44bd5a147b6f4140c3307c77483deff21e4bc8ce"
+    },
+    {
+      "path": "assets/art/weapon-smg.png",
+      "sha256": "c9355744ef3b71a6ac977c56bc804f69f91cf39fb70ffab329a74ebd599a1ff3"
+    },
+    {
+      "path": "assets/art/weapon-sniper.png",
+      "sha256": "b868eed12eabe9b285b993bc9f784c824ea9595912cac32c3745b90ab5e550ba"
+    },
+    {
       "path": "src/game.h",
-      "sha256": "371fc11591c766d85b38f7ce0432ea5e7dcc476f5021b20fdea567d115d0e642"
+      "sha256": "abc9d6ba9b2cbc8f953cdc66e167cf00b62081ef24d9e9d8edc78650229675b2"
     },
     {
       "path": "src/main.c",
-      "sha256": "2d2c0d77df8862e962e7ca7fc0a042374e3e69dc8b2781d592b89a5520f8deeb"
+      "sha256": "2b6aafc3d3e1e96b42e489825fb2f22a10cb76676342b10909f23259b40a5da2"
     },
     {
       "path": "src/menu.c",
@@ -80,7 +116,7 @@
     },
     {
       "path": "src/net.c",
-      "sha256": "6abdf9711cebb365f7a6d4694aaa7b71f3a8cf2caef73b471e58fa677e9f70b9"
+      "sha256": "e89467d2ffc51b97d0b8a72638ac17fd8eea63fc8b97162327bb8ab2a5e1a3e0"
     },
     {
       "path": "src/platform.c",
@@ -92,7 +128,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "3cab5bad63f2f39780064574cd562f4a86cf886178c31338729e673aebdebf3a"
+      "sha256": "bc41bdddfa42e1f7da88295d558af2fba2d01189435ab3099df7c67c7c14e1f1"
     },
     {
       "path": "src/types.h",
@@ -115,8 +151,16 @@
       "sha256": "3b0ef3d5ed1a7c76dfdafb458f2933c2a26ad132de072f3d596e7962a07b8cf2"
     },
     {
+      "path": "src/visuals.c",
+      "sha256": "38b8905159d797c9a6135e5c68a0411e2c4d155ef47975fe7cd6e760363a0fc6"
+    },
+    {
+      "path": "src/visuals.h",
+      "sha256": "1a389ba52906e9d989b5ca09b4a8197cc1c62f1ffbbb9fce4132649fe94e2582"
+    },
+    {
       "path": "src/world.c",
-      "sha256": "feaab6777bee7248a04ac1ff842c298e77686342c21ef53c5b0af372efd1eec1"
+      "sha256": "7161a6dceadd01f86c9447601cf573ac5c51c1923ca61de8fb5cecc387e39192"
     },
     {
       "path": "tools/benchmark.py",
@@ -141,6 +185,10 @@
     {
       "path": "tests/osm_test.py",
       "sha256": "72cf11360553a14c3f859ded58aecfffe2db349e19971228063b461101dbb635"
+    },
+    {
+      "path": "tests/parking_test.py",
+      "sha256": "ade8d13ed165a7a1ce492a7be55feac6654f66636fe8a36e31cf5037821b1fd1"
     },
     {
       "path": "tests/platform_test.c",
@@ -168,19 +216,19 @@
     },
     {
       "path": "scripts/build-windows.py",
-      "sha256": "4379f332b8433583e86aa266882d0ee6b613c503207f2b0eb843250ca4ce3e90"
+      "sha256": "e1b22a681c9579a439cc48f1f4659175d794a2b7456f0025ef86f4de179509e3"
     },
     {
       "path": "scripts/package-game.py",
-      "sha256": "41e68e8120a55a57f37e3105bea1e8f0e09ab3542c78e92dfc82d6f2ed1a97ce"
+      "sha256": "405c53002b96aec5cfa96fadf74ca5cc55cf915016ec4a5da5e3c6b88f4cc5ea"
     },
     {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "5c69124863e59bb995eb1baaa6500eae5becf8c10d2040b80cf12bff96ef8149"
+      "sha256": "b22967b6034a116a2274d1b354ebb4d667994fa8302a47bf2033581e3f6a620c"
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "bb26541457802a916bc632f7ac2be129679a29c607f7038a852b96453534672c"
+      "sha256": "f2d3c4c6f93d30da6c5daa84bb12424e08ceb310bce57c36bd8a05d719b5df9c"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -192,7 +240,7 @@
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "21dbb3d38b1e840613fd50161da174117e1b623941325e19b4a20e47d190c739"
+      "sha256": "027825bb7a0dedf156dabb8603977e680bafd0a7695ac212a3ba94d7ba22565e"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
@@ -211,8 +259,12 @@
       "sha256": "6065b957ba4ece7e6707360fb1943849fffbcae72427c382ef97c751bc9761a6"
     },
     {
+      "path": "mapbuilder/parking.py",
+      "sha256": "addafd9953a1ddda58bdbe2f7ac2ad2cb9462b5cf581a61e634f91c7bd7137bf"
+    },
+    {
       "path": "mapbuilder/shell.nix",
-      "sha256": "52c76624a109aeed51f6f3b58927adc502d382b740316a121cbf6e9bec1607b7"
+      "sha256": "a8d0fc03bea06fe6315ad9ea5d3a9c330dddea5b8d15cd6f3ffb20c4bea6d918"
     },
     {
       "path": "mapbuilder/survey.py",
@@ -221,6 +273,10 @@
     {
       "path": "mapbuilder/village.py",
       "sha256": "0ade05347c0e3f377196dc1a1a779b991ae356ccebc7a130b57220b5bd1ced06"
+    },
+    {
+      "path": "mapbuilder/visuals.py",
+      "sha256": "f3694903fc285de6e9a2a79f7dc59be995bbaa7dc893122288f1ee214232d529"
     },
     {
       "path": "LICENSES/CC-BY-4.0.txt",
@@ -244,7 +300,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "75e374a1e4603a0f407eb9cc33919beab5c4b897b1ad1ec6938a12289efcaf37"
+      "sha256": "d78dd4c1afcd39bfbd5142b08023253f1dd7570b12a7b7e3d094cb88e40b1264"
     }
   ]
 }

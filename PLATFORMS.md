@@ -4,6 +4,9 @@ Frankenforce verwendet eine SDL-1.2-Anbindung für Software-Fenster, Eingaben un
 Pixel-Ausgabe. Der C99-Spielkern, das Kartenformat und das UDP-Protokoll FFN4 sind
 plattformübergreifend. Geodaten werden auf einem Importrechner aufbereitet; Python
 und GIS-Bibliotheken sind keine Laufzeitabhängigkeiten des Spiels.
+Vorbereitete Sprite-Grafiken liegen unter `assets/visuals.ffz`; die Laufzeit
+liest sie mit zlib, ohne PNG-Bibliothek. Pixelwerte werden explizit aus
+Little-Endian konvertiert; die PowerPC-Laufzeit bleibt ungeprüft.
 
 | Ziel | Systemanbindung | Nachgewiesener Stand |
 |---|---|---|
@@ -66,7 +69,7 @@ Eine Prüfung verwirft häufige jüngere API-/Runtime-Abhängigkeiten; sie ist k
 vollständige Prüfung sämtlicher System-DLL-Exporte von Windows 2000.
 
 Im Programmverzeichnis wird eine passende lokale Karte unter `data/stettfeld.dcm.gz`
-benötigt. `run.bat` startet aus diesem Verzeichnis und wählt SDLs Software-Treiber
+sowie `assets/visuals.ffz` benötigt. `run.bat` startet aus diesem Verzeichnis und wählt SDLs Software-Treiber
 `windib`. Die SDL-Hauptfunktion schreibt Ausgaben nach `stdout.txt`/`stderr.txt`
 neben der EXE. Einstellungen liegen unter `%APPDATA%/Frankenforce/settings.cfg`,
 sonst in `Frankenforce.cfg` neben dem Startverzeichnis.

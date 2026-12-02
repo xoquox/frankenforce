@@ -54,7 +54,7 @@ def build(prefix, jobs):
         run(['make', '-j' + str(jobs), 'libz.a'], cwd=zlib, env=env)
     out = ROOT / 'build' / 'windows'
     out.mkdir(parents=True, exist_ok=True)
-    sources = ['main', 'world', 'net', 'render', 'menu', 'platform', 'udp', 'video']
+    sources = ['main', 'world', 'net', 'render', 'menu', 'platform', 'udp', 'video', 'visuals']
     run([compiler, '-std=c99', '-O2', '-Wall', '-Wextra', '-pedantic',
          '-D_WIN32_WINNT=0x0500', '-DWINVER=0x0500', '-D__USE_MINGW_ANSI_STDIO=1',
          '-I' + str(sdl / 'include' / 'SDL'), '-I' + str(zlib),

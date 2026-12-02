@@ -234,12 +234,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8))) {
-    fprintf(stderr, "Karte benoetigt DCMAP005/006/007/008/009. Vorgefertigtes Kartenpaket fehlt.\n");
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8))) {
+    fprintf(stderr, "Ungueltige Karte. Ein passendes vorgefertigtes Kartenpaket wird benoetigt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -313,7 +313,7 @@ bool map_load(const char *path) {
     b->color = le32(header + 28);
     b->variant = le32(header + 32);
     if (!surveyed_format) b->variant &= ~SURVEYED_GEOMETRY;
-    if (BUILDING_STYLE(b) > PROP) { ok = false; break; }
+    if (BUILDING_STYLE(b) > VEHICLE) { ok = false; break; }
     b->point_count = le32(header + 36);
     b->face_count = le32(header + 40);
     if (!isfinite(b->base) || !isfinite(b->eaves) || !isfinite(b->rise) ||
@@ -641,6 +641,7 @@ static void shoot(int id) {
     damage(target, id, id < PLAYERS ? weapons[a->weapon].damage : 8);
 }
 static void movement(Actor *a, float dt) {
+  float start_x = a->x, start_z = a->z;
   float f = a->input.forward, s = a->input.strafe, len = hypotf(f, s);
   if (len > 1) {
     f /= len;
@@ -656,6 +657,7 @@ static void movement(Actor *a, float dt) {
   if (walkable(a->x, nz) && walkable(a->x, nz + copysignf(.45f, dz)) &&
       fabsf(ground_at(a->x, nz) - old) < .9f)
     a->z = nz;
+  a->speed = hypotf(a->x-start_x,a->z-start_z) / dt;
   float floor = ground_at(a->x, a->z) + 1.75f;
   if ((a->input.buttons & JUMP) && a->y <= floor + .03f)
     a->vy = 4.2f;
@@ -713,8 +715,25 @@ void game_step(float dt) {
           a->cooldown = 1.5f + (i % 3) * .35f;
         }
       } else {
-        a->yaw += dt * .10f;
-        a->input.forward = .12f;
+        a->patrol_wait -= dt;
+        float distance = hypotf(a->goal_x-a->x,a->goal_z-a->z);
+        if (a->patrol_wait <= 0 || distance < 1.2f) {
+          Objective *o = &game.objectives[(i-PLAYERS)/3];
+          float angle = (a->patrol_point++ * 2.4f) + i * 1.7f;
+          a->goal_x = o->x + sinf(angle) * (9 + i%3*4);
+          a->goal_z = o->z + cosf(angle) * (9 + i%3*4);
+          free_spot(&a->goal_x,&a->goal_z);
+          a->patrol_wait = 10;
+        }
+        a->yaw = atan2f(a->goal_x-a->x,a->goal_z-a->z);
+        a->pitch = 0;
+        a->input.forward = .38f;
+      }
+      if (a->input.forward > 0 &&
+          !walkable(a->x+sinf(a->yaw)*1.2f,a->z+cosf(a->yaw)*1.2f)) {
+        a->input.forward = 0;
+        a->input.strafe = (i%2 ? 1 : -1) * .32f;
+        a->patrol_wait = fminf(a->patrol_wait,1);
       }
     } else {
       a->yaw = a->input.yaw;

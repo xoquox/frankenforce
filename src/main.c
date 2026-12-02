@@ -1,4 +1,5 @@
 #include "game.h"
+#include "visuals.h"
 #include "menu.h"
 #include <math.h>
 #include <signal.h>
@@ -249,6 +250,26 @@ static int self_test(void) {
       .v = {{2056.125f,4,2016.125f,0,0},{2062.125f,8,2022.125f,0,0},{2056.125f,4,2022.125f,0,0}},
       .material = 1, .nx = -2.f/3, .ny = 1, .plane = 4 - 2056.125f*2.f/3};
   CHECK(fabsf(top_at(2059.125f, 2019.125f) - 6) < .001f);
+  /* Sprite vehicles retain a solid footprint without triangle surfaces. */
+  house->variant = VEHICLE << 16;
+  house->face_count = 0;
+  house->eaves = 1.48f;
+  CHECK(building_at(2059.125f,2019.125f,NULL) == house);
+  CHECK(!visible(2053,1,2019,2065,1,2019));
+  CHECK(visible(2053,2,2019,2065,2,2019));
+  game.actors[0] = (Actor){.x=2055.9f,.z=2019,.y=1.75f,.hp=100,.active=1,
+                          .input={.yaw=PI/2,.forward=1}};
+  game_step(STEP);
+  CHECK(game.actors[0].speed < .01f);
+  CHECK(game.actors[0].x < 2056.125f);
+  /* A patrolling actor must translate and stop animating when blocked. */
+  game.actors[0].active = 0;
+  game.objectives[0] = (Objective){.x=2040,.z=2040};
+  game.actors[PLAYERS] = (Actor){.x=2035,.z=2040,.y=1.75f,.hp=100,.active=1,
+                               .goal_x=2045,.goal_z=2040,.patrol_wait=10};
+  for (int step=0;step<60;step++) game_step(STEP);
+  CHECK(game.actors[PLAYERS].x > 2036);
+  CHECK(game.actors[PLAYERS].speed > 1);
   view_free(&view);
   map_free();
   map = real_map;
@@ -864,6 +885,11 @@ int main(int argc, char **argv) {
     SDL_Quit();
     return result;
   }
+  if (!headless && !visuals_load()) {
+    map_free();
+    SDL_Quit();
+    return 1;
+  }
   App app;
   memset(&app, 0, sizeof app);
   app.settings = settings;
@@ -1114,6 +1140,7 @@ int main(int argc, char **argv) {
                                            sizeof(float))
                                     : 0),
           v->w, v->h);
+      fprintf(f, ",\"visual_bytes\":%lu", (unsigned long)visuals_bytes());
       fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d,\"mouse_captured\":%s",
               v->zoom, peak_players, app.captured ? "true" : "false");
       fprintf(f,

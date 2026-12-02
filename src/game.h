@@ -34,7 +34,7 @@ typedef struct {
   float nx, ny, nz, plane, shade;
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
-enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP };
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE };
 #define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
@@ -107,6 +107,8 @@ typedef struct {
 enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16 };
 typedef struct {
   float x, z, y, yaw, pitch, vy, hp, cooldown, reload, respawn, flash, hit;
+  float speed, goal_x, goal_z, patrol_wait;
+  unsigned patrol_point;
   int active, ammo, kills, weapon, kit;
   float recover;
   Input input;

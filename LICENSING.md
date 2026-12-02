@@ -12,7 +12,7 @@ zusätzliche Nutzungsvereinbarung mit der Bayerischen Vermessungsverwaltung
 ist für deren entsprechend lizenzierte Open Data nicht erforderlich.
 [BVV-Nutzungsbedingungen](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html)
 
-Für die **unveränderte DCMAP009-Mischkarte ist die öffentliche Weitergabe noch
+Für die **unveränderte DCMAP010-Mischkarte ist die öffentliche Weitergabe noch
 nicht abschließend geklärt**. Die Prüfung belegt konkrete Zusammenführungen
 von OSM- und BVV-Gebäuden. Die unten beschriebene Ausnahme für unabhängige
 Datensammlungen lässt sich dafür nicht pauschal beanspruchen. Das ist keine
@@ -28,7 +28,8 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | Eigene prozedurale Grafik | MIT als Teil des Codes |
 | OSM-Auszüge und daraus abgeleitete Datenbestände | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
-| Zusammengeführte DCMAP009-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| Zusammengeführte DCMAP010-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| Eigene Fahrzeugzeichnungen und KI-generierte Waffen-/Soldatenbilder | MIT im Umfang vorhandener Rechte; [Herkunft und Prompts](assets/art/PROMPTS.md) |
 | SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden
@@ -38,8 +39,8 @@ enthält weder diese Binärpakete noch die vorbereitete Karte oder Rohdaten.
 
 ## Tatsächlich geprüfte Datenmischungen
 
-Geprüfter Kartenstand: `data/sources.json`, Format DCMAP009, SHA-256
-`6d85c24b5fbcc41a2ab79e18b1a7b13b3244c489ed0798d0c25da825f09ed734`.
+Geprüfter Kartenstand: `data/sources.json`, Format DCMAP010, SHA-256
+`c842c1f27370cf9c9b8fdec185a2f2fdea30482e4d3d8fbea1e7fc9f85addb4b`.
 Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude.
 
 | Verarbeitung | Stelle im Mapbuilder | Befund |
@@ -49,7 +50,7 @@ Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude
 | Gebäudesockel und Gelände aneinander anpassen | [compiler.py](mapbuilder/compiler.py#L183) | DGM-Höhen werden anhand der gemischten Gebäudegrundrisse verändert; Gebäudeflächen werden vertikal verschoben. |
 | Dach- und Gartenbodenfarben bestimmen | [compiler.py](mapbuilder/compiler.py#L219) | DOP20 wird anhand der Gebäudegrundrisse sowie der OSM-Wohngebietsmaske ausgewertet. |
 | Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L253) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
-| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L313) | OSM-Flächen, gemischte Gebäude und Ausschlussmasken beeinflussen Wald- und Gartenpflanzen. |
+| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L316) | OSM-Flächen, gemischte Gebäude und Ausschlussmasken beeinflussen Wald- und Gartenpflanzen. |
 
 Der OSMF-Leitfaden nennt das Ergänzen eines fremden Bestands durch OSM-Objekte
 mit Dublettenabgleich ausdrücklich als einen Fall außerhalb seiner beschriebenen
@@ -142,3 +143,5 @@ Weitere Primärquellen zu den verwendeten BVV-Produkten:
 - [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)
 - [LoD2](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2)
 - [DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb)
+
+Eigene KI-generierte Waffen- und Soldatenbilder sind von den Geodaten getrennt. Ihre Herkunft, angebotene MIT-Lizenzierung im Umfang vorhandener Rechte und die verwendeten Prompts stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md).

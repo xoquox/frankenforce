@@ -1,4 +1,5 @@
 #include "game.h"
+#include "visuals.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -101,6 +102,7 @@ void text_draw(View *v, int x, int y, const char *s, uint32_t color,
 }
 bool view_init(View *v, int w, int h) {
   memset(v, 0, sizeof *v);
+  if (!visuals_load()) return false;
   if (w < 160 || h < 90 || w > 4096 || h > 2160)
     return false;
   v->w = w;
@@ -156,7 +158,6 @@ static uint32_t tree_sprite[3][64 * 64];
 static uint32_t shrub_sprite[3][64 * 64];
 static uint8_t shrub_bounds[3][64][2];
 static uint32_t forest_sprite[3][128 * 96];
-static uint32_t soldier_sprite[8][32 * 48];
 static uint8_t tree_bounds[3][64][2], forest_bounds[3][96][2];
 static bool sprites_ready;
 static uint32_t fogged(uint32_t c, int f);
@@ -258,26 +259,7 @@ static void make_sprites(void) {
         bounds[y][1] = (uint8_t)right;
       }
     }
-  for (int dir = 0; dir < 8; dir++)
-    for (int y = 0; y < 48; y++)
-      for (int x = 0; x < 32; x++) {
-        uint32_t c = 0;
-        int width = (dir == 2 || dir == 6) ? 5 : 7;
-        unsigned r = noise((unsigned)(x + y * 32));
-        if (y >= 7 && y <= 14 && abs(x - 16) <= 4)
-          c = y < 10 ? 0xff495342 : 0xffb49c78;
-        if (y > 14 && y < 33 && abs(x - 16) <= width)
-          c = (r % 5 == 0) ? 0xff555d3c : 0xff78815a;
-        if (y > 17 && y < 30 && abs(x - 16) > width && abs(x - 16) < width + 3)
-          c = 0xff656f4d;
-        if (y >= 31 && y < 45 && ((x >= 10 && x <= 14) || (x >= 18 && x <= 22)))
-          c = y < 42 ? 0xff555e42 : 0xff302f2a;
-        if (dir == 0 && y >= 16 && y < 27 && abs(x - 16) < 5)
-          c = 0xff3d4533;
-        if ((dir >= 3 && dir <= 5) && y > 21 && y < 25 && x > 13 && x < 28)
-          c = 0xff242e2b;
-        soldier_sprite[dir][y * 32 + x] = c;
-      }
+
 }
 static void sprite(View *v, const uint32_t *src, int sw, int sh,
                    uint8_t (*bounds)[2], float x, float base, float z,
@@ -872,6 +854,7 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
   size_t count_order = 0;
   for (uint32_t i = 0; i < map.building_count; i++) {
     const Building *b = &map.buildings[i];
+    if (BUILDING_STYLE(b) == VEHICLE) continue;
     float dx = b->cx - cam->x, dz = b->cz - cam->z;
     float forward = dx * sy + dz * cy, right = -dx * cy + dz * sy;
     if (ground_surface(BUILDING_STYLE(b)) && forward - b->radius > 350 * v->zoom)
@@ -966,95 +949,45 @@ static void tactical_map(View *v, const Actor *a, bool full) {
             full ? "STETTFELD / 4.096 KM / N OBEN" : "N / 4.096 KM", 0xffc9d6c1,
             1);
 }
-static void polygon(View *v, const int *xy, int count, uint32_t c) {
-  int miny = v->h, maxy = 0;
-  for (int i = 0; i < count; i++) {
-    if (xy[i * 2 + 1] < miny)
-      miny = xy[i * 2 + 1];
-    if (xy[i * 2 + 1] > maxy)
-      maxy = xy[i * 2 + 1];
-  }
-  for (int y = miny; y <= maxy; y++) {
-    int nodes[32], n = 0;
-    for (int i = 0, j = count - 1; i < count; j = i++) {
-      int ax = xy[i * 2], ay = xy[i * 2 + 1], bx = xy[j * 2],
-          by = xy[j * 2 + 1];
-      if ((ay < y && by >= y) || (by < y && ay >= y))
-        nodes[n++] = ax + (y - ay) * (bx - ax) / (by - ay);
-    }
-    for (int i = 0; i < n; i++)
-      for (int j = i + 1; j < n; j++)
-        if (nodes[j] < nodes[i]) {
-          int t = nodes[j];
-          nodes[j] = nodes[i];
-          nodes[i] = t;
-        }
-    for (int i = 0; i + 1 < n; i += 2)
-      rect(v, nodes[i], y, nodes[i + 1] - nodes[i] + 1, 1, c);
-  }
-}
-static void weapon_shape(View *v, int bx, int by, float scale, const int *shape,
-                         int count, uint32_t color) {
-  int points[32];
-  for (int i = 0; i < count; i++) {
-    points[2 * i] = bx + (int)(shape[2 * i] * scale);
-    points[2 * i + 1] = by + (int)(shape[2 * i + 1] * scale);
-  }
-  polygon(v, points, count, color);
-}
 static void weapon(View *v, Actor *a) {
-  float scale = v->h / 360.f * (a->weapon == 2 ? .85f : 1);
-  int bx = v->w / 2 + (int)(17 * scale), by = v->h;
-  by += (int)(sinf(game.time * 8) * 1.5f *
-              (fabsf(a->input.forward) + fabsf(a->input.strafe))) +
-        (a->reload > 0 ? (int)(35 * scale) : 0);
-  const int sleeve[] = {-76, 0, -66, -30, -24, -72, -8, -57, -34, -10, -39, 0};
-  const int sleeve_light[] = {-66, -24, -57, -30, -15, -67, -9, -58, -40, -20};
-  const int hand[] = {-28, -71, -19, -83, -8, -84, 3, -68, -9, -55, -22, -57};
-  const int stock[] = {19, -54, 34, -53, 91, 0, 48, 0, 8, -33};
-  const int receiver[] = {-9, -99, 8, -111, 23, -73, 37, -49, 19, -34, -6, -73};
-  const int grip[] = {12, -58, 26, -61, 47, -12, 28, -7};
-  const int barrel[] = {-9, -173, -5, -173, 0, -132, -7, -130};
-  const int guard[] = {-10, -140, 2, -140, 15, -94, -5, -88};
-  weapon_shape(v, bx, by, scale, sleeve, 6, 0xff48533b);
-  weapon_shape(v, bx, by, scale, sleeve_light, 5, 0xff626c4d);
-  weapon_shape(v, bx, by, scale, hand, 6, 0xffa59572);
-  weapon_shape(v, bx, by, scale, stock, 5, 0xff29332f);
-  weapon_shape(v, bx, by, scale, grip, 4, 0xff1d2623);
-  weapon_shape(v, bx, by, scale, receiver, 6, 0xff333d39);
-  weapon_shape(v, bx, by, scale, barrel, 4, 0xff202a27);
-  weapon_shape(v, bx, by, scale, guard, 4, 0xff27312c);
-  for (int rib = 0; rib < 10; rib++) {
-    int y = -135 + rib * 4, left = -9 + rib / 3, right = 3 + rib;
-    line(v, bx + (int)(left * scale), by + (int)(y * scale),
-         bx + (int)(right * scale), by + (int)(y * scale),
-         rib % 2 ? 0xff49544a : 0xff131e19);
-  }
-  line(v, bx - (int)(3 * scale), by - (int)(136 * scale),
-       bx + (int)(14 * scale), by - (int)(95 * scale), 0xff677064);
-  line(v, bx + (int)(3 * scale), by - (int)(105 * scale),
-       bx + (int)(26 * scale), by - (int)(53 * scale), 0xff58625a);
-  line(v, bx + (int)(31 * scale), by - (int)(48 * scale),
-       bx + (int)(71 * scale), by - (int)(8 * scale), 0xff455146);
-  for (int j = 0; j < 3; j++)
-    line(v, bx + (int)((8 + j) * scale), by - (int)(111 * scale),
-         bx + (int)((17 + j) * scale), by - (int)(92 * scale), 0xff1c2621);
-  int sight = bx - (int)(8 * scale), top = by - (int)(177 * scale);
-  rect(v, sight - (int)(4 * scale), top, (int)(2 * scale), (int)(10 * scale),
-       0xff26312a);
-  rect(v, sight + (int)(3 * scale), top, (int)(2 * scale), (int)(10 * scale),
-       0xff26312a);
-  rect(v, sight, top + (int)(3 * scale), (int)fmaxf(1, scale), (int)(8 * scale),
-       0xff697366);
-  if (a->weapon == 1) {
-    rect(v, bx + (int)(3 * scale), by - (int)(123 * scale), (int)(11 * scale),
-         (int)(26 * scale), 0xff1a241e);
-    rect(v, bx + (int)(5 * scale), by - (int)(125 * scale), (int)(7 * scale),
-         (int)(3 * scale), 0xff75857a);
+  const Visual *image = visual_weapon((unsigned)a->weapon);
+  int size = (int)(v->h * .65f);
+  int x0 = v->w / 2 - (int)(size * .12f);
+  int bottom = v->h + (int)(sinf(game.time * 8) * 2 *
+      (fabsf(a->input.forward) + fabsf(a->input.strafe)));
+  if (a->reload > 0) bottom += size / 7;
+  if (a->flash > 0) bottom += size / 60;
+  int y0 = bottom - size;
+  int texture_x[4096];
+  int left = x0 < 0 ? 0 : x0, right = x0+size < v->w ? x0+size : v->w;
+  float scale = (float)image->w / size;
+  for (int x = left; x < right; x++) texture_x[x] = (int)((x-x0)*scale);
+  for (int y = y0 < 0 ? 0 : y0; y < bottom && y < v->h; y++) {
+    unsigned sy = (unsigned)((y-y0) * (int)image->h / size);
+    for (int x = left; x < right; x++) {
+      unsigned sx = (unsigned)texture_x[x];
+      uint32_t c = image->pixels[sy * image->w + sx];
+      unsigned alpha = c >> 24;
+      if (!alpha) continue;
+      size_t at = (size_t)y * v->w + x;
+      if (alpha >= 250) v->pixels[at] = c;
+      else {
+        uint32_t d = v->pixels[at];
+        unsigned r = (((c>>16)&255)*alpha + ((d>>16)&255)*(255-alpha))/255;
+        unsigned g = (((c>>8)&255)*alpha + ((d>>8)&255)*(255-alpha))/255;
+        unsigned b = ((c&255)*alpha + (d&255)*(255-alpha))/255;
+        v->pixels[at] = 0xff000000u | (r<<16) | (g<<8) | b;
+      }
+    }
   }
   if (a->flash > 0) {
-    disc(v, sight, top, 6, 0xffffbd53);
-    disc(v, sight, top, 2, 0xffffefac);
+    static const float muzzle_x[3] = {.428f,.433f,.471f};
+    static const float muzzle_y[3] = {.250f,.338f,.338f};
+    unsigned type = (unsigned)a->weapon % 3;
+    int x = x0 + (int)(size * muzzle_x[type]);
+    int y = y0 + (int)(size * muzzle_y[type]);
+    disc(v, x, y, 7, 0xffffbd53);
+    disc(v, x, y, 3, 0xffffefac);
   }
 }
 static void sprite_occlusion(View *v) {
@@ -1132,14 +1065,27 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
                t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch);
       }
     }
+  for (uint32_t i = 0; i < map.building_count; i++) {
+    const Building *b = &map.buildings[i];
+    if (BUILDING_STYLE(b) != VEHICLE) continue;
+    float dx = cam.x - b->cx, dz = cam.z - b->cz;
+    if (dx*dx + dz*dz > 600*600*v->zoom*v->zoom) continue;
+    float facing = atan2f(dx,dz) - atan2f(b->ux,b->uz);
+    int dir = ((int)floorf(facing / (PI/8) + .5f) + 32) % 16;
+    const Visual *image = visual_vehicle(b->variant & 65535u,(unsigned)dir);
+    sprite(v,image->pixels,image->w,image->h,NULL,b->cx,b->base-.6333f,
+           b->cz,7.6f,7.6f*2/3,&cam,yaw,pitch);
+  }
   for (int i = 0; i < ACTORS; i++) {
     Actor *b = &game.actors[i];
     if (i == player || !b->active || b->hp <= 0)
       continue;
     float facing = atan2f(cam.x - b->x, cam.z - b->z) - b->yaw;
     int dir = ((int)floorf(facing / (PI / 4) + .5f) + 16) % 8;
-    sprite(v, soldier_sprite[dir], 32, 48, NULL, b->x, b->y - 1.75f, b->z, 1.3f,
-           1.9f, &cam, yaw, pitch);
+    unsigned frame = b->speed > .15f ? (unsigned)(game.time * 5 + i * .73f) % 4 : 0;
+    const Visual *image = visual_soldier((unsigned)dir, frame);
+    sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
+           b->z, 1.27f, 1.9f, &cam, yaw, pitch);
   }
   uint32_t flag[16 * 48];
   for (int k = 0; k < OBJECTIVES; k++) {
