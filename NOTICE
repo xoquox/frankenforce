@@ -24,10 +24,10 @@ and reduced roof-colour classification.
 https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2
 https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb
 
-This source distribution contains no geographic raw inputs, combined map files
-or map screenshots. Sources are downloaded separately for local map generation.
-The MIT license does not relicense those inputs or the resulting mixed map.
-See LICENSING.md and data/README.md for scope and publication status.
+Source-code exports exclude geographic raw inputs, prepared map files and map
+screenshots. Local game packages include prepared map data and source metadata.
+The MIT license does not relicense geographic inputs or the resulting mixed map.
+See LICENSING.md for the documented data-flow review and publication status.
 
 SDL 1.2 and optional SDL_net 1.2.7: LGPL-2.1-or-later.
 See LICENSES/LGPL-2.1.txt and THIRD_PARTY.md.

@@ -1,98 +1,144 @@
-# Frankenforce: Code, Daten und Veröffentlichungen
+# Frankenforce: Code, Karten und Veröffentlichung
 
-Stand der Quellenprüfung: 2. Dezember 2026.
+Prüfstand: 2. Dezember 2026. Geprüft wurden die Lizenztexte, die offiziellen
+Erläuterungen und der aktuelle Mapbuilder samt lokalen Spielpaketen.
+Die Einordnung unseres konkreten Datenflusses ist eine technische und
+lizenzbezogene Bewertung, keine verbindliche Rechtsberatung oder Anbieterfreigabe.
+
+## Ergebnis
+
+Die Datenanbieter erlauben grundsätzlich die Weitergabe in Spielen. Eine
+zusätzliche Nutzungsvereinbarung mit der Bayerischen Vermessungsverwaltung
+ist für deren entsprechend lizenzierte Open Data nicht erforderlich.
+[BVV-Nutzungsbedingungen](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html)
+
+Für die **unveränderte DCMAP007-Mischkarte ist die öffentliche Weitergabe noch
+nicht abschließend geklärt**. Die Prüfung belegt konkrete Zusammenführungen
+von OSM- und BVV-Gebäuden. Die unten beschriebene Ausnahme für unabhängige
+Datensammlungen lässt sich dafür nicht pauschal beanspruchen. Das ist keine
+Feststellung, dass jede Kombination von ODbL und CC BY 4.0 unzulässig wäre.
+Eine kommerzielle Nutzung wird von keiner der beiden Quellen grundsätzlich
+verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 
 ## Lizenzzuordnung
 
-| Bestandteil | Lizenz / Status |
+| Bestandteil | Lizenz und Umfang |
 |---|---|
-| `src/`, `tools/`, `mapbuilder/`, `scripts/`, `tests/`, Build-Dateien und eigene Dokumentation | MIT, siehe `LICENSE` |
-| Eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen | MIT als Teil des Codes |
-| Lokal heruntergeladene OpenStreetMap-Daten und ausschließlich daraus abgeleitete Datenbanken | ODbL 1.0; © OpenStreetMap-Mitwirkende |
-| Lokal heruntergeladene DGM1-, LoD2- und DOP20-Daten der Bayerischen Vermessungsverwaltung | CC BY 4.0; Bayerische Vermessungsverwaltung – www.geodaten.bayern.de |
-| Lokal erzeugte `data/stettfeld.dcm.gz` und Kartenbilder | Enthalten Inhalte beider Quellen; keine pauschale MIT-Lizenz, kein Bestandteil der öffentlichen Quellcode-Veröffentlichung |
-| SDL 1.2, SDL_net 1.2.7, zlib und weitere System-/Import-Bibliotheken | Eigene Lizenzen, siehe `THIRD_PARTY.md`; werden nicht mitgeliefert |
+| Eigener Spielcode, Mapbuilder, Werkzeuge, Tests und eigene Dokumentation | MIT, [LICENSE](LICENSE) |
+| Eigene prozedurale Grafik | MIT als Teil des Codes |
+| OSM-Auszüge und daraus abgeleitete Datenbestände | ODbL 1.0; © OpenStreetMap-Mitwirkende |
+| DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
+| Zusammengeführte DCMAP007-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
-Die vollständigen Datenlizenztexte stehen in `LICENSES/ODbL-1.0.txt` und
-`LICENSES/CC-BY-4.0.txt`. Die MIT-Lizenz des Programms ersetzt keine Rechte an
-Geodaten oder Bibliotheken. Für Datenquellen wird keine Unterstützung oder
-Empfehlung dieses Spiels durch die jeweiligen Anbieter behauptet.
+Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden
+durch MIT nicht ersetzt. Windows-Spielpakete enthalten SDL.dll und das
+zugehörige originale SDL-Quellarchiv. Das öffentliche Quellcode-Repository
+enthält weder diese Binärpakete noch die vorbereitete Karte oder Rohdaten.
 
-## OSM
+## Tatsächlich geprüfte Datenmischungen
 
-Quelle: https://www.openstreetmap.org/copyright
-Lizenz: https://opendatacommons.org/licenses/odbl/1-0/
+Geprüfter Kartenstand: `data/sources.json`, Format DCMAP007, SHA-256
+`39f9942cbce5215b913e90078d788aedc17681a547c38a8d889fef8b21d21f30`.
+Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude.
 
-Bearbeitung: regionaler Ausschnitt um Stettfeld, Auswahl und Zusammenfügen von
-Ways/Relationen, Projektion, Rasterisierung von Straßen und Landnutzung,
-Gebäudegrundrisse und daraus konstruierte Wand-/Dachgeometrie, aus Waldflächen
-abgeleitete Vegetationsverteilung. Baumpositionen sind nicht einzeln vermessen.
+| Verarbeitung | Stelle im Mapbuilder | Befund |
+|---|---|---|
+| Gebäudebestände verbinden und Überschneidungen auslassen | [compiler.py](mapbuilder/compiler.py#L121) | LoD2 und OSM liefern dieselbe Objektart innerhalb desselben Kartenausschnitts. |
+| Nutzungs-/Adressmerkmale auf LoD2-Gebäude übertragen | [compiler.py](mapbuilder/compiler.py#L129) | OSM beeinflusst Fassadenprofile amtlicher Gebäude. |
+| Gebäudesockel und Gelände aneinander anpassen | [compiler.py](mapbuilder/compiler.py#L178) | DGM-Höhen werden anhand der gemischten Gebäudegrundrisse verändert; Gebäudeflächen werden vertikal verschoben. |
+| Dachfarben bestimmen | [compiler.py](mapbuilder/compiler.py#L214) | DOP20 wird anhand der jeweiligen Gebäudegrundrisse ausgewertet, einschließlich OSM-Ersatzgebäuden. |
+| Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L241) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
+| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L280) | OSM-Flächen und Ausschlussmasken aus beiden Gebäudebeständen beeinflussen die Baumauswahl. |
 
-Bei Weitergabe von OSM-Daten müssen Herkunft und ODbL erkennbar bleiben. Bei
-öffentlicher Nutzung abgeleiteter Datenbanken sind insbesondere die
-Share-Alike- und Bereitstellungspflichten in Abschnitten 4.4 und 4.6 der ODbL zu
-beachten. Das bloße Verwenden von OSM durch ein Programm macht den Quellcode
-nicht zu ODbL-Daten. Für Kartenbilder und öffentliche Spielangebote sind die
-jeweils einschlägigen Anforderungen gesondert zu beachten.
+Der OSMF-Leitfaden nennt das Ergänzen eines fremden Bestands durch OSM-Objekte
+mit Dublettenabgleich ausdrücklich als einen Fall außerhalb seiner beschriebenen
+Collective-Database-Ausnahme. Referenzen können unter bestimmten Bedingungen
+zulässig sein; allein das Ergänzen einer durchgehend fremden Eigenschaft wie
+Höhe beweist noch keine Share-Alike-Pflicht für den gesamten Fremdbestand.
+Unsere sichere Schlussfolgerung ist deshalb enger: **Für den gemischten
+Gebäudebestand ist Unabhängigkeit nicht durch diesen Leitfaden belegt.**
+[OSMF Collective Database Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline)
 
-## DGM1, LoD2 und DOP20 Bayern
+Die komprimierte Laufzeitdatei enthält weiterhin auslesbare Rasterzellen,
+Grundrisse und Dreiecksflächen. Wir behandeln sie für die Veröffentlichung
+vorsorglich als geografischen Datenbestand. Vorberechnung oder gzip-Kompression
+machen daraus nicht automatisch ein reines Kartenbild. Ein gerendertes Bild
+ist davon zu unterscheiden; auch bei einem solchen Ergebnis können Pflichten
+für eine zugrunde liegende abgeleitete Datenbank bestehen.
+[OSMF Produced Work Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Produced_Work_-_Guideline)
 
-Datenangebot: https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1
-Nutzungsbedingungen: https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html
-Hinweise: https://www.geodaten.bayern.de/odd/m/3/html/faq.html
-Lizenz: https://creativecommons.org/licenses/by/4.0/
+## Pflichten für eine Veröffentlichung
 
-Quellenvermerk für bearbeitete Daten:
+BVV-Inhalte benötigen Rechteinhaber, Lizenzlink, Quellenhinweise und einen
+Änderungsvermerk. Maßgeblich sind CC BY 4.0, insbesondere Abschnitte 2 bis 4.
+Der Vermerk lautet im Projekt:
 
-Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
-(Daten verändert), Lizenz: CC BY 4.0.
+> Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
+> (Daten verändert), Lizenz: CC BY 4.0.
 
-Bearbeitung: Zuschnitt, Projektion auf EPSG:25832, Resampling der 1-m-Höhen auf
-2 m, Quantisierung und Geländeschattierung. Der aktuelle Import verändert
-zusätzlich das Gelände innerhalb von OSM-Hausgrundrissen auf eine gemeinsame
-Sockelhöhe. LoD2-Wand- und Dachflächen werden trianguliert und ihre Sockel auf das DGM
-angepasst. Dachfarbpaletten werden aus einem resampelten DOP20-Bild abgeleitet. Das Ergebnis ist daher keine unveränderte Kopie der Ausgangsdaten.
+[CC BY 4.0 Lizenztext](https://creativecommons.org/licenses/by/4.0/legalcode.en)
 
-## Veröffentlichungsgrenze dieses Repositorys
+ODbL verlangt bei öffentlicher Nutzung abgeleiteter Datenbanken Share-Alike
+und ein Angebot der abgeleiteten Datenbank oder der vollständigen Änderungen
+in maschinenlesbarer Form; Internetbereitstellung muss kostenlos sein.
+Der Spielcode wird durch die bloße Datennutzung nicht automatisch ODbL.
+Dateien und Änderungen müssen eindeutig den jeweiligen Rechten zugeordnet sein.
+[ODbL 1.0, insbesondere 4.4–4.7](https://opendatacommons.org/licenses/odbl/1-0/)
 
-Dieses Repository veröffentlicht den eigenen MIT-Quellcode mit dem separaten Mapbuilder,
-Quellenhinweisen und Messberichten. Es veröffentlicht keine geografischen
-Rohdaten, fertigen Mischkarten oder daraus erzeugten Screenshots.
+Die OSMF-Diskussion zu CC BY 4.0 betrifft die Übernahme solcher Daten **in OSM**
+und erklärt Namensnennungs- und DRM-Unterschiede. Sie ist weder eine Freigabe
+unserer Mischdatenbank noch ein generelles Verbot, unabhängige CC-BY- und
+OSM-Bestände in derselben Anwendung zu verwenden.
+[OSMF zu CC BY 4.0](https://blog.openstreetmap.org/2017/03/17/use-of-cc-by-data/)
 
-ODbL und CC BY 4.0 sind unterschiedliche Datenlizenzen. Insbesondere weist die
-OSMF auf Bedingungen hin, die bei der Übernahme von CC-BY-4.0-Daten in eine
-ODbL-Datenbank eine zusätzliche Freigabe erfordern können. Die OSMF beschreibt
-außerdem Kombinationen unabhängiger Datenbestände als „Collective Database“.
-Das ist keine pauschale Freigabe für jede Form der Verschmelzung.
+## Konkreter Veröffentlichungsweg
 
-Der derzeitige Import setzt DGM-Höhen und OSM-Geometrien zueinander in Beziehung
-und verändert Höhen an Gebäuden. Für das fertige Paket wird weder eine
-geklärte Einordnung als unabhängige Datensammlung noch eine pauschale
-ODbL-Kompatibilität sämtlicher CC-BY-Inhalte behauptet. Das öffentliche
-Quellcode-Paket vermeidet diese ungeklärte Datenweitergabe.
+Die Empfehlung ist eine nachweisbar unabhängige Aufbereitung:
 
-Für ein öffentliches Kartenpaket ist die Datentrennung bzw. die konkrete
-Lizenzierung der verknüpften Daten zu klären und gegebenenfalls eine Freigabe des
-Rechteinhabers einzuholen. Eine GPL-Lizenz statt MIT für den Spielcode würde diese
-Datenfrage nicht lösen. Auch ein lokal erzeugtes Paket erhält durch den Import
-keine zusätzlichen Weitergaberechte. Reine private Nutzung und öffentliche
-Nutzung/Weitergabe sind dabei zu unterscheiden.
+1. Gebäudegeometrien und zugehörige Gebäudemerkmale im gesamten Ausschnitt
+   ausschließlich aus BVV bzw. eigenen unabhängigen Ergänzungen erzeugen;
+   OSM-Gebäude nicht zum Auffüllen oder zur selektiven Klassifizierung verwenden.
+2. OSM-Straßen, Landnutzung und OSM-Objekte als eigenen abgeleiteten Datenbestand
+   erhalten. BVV-Gelände und BVV-Gebäude unabhängig davon vorbereiten.
+3. Wechselwirkungen wie Sockelabflachung, Höhenprojektion, Ausschlussmasken und
+   Farbzuordnung einzeln prüfen und so aufteilen, dass die vorbereiteten
+   Datenbestände keine gemischten Objektbestände oder gegenseitigen Bearbeitungen
+   enthalten. Eine bloße Aufteilung der heutigen Datei in zwei ZIPs reicht nicht.
+4. Quellen, Änderungen und Lizenzen pro Datenbestand ausweisen und den
+   ODbL-Anteil zusammen mit den Spielpaketen maschinenlesbar anbieten.
 
-Geprüfte Primärquellen:
+Diese vorgeschlagene Trennung ist noch **nicht implementiert**. Alternativ
+müsste die Weiterlizenzierung der bestehenden Mischdatenbank konkret geklärt
+werden, etwa anhand einer sachkundigen rechtlichen Prüfung oder einer passenden
+zusätzlichen Erlaubnis. Es wurde niemand angeschrieben und keine solche
+Erlaubnis erteilt. Ein Wechsel der Code-Lizenz von MIT auf GPL löst diese Frage
+nicht.
 
-- https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline
-- https://blog.openstreetmap.org/2017/03/17/use-of-cc-by-data/
-- https://opendatacommons.org/licenses/odbl/1-0/
-- https://creativecommons.org/licenses/by/4.0/legalcode.en
+Unabhängige Bestände dürfen im selben Spielpaket liegen; eine physische Trennung
+ist laut OSMF nicht zwingend. Für Frankenforce wäre sie zur Nachvollziehbarkeit
+sinnvoll. Der Spieler benötigt dafür weiterhin weder Importer noch Downloads.
+Die Entscheidung über Dateien, Speicherformat und C-Renderer kann die
+dokumentierte Unabhängigkeit nicht ersetzen.
 
-## Eigene Inhalte und Projektname
+## Paketprüfung und Quellenvermerke
 
-Frankenforce verwendet eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen.
-Der Projektname ist Frankenforce. Eine gesonderte Markenrecherche ist nicht
-Bestandteil dieser Quellcode-Lizenzierung.
+Beide lokalen ZIPs enthalten die geprüfte Karte, `data/sources.json`, `NOTICE`,
+die Datenlizenztexte und diese Dokumentation. Startbildschirm und HUD nennen
+OSM und BVV; die Hilfeseite nennt weiterführende Adressen. Das erfüllt Teile
+der Nachweispflichten, bestätigt aber nicht die Gesamt-Lizenzierung der Mischkarte.
+Die OSMF nennt für Spiele ausdrücklich Hinweise bei Datenverwendung, etwa im
+Startbildschirm, Spiel oder Abspann.
+[OSMF Attribution Guidelines](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Computer_games_and_simulations)
 
-Lokale Spielpakete werden aus vorbereiteten Daten mit `scripts/package-game.py`
-gebaut und enthalten Karten, Herkunftsnachweise und Lizenztexte. Ihr Aufbau
-ist vom Quellcode-Export getrennt. Dies ist keine automatische Freigabe zur
-öffentlichen Weitergabe der verknüpften Karte; die oben beschriebene
-Veröffentlichungsgrenze gilt weiterhin.
+Öffentlich veröffentlicht wird derzeit der MIT-Quellcode mit dem separaten
+Mapbuilder und Quellenhinweisen. Lokale Spielpakete sind vorbereitete
+Entwicklungsstände; die Prüfung gibt sie nicht automatisch für einen öffentlichen
+Download frei. Nutzbarkeit des Linux-Binarys und Tests auf alten Betriebssystemen
+sind eigenständige technische Fragen, siehe [PLATFORMS.md](PLATFORMS.md).
+
+Weitere Primärquellen zu den verwendeten BVV-Produkten:
+
+- [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1)
+- [LoD2](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2)
+- [DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb)

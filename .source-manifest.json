@@ -8,11 +8,11 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "cf5b4d13e20ef7b55d4fb7968cbf5015f3379dbb215a1d9d31c45750694e93b5"
+      "sha256": "84ddf6f017f7c6784f2e176a906c8f5ee8726dce236e1687c813f563e3599968"
     },
     {
       "path": "NOTICE",
-      "sha256": "88695cd8664160187fc3d7335f8c3f979918e07062c220148852f8da8f49a100"
+      "sha256": "d6ec4d75d633785f3cd2383a542c2d36e5f68ad0a1b7abf3e9c74bf945020e2b"
     },
     {
       "path": "THIRD_PARTY.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "91cf532330fc67e4915c9a3483c573296706674c36145545dfbabd8fbfa8ff19"
+      "sha256": "f2f0dd99da04dbd721479ab51f8131c2bc10f066eabab0df14178040a685ee3d"
     },
     {
       "path": "AGENTS.md",

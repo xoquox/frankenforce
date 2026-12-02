@@ -195,7 +195,7 @@ Die lokal vorbereitete Karte enthält rund 1.900 amtliche Gebäude sowie ergänz
 
 Spielcode und eigene prozedurale Grafikroutinen: **MIT**, siehe [LICENSE](LICENSE). Geodaten sind davon ausgenommen. Die Lizenzzuordnung, vollständigen Lizenztexte, Quellenvermerke, Änderungen und die Veröffentlichungsgrenze stehen in [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) und [data/README.md](data/README.md).
 
-Das öffentliche Quellcode-Repository enthält Quellcode, Importwerkzeuge und Lizenzhinweise. Die zusammengeführte DCMAP-Karte und Kartenbilder sind lokale Importergebnisse und nicht Teil des Quellcode-Pakets. Der Import kombiniert OSM- und DGM-Inhalte und passt Gebäudesockel anhand beider Quellen an. Eine pauschale MIT- oder ODbL-Lizenzierung des gesamten Ergebnisses wird nicht behauptet. Öffentliche Kartenpakete benötigen eine geklärte Datentrennung oder eine passende Freigabe.
+Das öffentliche Quellcode-Repository enthält Quellcode, Importwerkzeuge und Lizenzhinweise. Die zusammengeführte DCMAP-Karte und Kartenbilder sind lokale Importergebnisse und nicht Teil des Quellcode-Pakets. Der Import kombiniert OSM- und DGM-Inhalte und passt Gebäudesockel anhand beider Quellen an. Eine pauschale MIT- oder ODbL-Lizenzierung des gesamten Ergebnisses wird nicht behauptet. Die konkrete Lizenzprüfung in [LICENSING.md](LICENSING.md) dokumentiert den gemischten Gebäudebestand, die fehlende abschließende Einordnung und den vorgeschlagenen Veröffentlichungsweg über unabhängig aufbereitete Datenbestände.
 
 ## Quellcode-Veröffentlichung
 
