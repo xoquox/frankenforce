@@ -25,6 +25,8 @@ LoD2 liefert Gebäudegrundrisse, Nutzungsgruppen und tatsächliche Wand- und
 Dachflächen. DOP20 liefert eine reduzierte Dachfarbpalette. OSM ergänzt
 Straßen, Landnutzung, zusätzliche Gebäude und Objekttags. Fassadendetails,
 Fenster, Türen, Stockwerksaufteilung und Dekoration werden angenähert.
+Fensterreihen werden pro Wand vollständig eingepasst. Giebel besitzen höchstens
+ein mittiges Fenster; passt der gesamte Rahmen nicht, bleibt die Fläche geschlossen.
 DGM1 liefert das Gelände; Sockel werden daran angepasst. Sämtliche
 Umrechnung und Texturzuordnung geschieht vor dem Spielstart.
 

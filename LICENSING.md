@@ -12,7 +12,7 @@ zusätzliche Nutzungsvereinbarung mit der Bayerischen Vermessungsverwaltung
 ist für deren entsprechend lizenzierte Open Data nicht erforderlich.
 [BVV-Nutzungsbedingungen](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html)
 
-Für die **unveränderte DCMAP007-Mischkarte ist die öffentliche Weitergabe noch
+Für die **unveränderte DCMAP008-Mischkarte ist die öffentliche Weitergabe noch
 nicht abschließend geklärt**. Die Prüfung belegt konkrete Zusammenführungen
 von OSM- und BVV-Gebäuden. Die unten beschriebene Ausnahme für unabhängige
 Datensammlungen lässt sich dafür nicht pauschal beanspruchen. Das ist keine
@@ -28,7 +28,7 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | Eigene prozedurale Grafik | MIT als Teil des Codes |
 | OSM-Auszüge und daraus abgeleitete Datenbestände | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
-| Zusammengeführte DCMAP007-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| Zusammengeführte DCMAP008-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
 | SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden
@@ -38,8 +38,8 @@ enthält weder diese Binärpakete noch die vorbereitete Karte oder Rohdaten.
 
 ## Tatsächlich geprüfte Datenmischungen
 
-Geprüfter Kartenstand: `data/sources.json`, Format DCMAP007, SHA-256
-`39f9942cbce5215b913e90078d788aedc17681a547c38a8d889fef8b21d21f30`.
+Geprüfter Kartenstand: `data/sources.json`, Format DCMAP008, SHA-256
+`18c61fb0739bf0ba51de796a18f08363506dc0679291edcf3e1ae313c52a303d`.
 Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude.
 
 | Verarbeitung | Stelle im Mapbuilder | Befund |
@@ -48,8 +48,8 @@ Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude
 | Nutzungs-/Adressmerkmale auf LoD2-Gebäude übertragen | [compiler.py](mapbuilder/compiler.py#L129) | OSM beeinflusst Fassadenprofile amtlicher Gebäude. |
 | Gebäudesockel und Gelände aneinander anpassen | [compiler.py](mapbuilder/compiler.py#L178) | DGM-Höhen werden anhand der gemischten Gebäudegrundrisse verändert; Gebäudeflächen werden vertikal verschoben. |
 | Dachfarben bestimmen | [compiler.py](mapbuilder/compiler.py#L214) | DOP20 wird anhand der jeweiligen Gebäudegrundrisse ausgewertet, einschließlich OSM-Ersatzgebäuden. |
-| Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L241) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
-| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L280) | OSM-Flächen und Ausschlussmasken aus beiden Gebäudebeständen beeinflussen die Baumauswahl. |
+| Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L247) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
+| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L286) | OSM-Flächen und Ausschlussmasken aus beiden Gebäudebeständen beeinflussen die Baumauswahl. |
 
 Der OSMF-Leitfaden nennt das Ergänzen eines fremden Bestands durch OSM-Objekte
 mit Dublettenabgleich ausdrücklich als einen Fall außerhalb seiner beschriebenen

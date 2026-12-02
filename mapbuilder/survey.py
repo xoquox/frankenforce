@@ -74,13 +74,14 @@ def read_buildings(paths, west, north, extent):
                 floor=min(p[2] for p in ground)
                 style=CHURCH if function=='31001_3041' else GARAGE if function in ('31001_2463','31001_2464','31001_2465') else BARN if function.startswith('31001_2') or function.startswith('51009') else HOUSE
                 if function=='31001_2000' and element.find('.//a:ThoroughfareName',NS) is not None:style=HOUSE
+                walls=list(polygons(element,'WallSurface'))
                 faces=[]
                 for name,material in (('WallSurface',0),('RoofSurface',1)):
                     for pts in polygons(element,name):faces.extend(surface_triangles(pts,material,west,north,floor))
                 if not faces:element.clear();continue
                 seed=zlib.crc32(identity.encode())&0xffffffff
                 yield {'id':identity,'seed':seed,'function':function,'style':style,'points':local,
-                       'base':floor,'faces':faces,'roof_type':element.findtext('b:roofType','',NS)}
+                       'base':floor,'faces':faces,'walls':walls,'roof_type':element.findtext('b:roofType','',NS)}
                 element.clear()
 
 
@@ -93,3 +94,62 @@ def roof_palette(rgb):
 def appearance(seed, roof_index, floors=2):
     # Packed without coupling facade choice to roof colour.
     return SURVEYED | (roof_index&7) | (((seed>>4)%8)<<3) | (((seed>>10)%4)<<6) | (((seed>>14)%4)<<8) | ((min(7,max(1,floors))-1)<<10)
+
+
+def wall_panels(points, west, north, floor, residential=True, vertical_period=None):
+    """Place complete window bays on each facade, with a separate calm gable."""
+    edge=max(((b[0]-a[0],b[1]-a[1]) for a in points for b in points),key=lambda p:p[0]*p[0]+p[1]*p[1])
+    length=math.hypot(*edge)
+    if length<.05:return surface_triangles(points,4,west,north,floor)
+    ux,un=edge[0]/length,edge[1]/length
+    along=lambda p:p[0]*ux+p[1]*un
+    low=min(along(p) for p in points);high=max(along(p) for p in points)
+    width=high-low
+    bottom=min(p[2] for p in points)
+    left=max(p[2] for p in points if abs(along(p)-low)<.02)
+    right=max(p[2] for p in points if abs(along(p)-high)<.02)
+    eaves=min(left,right)
+    bays=max(1,int(width/5.6))
+    period=vertical_period or (3 if residential else 6)
+    storeys=max(1,int((eaves-bottom+.05)/period))
+    def clip(upper):
+        out=[]
+        for a,b in zip(points,points[1:]+points[:1]):
+            da=(a[2]-eaves)*(1 if upper else -1)
+            db=(b[2]-eaves)*(1 if upper else -1)
+            if da>=-.00001:out.append(a)
+            if (da<0)!=(db<0):
+                t=da/(da-db);out.append(tuple(a[k]+(b[k]-a[k])*t for k in range(3)))
+        return out
+    lower=clip(False);upper=clip(True)
+    faces=[]
+    if eaves-bottom>.05:
+        for material,*vertices in surface_triangles(lower,0,west,north,floor):
+            uv=[]
+            for x,y,z,u,v in vertices:
+                distance=(x+west)*ux+(north-z)*un-low
+                uv.append((x,y,z,distance/width*(bays*5.6 if residential else max(1,int(width/11.2))*11.2),
+                           (y-bottom)/(eaves-bottom)*storeys*period))
+            faces.append((material,*uv))
+    if max(p[2] for p in points)>eaves+.02:
+        centre=(low+high)*.5
+        from .osm_land import contains
+        projected=[(along(p)-centre,p[2]-eaves) for p in upper]
+        # Include the frame and reveal in the fit test, so no triangle clips it.
+        full_window=residential and all(contains(projected+[projected[0]],p) for p in ((-.64,.28),(.64,.28),(-.64,1.58),(.64,1.58)))
+        # A concave notch must not enter the frame, even if its corners fit.
+        if full_window:
+            for a,b in zip(projected,projected[1:]+projected[:1]):
+                enter,leave=0.,1.
+                for axis,lo,hi in ((0,-.64,.64),(1,.28,1.58)):
+                    delta=b[axis]-a[axis]
+                    if abs(delta)<1e-8:
+                        if not lo<a[axis]<hi:enter,leave=1.,0.;break
+                    else:
+                        t,u=sorted(((lo-a[axis])/delta,(hi-a[axis])/delta))
+                        enter=max(enter,t);leave=min(leave,u)
+                if enter<leave:
+                    full_window=False;break
+        for _,*vertices in surface_triangles(upper,5 if full_window else 4,west,north,floor):
+            faces.append((5 if full_window else 4,*[(x,y,z,(x+west)*ux+(north-z)*un-centre,y-eaves) for x,y,z,u,v in vertices]))
+    return faces

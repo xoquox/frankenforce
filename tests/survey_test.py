@@ -28,4 +28,35 @@ class SurveyTests(unittest.TestCase):
         self.assertNotEqual(a&7,b&7)
         self.assertEqual(roof_palette((70,76,81)),5)
 
+
+class FacadeTests(unittest.TestCase):
+    def test_complete_bays_stop_before_corners(self):
+        from mapbuilder.survey import wall_panels
+        faces=wall_panels([(0,0,0),(12,0,0),(12,0,6),(6,0,9),(0,0,6)],0,0,0)
+        wall=[v for material,*vertices in faces if material==0 for v in vertices]
+        self.assertAlmostEqual(max(v[3] for v in wall),11.2)
+        self.assertAlmostEqual(min(v[3] for v in wall),0)
+        self.assertAlmostEqual(max(v[4] for v in wall),6)
+        # Window centres are 2.8 and 8.4 in a 0..11.2 bay domain.
+        self.assertEqual(round(max(v[3] for v in wall)/5.6),2)
+        self.assertTrue(any(f[0]==5 for f in faces))
+    def test_shallow_gable_has_no_cut_window(self):
+        from mapbuilder.survey import wall_panels
+        faces=wall_panels([(0,0,0),(12,0,0),(12,0,6),(6,0,6.7),(0,0,6)],0,0,0)
+        self.assertFalse(any(f[0]==5 for f in faces))
+        self.assertTrue(any(f[0]==4 for f in faces))
+    def test_rotated_facade_is_local_to_its_wall(self):
+        from mapbuilder.survey import wall_panels
+        faces=wall_panels([(100,200,10),(108,206,10),(108,206,16),(104,203,19),(100,200,16)],100,206,10)
+        wall=[v for material,*vertices in faces if material==0 for v in vertices]
+        self.assertAlmostEqual(min(v[3] for v in wall),0)
+        self.assertAlmostEqual(max(v[3] for v in wall),5.6)
+        self.assertTrue(any(f[0]==5 for f in faces))
+
+    def test_notched_roof_cannot_cut_through_gable_window(self):
+        from mapbuilder.survey import wall_panels
+        faces=wall_panels([(0,0,0),(12,0,0),(12,0,6),(9,0,9),(6.2,0,9),(6.2,0,6.7),(5.8,0,6.7),(5.8,0,9),(3,0,9),(0,0,6)],0,0,0)
+        self.assertFalse(any(f[0]==5 for f in faces))
+        self.assertTrue(any(f[0]==4 for f in faces))
+
 if __name__=='__main__':unittest.main()

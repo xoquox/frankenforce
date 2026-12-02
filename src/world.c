@@ -233,12 +233,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8))) {
-    fprintf(stderr, "Karte benoetigt DCMAP005/006/007. Vorgefertigtes Kartenpaket fehlt.\n");
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8))) {
+    fprintf(stderr, "Karte benoetigt DCMAP005/006/007/008. Vorgefertigtes Kartenpaket fehlt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -367,7 +367,7 @@ bool map_load(const char *path) {
       }
       Face *face = &b->faces[j];
       face->material = le32(data);
-      if (face->material > 3) {
+      if (face->material > 5) {
         ok = false;
         break;
       }

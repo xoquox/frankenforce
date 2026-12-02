@@ -318,25 +318,27 @@ static void sprite(View *v, const uint32_t *src, int sw, int sh,
   }
 }
 static float fract(float x) { return x - floorf(x); }
+static const uint32_t plaster_colors[] = {0xffd0cbb6, 0xffb7bfba, 0xffc9bb93,
+                                          0xffb9aaa0, 0xffafb8a0, 0xffd3cabb,
+                                          0xffb9ada0, 0xffbab8ad};
 static uint32_t facade(const Building *b, float x, float y, float z,
                        float shade) {
-  static const uint32_t plaster[] = {0xffd0cbb6, 0xffb7bfba, 0xffc9bb93,
-                                     0xffb9aaa0, 0xffafb8a0, 0xffd3cabb,
-                                     0xffb9ada0, 0xffbab8ad};
+
   float u = x * b->ux + z * b->uz, other = -x * b->uz + z * b->ux;
-  float horizontal = u + other + (b->variant % 13) * .37f;
-  float fx = fract(horizontal / 2.8f) * 2.8f, fy = fract(y / 3.f) * 3.f;
+  float horizontal = u + other;
+  float bay = fract(horizontal / 5.6f) * 5.6f;
+  float fx = bay - 1.4f, fy = fract(y / 3.f) * 3.f;
   unsigned style = b->variant % 8;
-  uint32_t c = plaster[style];
+  uint32_t c = plaster_colors[style];
   bool shutters = style == 0 || style == 2 || style == 5;
   uint32_t shutter = style == 2 ? 0xff735249 : 0xff53634f;
   if (style == 3 && y >= 3 &&
-      (fx < .14f || fy < .15f || fabsf(fx / 2.8f - fy / 3) < .045f))
+      (bay < .10f || fy < .10f))
     c = 0xff51473c;
   if (style == 6 && y < 3 &&
       (fract(horizontal / .52f + floorf(y / .24f) * .5f) < .035f || fract(y / .24f) < .06f))
     c = 0xffa29582;
-  float door = fract(horizontal / 11.2f) * 11.2f;
+  float door = fract((horizontal + 4.6f) / 11.2f) * 11.2f;
   if (y < .42f) {
     c = 0xffa19e92;
     if (fract(horizontal / .65f) < .025f || fract(y / .21f) < .06f)
@@ -454,6 +456,7 @@ static uint32_t roof_material(const Building *b, float x, float z) {
 }
 static uint32_t facade_texture[15][2][128][256];
 static uint32_t roof_texture[8][128][192];
+static uint32_t gable_texture[8][128][128];
 static bool materials_ready;
 static void make_materials(void) {
   if (materials_ready)
@@ -468,6 +471,20 @@ static void make_materials(void) {
               facade(&b, (x + .5f) * 11.2f / 256,
                      (y + .5f) * 3.f / 128 + floor * 3, 0, .92f);
   }
+  for (int style = 0; style < 8; style++)
+    for (int y = 0; y < 128; y++)
+      for (int x = 0; x < 128; x++) {
+        float u = (x + .5f) / 32 - 2, h = (y + .5f) / 32;
+        uint32_t c = plaster_colors[style];
+        if (fabsf(u) < .53f && h > .4f && h < 1.45f) {
+          c = 0xffdeded0;
+          if (fabsf(u) < .43f && h > .50f && h < 1.35f) {
+            c = 0xff657d83;
+            if (fabsf(u) < .025f) c = 0xffd4d7cb;
+          }
+        }
+        gable_texture[style][y][x] = mix(c, 0xff273b42, .08f);
+      }
   const int rural[] = {BARN, GARAGE, CHURCH, WALL, TIMBER, TOWER, PROP};
   for (int style = 0; style < 7; style++)
     for (int floor = 0; floor < 2; floor++)
@@ -683,9 +700,13 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   else if (profile == TOWER) style = 13;
   else if (profile == PROP) style = 14;
   float repeat = style < 8 ? 3.f : 6.f;
+  uint32_t gable = style < 8 ? gable_texture[style][0][0]
+                    : profile == BARN ? 0xff96816b
+                    : profile == GARAGE ? 0xffc4c0af : 0xffdfd5b6;
   int shade = (int)(face->shade * 256);
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
+  if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -735,7 +756,11 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
         if (iz <= v->depth[pixel])
           continue;
         uint32_t color = flat;
-        if (face->material == 0 || (face->material == 2 && style >= 8)) {
+        if (face->material == 5 && style < 8) {
+          int tx = (int)clampf((u + 2) * 32, 0, 127);
+          int ty = (int)clampf(w * 32, 0, 127);
+          color = gable_texture[style][ty][tx];
+        } else if (face->material == 0) {
           int tx = ((int)(u * (256.f / 11.2f))) & 255,
               ty = ((int)((w < 0 ? 0 : w) * (128.f / repeat))) & 127;
           color = facade_texture[style][w >= repeat][ty][tx];

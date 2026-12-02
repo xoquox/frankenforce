@@ -8,7 +8,7 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "84ddf6f017f7c6784f2e176a906c8f5ee8726dce236e1687c813f563e3599968"
+      "sha256": "39fa968001d8ff69c9c3d354a6284820fa6bcbd8b5242cc6eeda70f1f52418eb"
     },
     {
       "path": "NOTICE",
@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "f2f0dd99da04dbd721479ab51f8131c2bc10f066eabab0df14178040a685ee3d"
+      "sha256": "f3539c6707671db139ea622cb128eb68189f41897a8f4c7544c62c142a3aa796"
     },
     {
       "path": "AGENTS.md",
@@ -52,11 +52,11 @@
     },
     {
       "path": "data/README.md",
-      "sha256": "686d5af379e4dd8035ebd0ae9d4ec02db004eb55f6fe191d806dae8187219e5b"
+      "sha256": "d007bbdcaf37af09501dfc2a83dc8648315f2ce4b3ab933f29e02395ff9dd7c9"
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "ead9a415fa148318c2940db7011d0d5023625851d06c757f8aebc217ba62a074"
+      "sha256": "b86a99e6940904405e8cbf9fd6f335fee16d9163e5096d121bcc661795777ce5"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -92,7 +92,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "027390ef25a2dff18e2c99645977a5a28d49865304b3cf1a74cb9325d98b6f81"
+      "sha256": "ef3b9f7b6050c11ea9d20fd0e1547482216cea2b4082a3e7c5619dc888473b86"
     },
     {
       "path": "src/types.h",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/world.c",
-      "sha256": "d0ff1af4b4fe02e6c1bd313775e614d98ed3b5c84dfef399b13ca2819d0383a0"
+      "sha256": "418e03680211975757994807ca6274a8fc930e9a6ac7f3096f77c899a120cf64"
     },
     {
       "path": "tools/benchmark.py",
@@ -144,7 +144,7 @@
     },
     {
       "path": "tests/survey_test.py",
-      "sha256": "3dd7cb1d937a8d49931c4b1a5c95d6fc39e63a955f5617877a8a441e04526408"
+      "sha256": "3779cb3f1baea7c71336e025299597a9ddd159ccff8a785cd0d6b75716f49f35"
     },
     {
       "path": "tests/village_test.py",
@@ -176,7 +176,7 @@
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "20be3e2f4cdf86071becc71b43f783aafa784bda94a11da47b6c951b48703fd6"
+      "sha256": "9f53f41ad8753158becc210e0cf79620cb01caddfcebc96e25269fdaaa818381"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -188,7 +188,7 @@
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "42ac387249b0b2bf626107c355200c8d9361227d680b7f0b47e38aa9538b528f"
+      "sha256": "984938f1780001ce44fb629a9d77c27b3577c95c37ce7b767bfd2b8b9b97af0d"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
@@ -196,7 +196,7 @@
     },
     {
       "path": "mapbuilder/geometry.py",
-      "sha256": "44bc9c45fa8e080acf20f0ecc6a5f8901fe957e7a7d5383408a57e812cd4ae3b"
+      "sha256": "18af3c4bf4a82257d00569433566c92c0efe9b299ec2bdcae9642ff8e5fc6bd9"
     },
     {
       "path": "mapbuilder/osm_land.py",
@@ -208,7 +208,7 @@
     },
     {
       "path": "mapbuilder/survey.py",
-      "sha256": "17ef730fde8f40b6e1e5cca4ba9947171ad5348e4fc933a78200d69245704570"
+      "sha256": "0c664d7c5df466d4cfbbb000505b1128dd2b04ee46a4a7f3b8dc1ce1c3ca236e"
     },
     {
       "path": "mapbuilder/village.py",

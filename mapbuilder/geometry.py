@@ -32,7 +32,7 @@ def triangulate(points):
     if len(remaining)==3:triangles.append(tuple(points[i] for i in remaining))
     return triangles
 
-def surfaces(points,base,eaves,rise,ux,uz,middle,half):
+def surfaces(points,base,eaves,rise,ux,uz,middle,half,period=3):
     faces=[]
     def height(p):return eaves+rise*max(0,1-abs(-p[0]*uz+p[1]*ux-middle)/half)
     def vertex(p,y,u,v):return (p[0],y,p[1],u,v)
@@ -52,8 +52,11 @@ def surfaces(points,base,eaves,rise,ux,uz,middle,half):
         return out
     for a,b in zip(points,points[1:]+points[:1]):
         length=math.dist(a,b)
-        a0=vertex(a,base,0,0);b0=vertex(b,base,length,0)
-        a1=vertex(a,eaves,0,eaves-base);b1=vertex(b,eaves,length,eaves-base)
+        # Whole bays begin and end at blank facade margins.
+        span=max(1,int(length/5.6))*5.6
+        floors=max(1,int((eaves-base+.05)/period))
+        a0=vertex(a,base,0,0);b0=vertex(b,base,span,0)
+        a1=vertex(a,eaves,0,floors*period);b1=vertex(b,eaves,span,floors*period)
         triangle(0,a0,a1,b1);triangle(0,a0,b1,b0)
         splits=[(a,0),(b,length)]
         da=-a[0]*uz+a[1]*ux-middle;db=-b[0]*uz+b[1]*ux-middle

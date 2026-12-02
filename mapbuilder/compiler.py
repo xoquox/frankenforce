@@ -9,7 +9,7 @@ from rasterio.warp import reproject, Resampling
 from pyproj import Transformer
 from .geometry import outline, surfaces
 from .osm_land import land_code, contains
-from .survey import read_buildings, appearance, roof_palette, ROOF_COLORS
+from .survey import read_buildings, appearance, roof_palette, ROOF_COLORS, wall_panels, surface_triangles
 from .village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
 from .village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -221,20 +221,23 @@ def build(tiles):
         if osm_id==104742308:palette_index=5  # Slate roof visible in the public church photo.
         roof_color=ROOF_COLORS[palette_index]
         if model:
-            shift=base-model['base'];floors=max(1,round(wall/3));vertical=floors*3/wall
-            horizontal=.83+(model['seed']%9)*.045
+            shift=base-model['base'];floors=max(1,round(wall/3))
+            panels=[face for face in model['faces'] if face[0]==1]
+            for polygon in model['walls']:
+                try:panels.extend(wall_panels(polygon,WEST,NORTH,model['base'],style in (HOUSE,TIMBER),vertical_period=3 if style==GARAGE else None))
+                except ValueError:panels.extend(surface_triangles(polygon,4,WEST,NORTH,model['base']))
             faces=[]
-            for material,*vertices in model['faces']:
+            for material,*vertices in panels:
                 transformed=[]
                 for x,y,z,u,v in vertices:
-                    transformed.append((x,y+shift,z,u*horizontal if material==0 else u,v*vertical if material==0 else v))
+                    transformed.append((x,y+shift,z,u,v))
                 faces.append((material,*transformed))
             highest=max(v[1] for material,*vertices in faces for v in vertices)
             variant=(style<<16)|appearance(model['seed'],palette_index,floors)
             detailed.append(pack(local,base,highest,0,1,0,0,1,roof_color,variant,faces))
             survey_count+=1
         else:
-            try:faces=surfaces(local,base,base+wall,rise,ux,uz,middle,half)
+            try:faces=surfaces(local,base,base+wall,rise,ux,uz,middle,half,period=3 if style in (HOUSE,GARAGE,TIMBER) else 6)
             except ValueError:
                 print('Skipping invalid OSM footprint',osm_id,flush=True);continue
             detailed.append(pack(local,base,base+wall,rise,ux,uz,middle,half,roof_color,(style<<16)|(osm_id&32767),faces))
@@ -293,7 +296,7 @@ def build(tiles):
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP007',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP008',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -308,7 +311,7 @@ def build(tiles):
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP007','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP008','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
       'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
       'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
