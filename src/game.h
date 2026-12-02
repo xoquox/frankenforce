@@ -58,6 +58,7 @@ typedef struct {
 typedef struct {
   uint32_t first, count;
   float low, high;
+  bool garden;
 } ForestPatch;
 typedef struct {
   int n;

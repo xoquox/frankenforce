@@ -12,7 +12,7 @@ zusätzliche Nutzungsvereinbarung mit der Bayerischen Vermessungsverwaltung
 ist für deren entsprechend lizenzierte Open Data nicht erforderlich.
 [BVV-Nutzungsbedingungen](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html)
 
-Für die **unveränderte DCMAP008-Mischkarte ist die öffentliche Weitergabe noch
+Für die **unveränderte DCMAP009-Mischkarte ist die öffentliche Weitergabe noch
 nicht abschließend geklärt**. Die Prüfung belegt konkrete Zusammenführungen
 von OSM- und BVV-Gebäuden. Die unten beschriebene Ausnahme für unabhängige
 Datensammlungen lässt sich dafür nicht pauschal beanspruchen. Das ist keine
@@ -28,7 +28,7 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | Eigene prozedurale Grafik | MIT als Teil des Codes |
 | OSM-Auszüge und daraus abgeleitete Datenbestände | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
-| Zusammengeführte DCMAP008-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| Zusammengeführte DCMAP009-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
 | SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden
@@ -38,18 +38,18 @@ enthält weder diese Binärpakete noch die vorbereitete Karte oder Rohdaten.
 
 ## Tatsächlich geprüfte Datenmischungen
 
-Geprüfter Kartenstand: `data/sources.json`, Format DCMAP008, SHA-256
-`18c61fb0739bf0ba51de796a18f08363506dc0679291edcf3e1ae313c52a303d`.
+Geprüfter Kartenstand: `data/sources.json`, Format DCMAP009, SHA-256
+`6d85c24b5fbcc41a2ab79e18b1a7b13b3244c489ed0798d0c25da825f09ed734`.
 Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude.
 
 | Verarbeitung | Stelle im Mapbuilder | Befund |
 |---|---|---|
-| Gebäudebestände verbinden und Überschneidungen auslassen | [compiler.py](mapbuilder/compiler.py#L121) | LoD2 und OSM liefern dieselbe Objektart innerhalb desselben Kartenausschnitts. |
-| Nutzungs-/Adressmerkmale auf LoD2-Gebäude übertragen | [compiler.py](mapbuilder/compiler.py#L129) | OSM beeinflusst Fassadenprofile amtlicher Gebäude. |
-| Gebäudesockel und Gelände aneinander anpassen | [compiler.py](mapbuilder/compiler.py#L178) | DGM-Höhen werden anhand der gemischten Gebäudegrundrisse verändert; Gebäudeflächen werden vertikal verschoben. |
-| Dachfarben bestimmen | [compiler.py](mapbuilder/compiler.py#L214) | DOP20 wird anhand der jeweiligen Gebäudegrundrisse ausgewertet, einschließlich OSM-Ersatzgebäuden. |
-| Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L247) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
-| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L286) | OSM-Flächen und Ausschlussmasken aus beiden Gebäudebeständen beeinflussen die Baumauswahl. |
+| Gebäudebestände verbinden und Überschneidungen auslassen | [compiler.py](mapbuilder/compiler.py#L122) | LoD2 und OSM liefern dieselbe Objektart innerhalb desselben Kartenausschnitts. |
+| Nutzungs-/Adressmerkmale auf LoD2-Gebäude übertragen | [compiler.py](mapbuilder/compiler.py#L130) | OSM beeinflusst Fassadenprofile amtlicher Gebäude. |
+| Gebäudesockel und Gelände aneinander anpassen | [compiler.py](mapbuilder/compiler.py#L183) | DGM-Höhen werden anhand der gemischten Gebäudegrundrisse verändert; Gebäudeflächen werden vertikal verschoben. |
+| Dach- und Gartenbodenfarben bestimmen | [compiler.py](mapbuilder/compiler.py#L219) | DOP20 wird anhand der Gebäudegrundrisse sowie der OSM-Wohngebietsmaske ausgewertet. |
+| Straßenflächen und Dekoration auf Gelände setzen | [compiler.py](mapbuilder/compiler.py#L253) | OSM-Geometrien erhalten vorberechnete Höhen aus dem DGM. |
+| Waldsprites auswählen | [compiler.py](mapbuilder/compiler.py#L313) | OSM-Flächen, gemischte Gebäude und Ausschlussmasken beeinflussen Wald- und Gartenpflanzen. |
 
 Der OSMF-Leitfaden nennt das Ergänzen eines fremden Bestands durch OSM-Objekte
 mit Dublettenabgleich ausdrücklich als einen Fall außerhalb seiner beschriebenen

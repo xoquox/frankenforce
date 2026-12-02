@@ -8,7 +8,7 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "39fa968001d8ff69c9c3d354a6284820fa6bcbd8b5242cc6eeda70f1f52418eb"
+      "sha256": "12fac99c298c57b9080e5dd3fc8a31e176a8c723ea7a857d1df0062db899a82f"
     },
     {
       "path": "NOTICE",
@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "f3539c6707671db139ea622cb128eb68189f41897a8f4c7544c62c142a3aa796"
+      "sha256": "2b60a641e2c19d8eaed9ea6b287cdbf64e62b536d5190e124304ebcf582ce0d5"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "7a813e28cb40ab97bfc8fff6e7de4acfd177628a6de9680c4929c13899a7c1d4"
+      "sha256": "54b44fe87f8ab74b059a38239824c96eb0ffd7fee0a46d141d87a09d26ee14ce"
     },
     {
       "path": "shell.nix",
@@ -52,11 +52,11 @@
     },
     {
       "path": "data/README.md",
-      "sha256": "d007bbdcaf37af09501dfc2a83dc8648315f2ce4b3ab933f29e02395ff9dd7c9"
+      "sha256": "e704b3bce75b9d99c19f45cfdd70fc13e1335cd50300919749d38195311fefc2"
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "b86a99e6940904405e8cbf9fd6f335fee16d9163e5096d121bcc661795777ce5"
+      "sha256": "47d53dea3fc800cde116c241112c111dd3e03f2f1752246adc3fb1840de59e17"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "9e98985c3ca0a865711d74f012f0346de34cc9093700381e6e66afcd313e0e06"
+      "sha256": "371fc11591c766d85b38f7ce0432ea5e7dcc476f5021b20fdea567d115d0e642"
     },
     {
       "path": "src/main.c",
@@ -92,7 +92,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "ef3b9f7b6050c11ea9d20fd0e1547482216cea2b4082a3e7c5619dc888473b86"
+      "sha256": "3cab5bad63f2f39780064574cd562f4a86cf886178c31338729e673aebdebf3a"
     },
     {
       "path": "src/types.h",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/world.c",
-      "sha256": "418e03680211975757994807ca6274a8fc930e9a6ac7f3096f77c899a120cf64"
+      "sha256": "feaab6777bee7248a04ac1ff842c298e77686342c21ef53c5b0af372efd1eec1"
     },
     {
       "path": "tools/benchmark.py",
@@ -125,6 +125,10 @@
     {
       "path": "tests/frontend.py",
       "sha256": "1f7b36ada5930b70cb5956f9ac475279325bd2017f47e53fdc8aaf02b6f679c3"
+    },
+    {
+      "path": "tests/gardens_test.py",
+      "sha256": "9f8c391f3fbb9544d831cc2436f759b6cb045516072e537801af1ff108940cdd"
     },
     {
       "path": "tests/geometry_test.py",
@@ -176,7 +180,7 @@
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "9f53f41ad8753158becc210e0cf79620cb01caddfcebc96e25269fdaaa818381"
+      "sha256": "bb26541457802a916bc632f7ac2be129679a29c607f7038a852b96453534672c"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -188,11 +192,15 @@
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "984938f1780001ce44fb629a9d77c27b3577c95c37ce7b767bfd2b8b9b97af0d"
+      "sha256": "21dbb3d38b1e840613fd50161da174117e1b623941325e19b4a20e47d190c739"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
       "sha256": "a85e6b764a72b835692f88e4c7c0030b3d2487170af285b3ab0e7e261dae32ed"
+    },
+    {
+      "path": "mapbuilder/gardens.py",
+      "sha256": "c63ea5d3520c5bb0b6ef35a17766a5bb5f192a9d21b0685a79227c6212865f25"
     },
     {
       "path": "mapbuilder/geometry.py",
@@ -236,7 +244,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "75b5d4d4d04634ae21409f01f92baaaeb8c8e25f04694dcde78bc9523919151e"
+      "sha256": "75e374a1e4603a0f407eb9cc33919beab5c4b897b1ad1ec6938a12289efcaf37"
     }
   ]
 }

@@ -186,6 +186,7 @@ static bool build_indices(void) {
     map.tree_ground[index] = y;
     p->low = fminf(p->low, y);
     p->high = fmaxf(p->high, y + t.size);
+    if (t.variant >= 3) p->garden = true;
   }
   memcpy(map.trees, ordered, (size_t)map.tree_count * sizeof(Tree));
   free(ordered);
@@ -233,12 +234,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8))) {
-    fprintf(stderr, "Karte benoetigt DCMAP005/006/007/008. Vorgefertigtes Kartenpaket fehlt.\n");
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8))) {
+    fprintf(stderr, "Karte benoetigt DCMAP005/006/007/008/009. Vorgefertigtes Kartenpaket fehlt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);

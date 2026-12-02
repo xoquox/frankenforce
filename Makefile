@@ -35,6 +35,7 @@ test: $(TARGET)
 	./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
+	python3 tests/gardens_test.py
 	python3 tests/survey_test.py
 	python3 tests/osm_test.py
 	python3 tests/integration.py

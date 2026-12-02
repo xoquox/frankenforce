@@ -153,6 +153,8 @@ void view_free(View *v) {
   memset(v, 0, sizeof *v);
 }
 static uint32_t tree_sprite[3][64 * 64];
+static uint32_t shrub_sprite[3][64 * 64];
+static uint8_t shrub_bounds[3][64][2];
 static uint32_t forest_sprite[3][128 * 96];
 static uint32_t soldier_sprite[8][32 * 48];
 static uint8_t tree_bounds[3][64][2], forest_bounds[3][96][2];
@@ -200,6 +202,30 @@ static void make_sprites(void) {
         }
         tree_sprite[k][y * 64 + x] = c;
       }
+  for (int k = 0; k < 3; k++)
+    for (int y = 0; y < 64; y++) {
+      int left = 64, right = 0;
+      for (int x = 0; x < 64; x++) {
+        unsigned r = noise((unsigned)(x + y * 64 + k * 9871));
+        bool crown = false;
+        for (int j = 0; j < 5; j++) {
+          float cx = 32 + cosf(j * 2.4f) * 13, cy = 39 + sinf(j * 2.4f) * 9;
+          float dx = (x - cx) / 17, dy = (y - cy) / 17;
+          if (dx * dx + dy * dy < 1) crown = true;
+        }
+        if (y >= 53 && abs(x - 32) < 20 - (y - 53)) crown = true;
+        if (crown && r % 31) {
+          int light = (int)(r % 22) + (63 - y) / 6;
+          shrub_sprite[k][y * 64 + x] =
+              k == 1 ? RGB(50 + light, 72 + light, 39 + light / 2)
+                     : RGB(36 + light, 65 + light, 37 + light / 2);
+          if (x < left) left = x;
+          right = x + 1;
+        }
+      }
+      shrub_bounds[k][y][0] = (uint8_t)left;
+      shrub_bounds[k][y][1] = (uint8_t)right;
+    }
   /* Small, reusable canopy impostors. No extra full-screen render target. */
   for (int k = 0; k < 3; k++)
     for (int j = 0; j < 12; j++) {
@@ -319,7 +345,7 @@ static void sprite(View *v, const uint32_t *src, int sw, int sh,
 }
 static float fract(float x) { return x - floorf(x); }
 static const uint32_t plaster_colors[] = {0xffd0cbb6, 0xffb7bfba, 0xffc9bb93,
-                                          0xffb9aaa0, 0xffafb8a0, 0xffd3cabb,
+                                          0xffd6d0bc, 0xffafb8a0, 0xffd3cabb,
                                           0xffb9ada0, 0xffbab8ad};
 static uint32_t facade(const Building *b, float x, float y, float z,
                        float shade) {
@@ -332,9 +358,15 @@ static uint32_t facade(const Building *b, float x, float y, float z,
   uint32_t c = plaster_colors[style];
   bool shutters = style == 0 || style == 2 || style == 5;
   uint32_t shutter = style == 2 ? 0xff735249 : 0xff53634f;
-  if (style == 3 && y >= 3 &&
-      (bay < .10f || fy < .10f))
-    c = 0xff51473c;
+  if (style == 3 && y > .42f) {
+    float panel = bay < 2.8f ? (bay - .20f) / 1.5f : (bay - 3.9f) / 1.5f;
+    float rise = (fy - .25f) / 2.5f;
+    bool brace = panel > 0 && panel < 1 && rise > 0 && rise < 1 &&
+                 (fabsf(panel - rise) < .055f || fabsf(panel + rise - 1) < .055f);
+    if (bay < .16f || bay > 5.44f || fy < .15f || fy > 2.85f ||
+        fabsf(bay - 1.85f) < .075f || fabsf(bay - 3.75f) < .075f || brace)
+      c = 0xff493d2e;
+  }
   if (style == 6 && y < 3 &&
       (fract(horizontal / .52f + floorf(y / .24f) * .5f) < .035f || fract(y / .24f) < .06f))
     c = 0xffa29582;
@@ -476,6 +508,9 @@ static void make_materials(void) {
       for (int x = 0; x < 128; x++) {
         float u = (x + .5f) / 32 - 2, h = (y + .5f) / 32;
         uint32_t c = plaster_colors[style];
+        if (style == 3 && ((fabsf(u) < .075f && h > 1.6f) || h < .13f ||
+            (fabsf(u) > .72f && fabsf(u) < 1.8f &&
+             (fabsf(fabsf(u) - h * .55f) < .09f)))) c = 0xff493d2e;
         if (fabsf(u) < .53f && h > .4f && h < 1.45f) {
           c = 0xffdeded0;
           if (fabsf(u) < .43f && h > .50f && h < 1.35f) {
@@ -1079,7 +1114,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
         continue;
       /* Zoom restores individual trees: LOD follows screen size, not range
        * alone. */
-      if (d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 25) {
+      if (!p->garden && d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 25) {
         sprite(v, forest_sprite[(x * 7 + z) % 3], 128, 96,
                forest_bounds[(x * 7 + z) % 3], wx, p->low, wz, 38,
                p->high - p->low, &cam, yaw, pitch);
@@ -1087,9 +1122,14 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       }
       for (uint32_t i = p->first; i < p->first + p->count; i++) {
         Tree *t = &map.trees[i];
-        sprite(v, tree_sprite[t->variant % 3], 64, 64,
-               tree_bounds[t->variant % 3], t->x, map.tree_ground[i], t->z,
-               t->size * .8f, t->size, &cam, yaw, pitch);
+        bool shrub = t->variant >= 3 && t->variant <= 5;
+        float forward = (t->x - cam.x) * syaw + (t->z - cam.z) * cyaw;
+        if (t->variant >= 3 && forward > (shrub ? 180 : 420) * v->zoom) continue;
+        unsigned variant = shrub ? t->variant - 3 : t->variant % 3;
+        sprite(v, shrub ? shrub_sprite[variant] : tree_sprite[variant], 64, 64,
+               shrub ? shrub_bounds[variant] : tree_bounds[variant],
+               t->x, map.tree_ground[i], t->z,
+               t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch);
       }
     }
   for (int i = 0; i < ACTORS; i++) {

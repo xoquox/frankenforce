@@ -9,6 +9,7 @@ from rasterio.warp import reproject, Resampling
 from pyproj import Transformer
 from .geometry import outline, surfaces
 from .osm_land import land_code, contains
+from .gardens import layout as garden_layout, street_gardens
 from .survey import read_buildings, appearance, roof_palette, ROOF_COLORS, wall_panels, surface_triangles
 from .village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
 from .village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
@@ -162,12 +163,16 @@ def build(tiles):
     fields=((xx//90+yy//125)%4)
     palette=np.array([[119,133,73],[52,83,47],[138,135,105],[83,87,89],[64,104,121]],dtype=np.int16)
     rgb=palette[kind]+noise[:,:,None]
+    photo_green=(photo[:,:,1].astype(np.float32)>photo[:,:,0]*1.07)&(photo[:,:,1].astype(np.float32)>photo[:,:,2]*1.06)
+    lawns=(kind==2)&photo_green&(((xx-(CX-WEST)/CELL)**2+(yy-(NORTH-CY)/CELL)**2)<360**2)
+    rgb[lawns]=np.array([94,115,67])+noise[lawns,None]
     rgb[kind==0] += (fields[kind==0,None]-1)*4
     gy,gx=np.gradient(height,CELL)
     shade=np.clip(0.94-gx*0.30+gy*0.36,0.65,1.22)
     rgb=np.clip(rgb*shade[:,:,None],0,255).astype(np.uint32)
     color=(rgb[:,:,0]<<16)|(rgb[:,:,1]<<8)|rgb[:,:,2]
     top=height.copy(); roof=height.copy(); count=0
+    garden_houses=[]
     detailed=[]; profile_counts={}; inferred_count=0; road_count=0; wall_count=0; prop_count=0
     def ground(x,z):
         fx=max(0,min(N-1.001,x/CELL-.5));fz=max(0,min(N-1.001,z/CELL-.5))
@@ -242,6 +247,7 @@ def build(tiles):
                 print('Skipping invalid OSM footprint',osm_id,flush=True);continue
             detailed.append(pack(local,base,base+wall,rise,ux,uz,middle,half,roof_color,(style<<16)|(osm_id&32767),faces))
             fallback_count+=1
+        if style in (HOUSE,TIMBER):garden_houses.append((local,model['seed'] if model else osm_id))
         count+=1
     # Sub-cell road surfaces in the village; distant roads remain in the heightfield.
     for coords,tags,width,style,osm_id in street_geometry:
@@ -281,6 +287,27 @@ def build(tiles):
         detailed.append(solid([(x-.9,z-.25),(x+.9,z-.25),(x+.9,z+.25),(x-.9,z+.25)],base+.45,.1,PROP,roof_color=0x79614b))
         detailed.append(solid([(x-.9,z+.2),(x+.9,z+.2),(x+.9,z+.29),(x-.9,z+.29)],base+.5,.4,PROP))
         prop_count+=1
+    # Inferred garden decoration: no cadastral parcel boundaries are asserted.
+    def clear_garden(x,z,radius):
+        if not (radius+4<x<N*CELL-radius-4 and radius+4<z<N*CELL-radius-4):return False
+        x0=int((x-radius)/CELL);x1=int((x+radius)/CELL)+1
+        z0=int((z-radius)/CELL);z1=int((z+radius)/CELL)+1
+        cells=kind[z0:z1,x0:x1]
+        return bool(np.all((cells==0)|(cells==2)))
+    def green_garden(x,z):
+        rgb=photo[max(0,int(z/CELL)-1):min(N,int(z/CELL)+2),max(0,int(x/CELL)-1):min(N,int(x/CELL)+2)].astype(np.float32)
+        return bool(np.any((rgb[:,:,1]>rgb[:,:,0]*1.07)&(rgb[:,:,1]>rgb[:,:,2]*1.06)&(rgb.mean(axis=2)>35)))
+    def street_distance(x,z):
+        ix=int(x/CELL);iz=int(z/CELL);r=8
+        x0=max(0,ix-r);z0=max(0,iz-r)
+        zs,xs=np.where(kind[z0:min(N,iz+r+1),x0:min(N,ix+r+1)]==3)
+        return float(np.sqrt(np.min(((xs+x0+.5)*CELL-x)**2+((zs+z0+.5)*CELL-z)**2))) if len(xs) else 100
+    garden_plants,garden_walls=garden_layout(garden_houses,clear_garden,green_garden,street_distance=street_distance)
+    garden_plants.extend(street_gardens(garden_houses,[(coords,width) for coords,tags,width,style,oid in street_geometry if tags.get('highway') in ('residential','living_street','service')],clear_garden,green_garden,garden_plants))
+    garden_wall_sections=0
+    for coords in garden_walls:
+        parts=wall_segments(coords,ground,height=.85,width=.3,gate=0)
+        detailed.extend(parts);wall_count+=len(parts);garden_wall_sections+=len(parts)
     # Deterministic forest sprites and occasional trees on open ground; no trees in roads/houses/water.
     trees=[]
     for y in range(3,N-3,4):
@@ -289,6 +316,7 @@ def build(tiles):
                 trees.append(((x+rng.random())*CELL,(y+rng.random())*CELL,float(rng.uniform(8,15)),int(rng.integers(0,3))))
             elif kind[y,x]==0 and rng.random()<0.0007:
                 trees.append((x*CELL,y*CELL,9.,1))
+    trees.extend(garden_plants)
     # Spawn on a real road nearest the selected village centre.
     cy=(NORTH-CY)/CELL;cx=(CX-WEST)/CELL
     distance=(xx-cx)**2+(yy-cy)**2
@@ -296,7 +324,7 @@ def build(tiles):
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP008',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP009',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -311,16 +339,16 @@ def build(tiles):
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP008','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP009','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
       'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
-      'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
+      'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
       'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'stettfeld-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
-      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details and vegetation are inferred.'}
+      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and low open garden walls are inferred; garden walls do not represent surveyed parcel boundaries.'}
 
     manifest_tmp=ROOT/'data/sources.json.tmp'
     manifest_tmp.write_text(json.dumps(manifest,indent=2)+'\n')

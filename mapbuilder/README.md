@@ -22,12 +22,15 @@ Eingaben und führt keine Netzwerkzugriffe aus. Es erzeugt atomar
 pyproj werden nur auf dem Entwicklungsrechner benötigt.
 
 LoD2 liefert Gebäudegrundrisse, Nutzungsgruppen und tatsächliche Wand- und
-Dachflächen. DOP20 liefert eine reduzierte Dachfarbpalette. OSM ergänzt
+Dachflächen. DOP20 liefert eine reduzierte Dachfarbpalette und grüne Garten-Bodenfarben. OSM ergänzt
 Straßen, Landnutzung, zusätzliche Gebäude und Objekttags. Fassadendetails,
 Fenster, Türen, Stockwerksaufteilung und Dekoration werden angenähert.
 Fensterreihen werden pro Wand vollständig eingepasst. Giebel besitzen höchstens
 ein mittiges Fenster; passt der gesamte Rahmen nicht, bleibt die Fläche geschlossen.
-DGM1 liefert das Gelände; Sockel werden daran angepasst. Sämtliche
+Gartenpflanzen und kurze offene Mauern werden deterministisch in freien Bereichen
+bei Wohnhäusern platziert, mit Abständen zu Straßen und Gebäuden. Grünflächen
+aus DOP20 werden bevorzugt; die Dekoration und Mauerverläufe sind angenähert und
+keine amtlichen Grundstücksgrenzen. DGM1 liefert das Gelände; Sockel werden daran angepasst. Sämtliche
 Umrechnung und Texturzuordnung geschieht vor dem Spielstart.
 
 Quellen der Bayerischen Vermessungsverwaltung, CC BY 4.0:
