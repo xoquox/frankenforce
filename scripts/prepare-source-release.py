@@ -8,9 +8,9 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = ['LICENSE', 'LICENSING.md', 'NOTICE', 'THIRD_PARTY.md', 'README.md',
-       'AGENTS.md', 'Makefile', 'shell.nix', 'run.sh', '.gitignore']
-SOURCE_DIRS = {'src': {'.c', '.h'}, 'tools': {'.py'}, 'tests': {'.py'},
-               'scripts': {'.py'}, 'LICENSES': {'.txt'},
+       'AGENTS.md', 'Makefile', 'shell.nix', 'run.sh', 'run.bat', 'PLATFORMS.md', '.gitignore']
+SOURCE_DIRS = {'src': {'.c', '.h'}, 'tools': {'.py'}, 'tests': {'.py', '.c'},
+               'scripts': {'.py', '.sh'}, 'LICENSES': {'.txt'}, 'nix': {'.nix'},
                '.github/workflows': {'.yml', '.yaml'}}
 DATA = ['data/README.md', 'data/benchmark.json', 'data/forest-benchmark.json']
 

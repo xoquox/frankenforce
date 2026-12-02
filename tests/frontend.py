@@ -2,7 +2,7 @@
 """Exercise the real SDL event loop, settings persistence and LAN menu join."""
 import json,os,pathlib,socket,subprocess,tempfile,time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-BIN=str(ROOT/'frankenforce')
+BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 def run():
     with tempfile.TemporaryDirectory(prefix='frankenforce-ui-') as tmp:
         folder=pathlib.Path(tmp);config=folder/'config'/'settings.cfg'

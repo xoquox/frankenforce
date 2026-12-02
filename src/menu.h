@@ -40,7 +40,7 @@ bool settings_load(Settings *s);
 bool settings_save(const Settings *s);
 void menu_init(Menu *u, const Settings *settings);
 void menu_open(Menu *u, UiPage page);
-UiAction menu_event(Menu *u, const SDL_Event *event, const View *v, int mouse_x,
+UiAction menu_event(Menu *u, const FFEvent *event, const View *v, int mouse_x,
                     int mouse_y);
 void menu_draw(View *v, const Menu *u, const char *status);
 int menu_port(const Menu *u);

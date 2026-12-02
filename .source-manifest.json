@@ -8,39 +8,47 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "ced765da4c5c8a49b84dc5fdef205f825c4a6eed47981608375972c3b8281e81"
+      "sha256": "171fe67abe915310572557f270881b58b3132ccbcc76b181479706a1114f5333"
     },
     {
       "path": "NOTICE",
-      "sha256": "be519c26d1d559c59d126b41e9a5871842e4d3120df38d5688f26962857fd65f"
+      "sha256": "70b600f2ea61b494e3e041d66272a4c289a1962c4f2d5860a9f89953cd7a7c80"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "e9b66e45108e9d7bf58ec589200b741f19ec08f58e100b3c551ab9480e8c7c15"
+      "sha256": "924b8e5957762754ae62409f8db962a278819389ed05a38f4b898f46100973a3"
     },
     {
       "path": "README.md",
-      "sha256": "9bd4b7ea92f39983c2681bf32b3c00b0c39d43efa2bb1caeff5c6580b7f5bed7"
+      "sha256": "92bac2320f602a76fd8675b2b75e935593e87bd74215fba01b25f5dbfef58d2b"
     },
     {
       "path": "AGENTS.md",
-      "sha256": "ba7bbc35b206025b5c7d49d31742a0aadcc17fe4f69f5aaa9e28c2b734aa6683"
+      "sha256": "c1904f9aa533c1217008f754f9aded080ec1b47e416186eb520571f8a920866f"
     },
     {
       "path": "Makefile",
-      "sha256": "7b459c63b99f56d9df94bec8ede6b8682e23baf334091cc619bdab8b107d955d"
+      "sha256": "29c7e1b38acc99377f5a1f3540be80781f08ee6513f42a019b94a85024c5e38c"
     },
     {
       "path": "shell.nix",
-      "sha256": "a01ae3e7770d4d1bf0d6157488470cd2b6a5240d657650c49646803fbe7dff77"
+      "sha256": "5f15c4b8719427051acc363551dbbc40f837aa2aa10a97fe2f54421f097501d5"
     },
     {
       "path": "run.sh",
-      "sha256": "2f7cfd2d86ff6941aff2e1ca34b0946743b6d5a6fc33d46ff3535930da4bfd62"
+      "sha256": "db80d17eff565a423d421f684ff7bde667edadad500365409587c854d65a70db"
+    },
+    {
+      "path": "run.bat",
+      "sha256": "8c483ee5883cd1bd3defce52a6452e2654ab188f4f288db9796c35a2ee0af8c0"
+    },
+    {
+      "path": "PLATFORMS.md",
+      "sha256": "97ad9037a2f6246b0476e991030b464cca601bc828794cda9cdf9f689bc86d02"
     },
     {
       "path": ".gitignore",
-      "sha256": "0fbeb373a57245f099169e6d06eb1ad7d326b13bc4ac660da881fdfc62bf1896"
+      "sha256": "bd78198cbaeea44d2ce32248201d06d0f975ccb08077b1ebedf3cfa26509ed2b"
     },
     {
       "path": "data/README.md",
@@ -48,7 +56,7 @@
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "fe148f7f06104bb1756bbbe4a08444f670a0eac4c8182654a9c4fce719aa9917"
+      "sha256": "a7ae451f0cd08ba601ba166b2f65a502e297d1e961e7b0a377909aa6c259bc28"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -56,31 +64,59 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "5ff4f805feca4b1139a6bf0c13b045eac329e0d893ce2b7f3677472d65018a6e"
+      "sha256": "5026e7933dfd12d75d0e393d5799bf5fe0eb5756aeef8b499cac438ceea2ceeb"
     },
     {
       "path": "src/main.c",
-      "sha256": "48c1bbf32e73483e69387bcc18de32dfc870282c7fcbf60f96f552f049add051"
+      "sha256": "50f6efbaf86ea9274b3daa5536283073015ae80dbb47d4419ef3403eba88c1bf"
     },
     {
       "path": "src/menu.c",
-      "sha256": "db48a9a2ddaf65d47908d3ab585142da07be9ff41ae86090bfc8447984aaf0ee"
+      "sha256": "8099c483d9650ee1bbf783f221e5e75b3afbb97b234130daa0f9f976c899f3f4"
     },
     {
       "path": "src/menu.h",
-      "sha256": "d8cff7a9435b3ca4d50653428921f8f6a65d16d63f4ba8b540f17221823855ed"
+      "sha256": "61c454a6c8fe2e5d35f030686d6cfde278de62fbd40420bad24062d45d114ce8"
     },
     {
       "path": "src/net.c",
-      "sha256": "c149b0df1e922ca082f7339a0fb77a359c44813e6cad48c6f9e74f6d5f08d668"
+      "sha256": "6abdf9711cebb365f7a6d4694aaa7b71f3a8cf2caef73b471e58fa677e9f70b9"
+    },
+    {
+      "path": "src/platform.c",
+      "sha256": "d751c18f5877a2a5c184a974fcc40bb762782b2e706385521237f1f7da1d6549"
+    },
+    {
+      "path": "src/platform.h",
+      "sha256": "7c39fc4f770739174600a1d200cf250ce90d4e42c8066d6d489a3cde47e127d4"
     },
     {
       "path": "src/render.c",
-      "sha256": "3b1e668ddc88b7f47c3d13fca3eaa00d9d758d82c98ab1e04111b602677892ce"
+      "sha256": "a7a0b0fc227dfcb9c6476a3743179400ed0026187e37ba3880b93909e2915914"
+    },
+    {
+      "path": "src/types.h",
+      "sha256": "36054d33dd9eca38c921884e9cd80f99a062938771cb435ac5525e8e1bdd201c"
+    },
+    {
+      "path": "src/udp.c",
+      "sha256": "c816b2191efe1bc195e37472de49109f4d30858b5e01739330b13343d44f496a"
+    },
+    {
+      "path": "src/udp.h",
+      "sha256": "4a646e832e21dbfdef0f0985e634d1f690c64753809694d1dd84526f65529157"
+    },
+    {
+      "path": "src/video.c",
+      "sha256": "f679a4db25896e6fbbe3f5901d6f46de8c3c1b276060ee6e1255caf54646e3c4"
+    },
+    {
+      "path": "src/video.h",
+      "sha256": "3b0ef3d5ed1a7c76dfdafb458f2933c2a26ad132de072f3d596e7962a07b8cf2"
     },
     {
       "path": "src/world.c",
-      "sha256": "b29e4ad326c0ba4bbf4b4061a5f4efbb9b4037bd1dbdb6062cf3d1c11f814c3c"
+      "sha256": "8fcbe2c10c3e50a787c9bb2842c1c9777d4f421e44e84bdbb42955c2436344bf"
     },
     {
       "path": "tools/benchmark.py",
@@ -104,7 +140,7 @@
     },
     {
       "path": "tests/frontend.py",
-      "sha256": "8ac080cbf74dc3eaee96a382626022a3fc04e6ed5a91a9df27e4210d5b3fac19"
+      "sha256": "1f7b36ada5930b70cb5956f9ac475279325bd2017f47e53fdc8aaf02b6f679c3"
     },
     {
       "path": "tests/geometry_test.py",
@@ -112,27 +148,51 @@
     },
     {
       "path": "tests/integration.py",
-      "sha256": "ed774d753de0a7a767ed9c22dd9d0f312b733b421b6efa851f877dcd69fc170a"
+      "sha256": "5f5746b5a3b3dbd237f6271341dc0b7ed1676b0aca581d014345c70345dc5d32"
     },
     {
       "path": "tests/osm_test.py",
       "sha256": "7f3757b9d8605c23ed7c83a5b188fb2f21f8a86be0275b5af8152517621e066d"
     },
     {
+      "path": "tests/platform_test.c",
+      "sha256": "15d3a16e647e3846394ca6f1c96140f288d241570165aa313a5672f00a0d4cda"
+    },
+    {
+      "path": "tests/wine_interop.py",
+      "sha256": "38ecf44a9a74403d156161c410da226731523d863611e136adabd8436284ed4b"
+    },
+    {
+      "path": "scripts/build-sdl12.py",
+      "sha256": "40fb9d58c3c8ae30f953902928a8091f4e4b7829d4002749ce3fadf0be43999e"
+    },
+    {
+      "path": "scripts/build-windows.py",
+      "sha256": "4379f332b8433583e86aa266882d0ee6b613c503207f2b0eb843250ca4ce3e90"
+    },
+    {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "1ef144074680ec856cbb6cd1f8749379c43f35cf5d633c3f9c26193e7856d8ac"
+      "sha256": "df8087c841d6c9370adea7726d8d0ca4913f1da41eee105510db5b1b51f017bd"
     },
     {
       "path": "LICENSES/CC-BY-4.0.txt",
       "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
     },
     {
+      "path": "LICENSES/LGPL-2.1.txt",
+      "sha256": "9cc5beec353af4694dead62698d90d32ca607861c43910dd54de42750ab308f5"
+    },
+    {
       "path": "LICENSES/ODbL-1.0.txt",
       "sha256": "77d2692c3d64efdd4db18dce2407699baf62930e2b50d6e5ed90b48acf16b7c1"
     },
     {
+      "path": "nix/sdl12.nix",
+      "sha256": "9d5c1ba62939038283cde1ff88f8910dc4332fab290bddc10dfd90c51f053fa6"
+    },
+    {
       "path": ".github/workflows/ci.yml",
-      "sha256": "1fd104c2e0f5b96762227b006405facdf656c69482a11d4e175b7f75834e15d6"
+      "sha256": "48d3d54d00d339d32f8887377d835a13bda40b825db7e5c9067b736b7fe0efec"
     }
   ]
 }

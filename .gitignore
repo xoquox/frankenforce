@@ -16,3 +16,6 @@ __pycache__/
 /.git-publish/
 .env
 .env.*
+
+/build/
+/frankenforce.exe

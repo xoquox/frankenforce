@@ -4,8 +4,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
 static const int widths[] = {640, 800, 960, 1280, 1920};
 static const int heights[] = {480, 600, 540, 720, 1080};
 static bool resolution_ok(int w, int h) {
@@ -24,26 +22,10 @@ void settings_defaults(Settings *s) {
   settings_profile(s, 1);
   s->sensitivity = 1;
 }
-static bool config_path(char *path, size_t size) {
-  const char *explicit_path = getenv("FRANKENFORCE_CONFIG"),
-             *base = getenv("XDG_CONFIG_HOME");
-  int n;
-  if (explicit_path && *explicit_path)
-    n = snprintf(path, size, "%s", explicit_path);
-  else if (base && *base)
-    n = snprintf(path, size, "%s/frankenforce/settings.cfg", base);
-  else {
-    base = getenv("HOME");
-    if (!base || !*base)
-      return false;
-    n = snprintf(path, size, "%s/.config/frankenforce/settings.cfg", base);
-  }
-  return n > 0 && (size_t)n < size;
-}
 bool settings_load(Settings *s) {
   settings_defaults(s);
   char path[1024], line[160];
-  if (!config_path(path, sizeof path))
+  if (!ff_config_path(path, sizeof path))
     return false;
   FILE *f = fopen(path, "r");
   if (!f)
@@ -76,18 +58,10 @@ bool settings_load(Settings *s) {
   return true;
 }
 bool settings_save(const Settings *s) {
-  char path[1024], parent[1024], temp[1060];
-  if (!config_path(path, sizeof path))
+  char path[1024], temp[1060];
+  if (!ff_config_path(path, sizeof path) || !ff_config_parents(path))
     return false;
-  snprintf(parent, sizeof parent, "%s", path);
-  for (char *p = parent + 1; *p; p++)
-    if (*p == '/') {
-      *p = 0;
-      if (mkdir(parent, 0700) < 0 && errno != EEXIST)
-        return false;
-      *p = '/';
-    }
-  if (snprintf(temp, sizeof temp, "%s.tmp.%ld", path, (long)getpid()) >=
+  if (snprintf(temp, sizeof temp, "%s.tmp.%ld", path, (long)ff_process_id()) >=
       (int)sizeof temp)
     return false;
   FILE *f = fopen(temp, "w");
@@ -101,9 +75,9 @@ bool settings_save(const Settings *s) {
                     s->sensitivity) > 0;
   if (fclose(f) != 0)
     ok = false;
-  if (ok && rename(temp, path) == 0)
+  if (ok && ff_replace_file(temp, path))
     return true;
-  unlink(temp);
+  remove(temp);
   return false;
 }
 void menu_open(Menu *u, UiPage page) {
@@ -398,16 +372,15 @@ static UiAction activate(Menu *u) {
   }
   return UI_NONE;
 }
-UiAction menu_event(Menu *u, const SDL_Event *e, const View *v, int mx,
-                    int my) {
+UiAction menu_event(Menu *u, const FFEvent *e, const View *v, int mx, int my) {
   if (u->page == UI_CLOSED)
     return UI_NONE;
   Layout l;
   layout(u, v, &l);
-  if (e->type == SDL_TEXTINPUT && u->editing) {
+  if (e->type == FF_TEXTINPUT && u->editing) {
     char *text = u->selected == 0 ? u->address : u->port;
     size_t capacity = u->selected == 0 ? sizeof u->address : sizeof u->port;
-    for (const unsigned char *p = (const unsigned char *)e->text.text; *p;
+    for (const unsigned char *p = (const unsigned char *)e->data.text.text; *p;
          p++) {
       bool valid = (*p >= '0' && *p <= '9') ||
                    (u->selected == 0 &&
@@ -421,20 +394,20 @@ UiAction menu_event(Menu *u, const SDL_Event *e, const View *v, int mx,
     }
     return UI_NONE;
   }
-  if (e->type == SDL_MOUSEMOTION || e->type == SDL_MOUSEBUTTONDOWN) {
+  if (e->type == FF_MOUSEMOTION || e->type == FF_MOUSEBUTTONDOWN) {
     mx /= l.scale;
     my /= l.scale;
     for (int i = 0; i < l.count; i++) {
       Row *r = &l.rows[i];
       if (mx >= r->x && mx < r->x + r->w && my >= r->y && my < r->y + r->h) {
         u->selected = i;
-        if (e->type == SDL_MOUSEBUTTONDOWN) {
+        if (e->type == FF_MOUSEBUTTONDOWN) {
           u->message[0] = 0;
-          if (e->button.button == SDL_BUTTON_RIGHT) {
+          if (e->data.button.button == SDL_BUTTON_RIGHT) {
             adjust(u, -1);
             return UI_NONE;
           }
-          if (e->button.button == SDL_BUTTON_LEFT)
+          if (e->data.button.button == SDL_BUTTON_LEFT)
             return activate(u);
         }
         break;
@@ -442,9 +415,9 @@ UiAction menu_event(Menu *u, const SDL_Event *e, const View *v, int mx,
     }
     return UI_NONE;
   }
-  if (e->type != SDL_KEYDOWN)
+  if (e->type != FF_KEYDOWN)
     return UI_NONE;
-  SDL_Keycode key = e->key.keysym.sym;
+  FFKeycode key = e->data.key.keysym.sym;
   if (key == SDLK_ESCAPE)
     return back(u);
   if (u->editing) {
@@ -452,7 +425,7 @@ UiAction menu_event(Menu *u, const SDL_Event *e, const View *v, int mx,
     size_t n = strlen(text);
     if (key == SDLK_BACKSPACE && n)
       text[n - 1] = 0;
-    if ((e->key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
+    if ((e->data.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
       text[0] = 0;
     if (key == SDLK_RETURN || key == SDLK_KP_ENTER) {
       u->editing = false;
@@ -471,7 +444,7 @@ UiAction menu_event(Menu *u, const SDL_Event *e, const View *v, int mx,
     adjust(u, key == SDLK_LEFT ? -1 : 1);
   } else if ((key == SDLK_RETURN || key == SDLK_KP_ENTER ||
               key == SDLK_SPACE) &&
-             !e->key.repeat) {
+             !e->data.key.repeat) {
     u->message[0] = 0;
     return activate(u);
   }
@@ -641,10 +614,10 @@ int menu_self_test(void) {
   memset(&v, 0, sizeof v);
   v.w = 640;
   v.h = 480;
-  SDL_Event e;
+  FFEvent e;
   memset(&e, 0, sizeof e);
-  e.type = SDL_KEYDOWN;
-  e.key.keysym.sym = SDLK_RETURN;
+  e.type = FF_KEYDOWN;
+  e.data.key.keysym.sym = SDLK_RETURN;
   if (menu_event(&u, &e, &v, 0, 0) != UI_NONE || u.page != UI_MISSIONS)
     return 1;
   u.selected = 2;
@@ -673,7 +646,7 @@ int menu_self_test(void) {
   u.selected = 5;
   if (menu_event(&u, &e, &v, 0, 0) != UI_APPLY)
     return 1;
-  e.key.keysym.sym = SDLK_ESCAPE;
+  e.data.key.keysym.sym = SDLK_ESCAPE;
   menu_event(&u, &e, &v, 0, 0);
   if (u.page != UI_INGAME)
     return 1;
@@ -681,24 +654,24 @@ int menu_self_test(void) {
     return 1;
   menu_init(&u, &s);
   memset(&e, 0, sizeof e);
-  e.type = SDL_MOUSEBUTTONDOWN;
-  e.button.button = SDL_BUTTON_LEFT;
+  e.type = FF_MOUSEBUTTONDOWN;
+  e.data.button.button = SDL_BUTTON_LEFT;
   menu_event(&u, &e, &v, 60, 210);
   if (u.page != UI_MISSIONS)
     return 1;
   menu_open(&u, UI_MULTI);
   memset(&e, 0, sizeof e);
-  e.type = SDL_KEYDOWN;
-  e.key.keysym.sym = SDLK_RETURN;
+  e.type = FF_KEYDOWN;
+  e.data.key.keysym.sym = SDLK_RETURN;
   menu_event(&u, &e, &v, 0, 0);
   if (!u.editing)
     return 1;
-  e.key.keysym.sym = SDLK_a;
-  e.key.keysym.mod = KMOD_CTRL;
+  e.data.key.keysym.sym = SDLK_a;
+  e.data.key.keysym.mod = KMOD_CTRL;
   menu_event(&u, &e, &v, 0, 0);
   memset(&e, 0, sizeof e);
-  e.type = SDL_TEXTINPUT;
-  snprintf(e.text.text, sizeof e.text.text, "192.168.1.23");
+  e.type = FF_TEXTINPUT;
+  snprintf(e.data.text.text, sizeof e.data.text.text, "192.168.1.23");
   menu_event(&u, &e, &v, 0, 0);
   if (strcmp(u.address, "192.168.1.23"))
     return 1;
@@ -706,8 +679,8 @@ int menu_self_test(void) {
   u.selected = 3;
   snprintf(u.port, sizeof u.port, "70000");
   memset(&e, 0, sizeof e);
-  e.type = SDL_KEYDOWN;
-  e.key.keysym.sym = SDLK_RETURN;
+  e.type = FF_KEYDOWN;
+  e.data.key.keysym.sym = SDLK_RETURN;
   menu_event(&u, &e, &v, 0, 0);
   if (u.page != UI_MULTI || !*u.message)
     return 1;

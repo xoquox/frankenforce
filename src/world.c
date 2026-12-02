@@ -223,7 +223,9 @@ static bool build_indices(void) {
   return true;
 }
 bool map_load(const char *path) {
-  gzFile f = gzopen(path, "rb");
+  char native[1024];
+  ff_native_path(native, sizeof native, path);
+  gzFile f = gzopen(native, "rb");
   unsigned char h[72];
   bool ok = true;
   if (!f) {

@@ -1,22 +1,30 @@
 # Externe Bibliotheken und Werkzeuge
 
-Das Quellcode-Repository bündelt keine dieser Bibliotheken. Ihre Rechte bleiben
-bei den jeweiligen Urhebern. Wer später Binärdateien mit Bibliotheken ausliefert,
-muss die Lizenzen der tatsächlich mitgelieferten Versionen mitführen/beachten.
+Das Quellcode-Repository bündelt keine Bibliotheks-Binärdateien. Bibliotheken
+behalten ihre eigenen Lizenzen. Die Buildhelfer laden geprüfte Originalarchive
+separat und erzeugen lokale Build-Verzeichnisse.
 
-| Komponente | Verwendung | Lizenzhinweis / Primärquelle |
+| Komponente | Verwendung | Lizenz / Quelle |
 |---|---|---|
-| SDL 2.x | Fenster, Eingaben, CPU-Pixel-Ausgabe | zlib-Lizenz, https://www.libsdl.org/license.php |
+| SDL 1.2.15 | Software-Fenster und Eingaben | LGPL-2.1-or-later, https://github.com/libsdl-org/SDL-1.2 |
+| SDL_net 1.2.7 | UDP für Classic Mac OS, optional auch für Plattformtests | LGPL-2.1-or-later, https://www.libsdl.org/projects/SDL_net/release/SDL_net-1.2.7.tar.gz |
 | zlib | komprimierte Karten | zlib-Lizenz, https://zlib.net/zlib_license.html |
-| libc / libm | native C-Laufzeit | hängt vom Zielsystem ab; nicht gebündelt |
-| Python 3, numpy, rasterio, pyproj | ausschließlich Import-/Entwicklungswerkzeuge | separat vom Paketmanager installiert; deren Lizenzen und transitive Abhängigkeiten bleiben erhalten |
-| GCC / Make / Nix | Build-Werkzeuge | separat installiert, nicht Bestandteil des Spielpakets |
+| libc / libm | native C-Laufzeit | hängt von der jeweiligen Toolchain ab |
+| Python, numpy, rasterio, pyproj | Build-/Kartenimport-Werkzeuge | separat vom Paketmanager installiert; eigene und transitive Lizenzen |
+| GCC / Make / Nix / MinGW | Build-Werkzeuge | separat installiert; eigene Lizenzen |
 
-SDL2 und zlib erlauben die Verwendung durch MIT-lizenzierten eigenen Spielcode.
-Das ändert ihre eigenen Lizenzbedingungen nicht. Eine Systembibliothek mit
-anderer Lizenz kann bei späterer statischer oder gebündelter Auslieferung weitere
-Pflichten auslösen. Der Nix-Entwicklungsbuild mit SDL2/SDL3-Kompatibilitätsschicht
-ist kein pauschal lizenzierter Binärrelease und kein Nachweis alter Linux-Kompatibilität.
+Der eigene Spielcode steht unter MIT. Die LGPL-Bibliotheken werden dadurch nicht
+umgelizenziert. Der vollständige LGPL-2.1-Text liegt in `LICENSES/LGPL-2.1.txt`.
+Bei Binärweitergabe sind insbesondere die Bibliothekslizenz und entsprechende
+Quellen bereitzustellen sowie die Austausch-/Relink-Möglichkeiten gemäß LGPL zu
+gewährleisten. Bei statischer Einbindung sind zusätzlich die dafür erforderlichen
+Objektdateien oder anderweitig ausreichende relinkbare Quellen/Build-Materialien
+bereitzustellen. Das gilt auch für eingebundenen SDL-Startcode.
 
-Geodaten werden getrennt in [LICENSING.md](LICENSING.md) und [NOTICE](NOTICE)
-behandelt. Originalassets anderer Spiele werden nicht mitgeliefert.
+Der Windows-Build erzeugt Bibliothekshinweise neben den lokalen Binärdateien.
+Vor einem Binärrelease sind die Pflichten für alle tatsächlich ausgelieferten
+Bibliotheken und die jeweilige C-Laufzeit zu erfüllen. Ein Quellcode-Buildnachweis
+ersetzt keine Prüfung auf dem Zielsystem.
+
+Geodaten stehen getrennt unter den in [LICENSING.md](LICENSING.md) und
+[NOTICE](NOTICE) genannten Lizenzen. Sie sind nicht Teil des Quellcode-Pakets.

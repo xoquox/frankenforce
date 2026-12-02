@@ -1,6 +1,6 @@
 # Frankenforce
 
-Frankenforce ist ein taktisches First-Person-Spiel in C für Linux. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte um Stettfeld.
+Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte um Stettfeld.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 
@@ -32,7 +32,7 @@ Anschließend auf NixOS:
 
 Die Hausgrundrisse sind in allen Profilen dieselben. Es gibt keine groben Ersatzwürfel im niedrigen Profil. Auflösung ist separat wählbar, beispielsweise `./run.sh --resolution 1920x1080`. F5 wechselt zwischen 640×480, 800×600, 960×540, 1280×720 und 1920×1080. Fensteränderungen und Vollbild bewahren das Seitenverhältnis.
 
-Auf anderen Linux-Systemen benötigt der Laufzeitcode nur **SDL2, zlib, libm und libc**. Zum Bauen kommen ein C99-Compiler und Make hinzu:
+Auf anderen Linux-Systemen benötigt der Laufzeitcode nur **native SDL 1.2, zlib, libm und libc**. Zum Bauen kommen ein C99-Compiler und Make hinzu:
 
 ```sh
 # Zum Kartenimport zusätzlich Python 3, numpy, rasterio und pyproj installieren.
@@ -41,7 +41,7 @@ make
 ./frankenforce --profile low
 ```
 
-Python, numpy, rasterio, pyproj und Nix werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze.
+Python, numpy, rasterio, pyproj und Nix werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze. SDL 1.2 steht unter LGPL-2.1-or-later; die Bibliotheksrechte sind in [THIRD_PARTY.md](THIRD_PARTY.md) beschrieben.
 
 ## Hauptmenü und Einsatzstart
 
@@ -115,7 +115,7 @@ Das Gelände verwendet einen **CPU-Voxel-Space-Höhenfeldrenderer**. Tiefenreihe
 
 Häuser verwenden die tatsächlichen OSM-Grundrisse mit zusammenhängenden Wand- und Dachflächen. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
 
-Bäume und Figuren sind Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine WindowSurface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
+Bäume und Figuren sind Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
 Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **29,7 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
@@ -127,32 +127,27 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht | 1280×720 | 47,4 | 56,3 MiB |
-| Ortsansicht, niedriges Profil | 640×480 | 114,9 | 49,2 MiB |
-| Nördlicher Wald, erhöhte Testkamera | 1280×720 | 38,5 | 56,2 MiB |
-| Nördlicher Wald, erhöht, niedriges Profil | 640×480 | 88,1 | 49,2 MiB |
-| Zielfernrohr 32× | 1280×720 | 54,2 | 56,3 MiB |
+| Ortsansicht | 1280×720 | 52,0 | 46,9 MiB |
+| Ortsansicht, niedriges Profil | 640×480 | 118,4 | 40,0 MiB |
+| Nördlicher Wald, erhöhte Testkamera | 1280×720 | 36,1 | 47,1 MiB |
+| Nördlicher Wald, erhöht, niedriges Profil | 640×480 | 92,3 | 39,8 MiB |
+| Zielfernrohr 32× | 1280×720 | 58,0 | 46,9 MiB |
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **130 KiB**, die Karte **10,15 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **136 KiB**, die Karte **10,15 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
-## Ältere Linux-Systeme
+## Plattformen
 
-Ziel ist ein nativer Build für einen alten Einkern-Rechner, beispielsweise **Linux 2.6.32 mit maximal 1 GiB Gesamtspeicher**. Der Code verwendet C99, POSIX-Sockets und die SDL-2.0.0-API-Basis. Der SDL-Millisekundenzähler wird für seinen Überlauf erweitert.
+Der gemeinsame Spielcode verwendet C99 und eine SDL-1.2-Anbindung. Netzwerk, Dateipfade und Zeitmessung sind in Plattformmodulen gekapselt. Entwicklungsziele sind Linux 2.6.32, Windows 2000 und Classic Mac OS 9 auf PowerPC mit maximal 1 GiB Gesamtspeicher. Plattformen, Buildbefehle und konkrete Prüfgrenzen stehen in [PLATFORMS.md](PLATFORMS.md).
 
-Ein kleiner Build mit einer auf dem Zielsystem passenden SDL-Bibliothek:
+Linux ist mit nativer SDL 1.2.15 geprüft. Die 32-Bit-Windows-Datei ist cross-kompiliert und unter Wine geprüft; ein Lauf auf echtem Windows 2000 steht aus. Für Classic Mac OS 9 gibt es einen Unterbau mit SDL_net 1.2.7/Open Transport und HFS-Pfaden; ein nativer Build mit Classic-SDK ist nicht nachgewiesen. macOS besitzt einen POSIX-/Mach-Zweig, benötigt aber ebenfalls einen passenden SDL-1.2-Build und einen nativen Test.
+
+Ein kleiner Linux-Build mit passenden Zielsystem-Bibliotheken:
 
 ```sh
-make legacy SDL_CONFIG=/pfad/zur/nativen/sdl2-config
-./frankenforce --profile low
+make legacy SDL_CONFIG=/pfad/zur/nativen/sdl-config
 ```
 
-`make legacy` verwendet `-Os -std=c99 -fomit-frame-pointer`. Ohne `SDL_CONFIG` wird `sdl2-config` aus PATH verwendet. Auf 32-Bit-Zielsystemen mit deren nativem Compiler bauen; für Cross-Compiling muss auch das SDL-/libc-/zlib-Sysroot zum Ziel passen. Es gibt keine erzwungenen SSE-, AVX- oder `-march=native`-Flags.
-
-**Geprüft:** Kompilierung, C-Selbsttests, Menü-Durchlauf und Software-Bildausgabe gegen eine echte **SDL 2.0.3**, als Dummy-only-Testbibliothek auf dem Entwicklungsrechner gebaut. Der Test benötigt keine SDL3-Kompatibilitätsschicht. Der Laufzeitversuch mit dieser Bibliothek bestand auch mit auf 128 MiB begrenztem virtuellem Prozessspeicher.
-
-**Noch nicht geprüft:** Boot und Spielbetrieb unter einem tatsächlichen Linux-2.6-Kernel, ein alter 32-Bit-Prozessor oder ein kompletter Rechner mit insgesamt 1 GiB RAM. Der derzeitige Nix-/glibc-Build ist keine dafür freigegebene Binärdatei. Eine moderne glibc oder `sdl2-compat`/SDL3 kann trotz portablem Spielcode einen neueren Kernel verlangen. Für das Alt-System eine passende native SDL2 und dessen C-Laufzeit verwenden; die auf einem modernen System gebaute Datei nicht einfach als kompatibel voraussetzen.
-
-Die offiziellen SDL-Unterlagen beschreiben die Linux-Unterstützung von SDL2: [SDL2 Installation](https://wiki.libsdl.org/SDL2/Installation). Alte Quellen liegen im [SDL-Releasearchiv](https://www.libsdl.org/release/). Das ersetzt keinen Test des konkreten Zielsystems. Eine Bindung des Benchmarks an einen Kern emuliert auch nicht die Leistung eines Pentium-Prozessors.
+`make legacy` verwendet `-Os -std=c99 -fomit-frame-pointer`. Compiler, C-Laufzeit und Bibliotheken müssen zum jeweiligen Zielsystem passen. Ein aktueller Nix-/glibc-Build und die Bindung an einen CPU-Kern emulieren keinen alten Rechner.
 
 ## Prüfen und messen
 
@@ -163,7 +158,7 @@ nix-shell --run 'python3 tools/benchmark.py --resolution 1280x720'
 nix-shell --run 'python3 tools/benchmark.py --profile low --resolution 640x480'
 ```
 
-Der zusätzliche SDL-Front-End-Test bedient die echten Menüs, startet eine Mission mit Ausrüstung, speichert und lädt Einstellungen, prüft die weiterlaufende Simulation im Menü und tritt einem LAN-Host über das Multiplayer-Menü bei.
+Der SDL-Front-End-Test bedient die echten Menüs, startet eine Mission mit Ausrüstung, speichert und lädt Einstellungen, prüft die weiterlaufende Simulation im Menü und tritt einem LAN-Host über das Multiplayer-Menü bei.
 
 C-Tests prüfen Bewegung, Missionsabschluss, Treffer, Nachladen, Respawn, Sichtdeckung, genaue Hausumrisse, Projektion, vorderes Gelände vor Hauswänden, Nah-Clipping und Netzwerkformat. Python-Geometrietests prüfen konkave Grundrisse und geschlossene Satteldächer. OSM-Tests prüfen umgekehrte und ungeordnete Polygonränder, Innenringe, Inseln, unvollständige Grenzen und die tatsächlich gespeicherte nördliche Waldfläche. Scope-Tests prüfen Eingaben, feine Mausbewegung, tatsächliche Vergrößerung der Hausprojektion und den Erhalt der Vergrößerung beim Auflösungswechsel. Der UDP-Test startet einen Server und zwei getrennte C-Clients und prüft Bewegung, gemeinsamen Zustand und Ablehnung falscher Karten sowie veralteter/abgeschnittener Eingaben oder falscher UDP-Absender.
 
@@ -197,4 +192,4 @@ Das öffentliche Quellcode-Repository enthält Quellcode, Importwerkzeuge und Li
 
 ## Quellcode-Veröffentlichung
 
-`scripts/prepare-source-release.py /tmp/frankenforce-source` erzeugt einen neuen, sauberen Quellcode-Ordner anhand einer festen Positivliste. Die lokale Karte, Rohdaten, Screenshots, ausführbaren Dateien und Zugangsdaten werden dabei ausgelassen. Der Zielordner muss leer sein. Die GitHub-CI kompiliert den Code und prüft die Geometrie- und OSM-Topologietests ohne Kartendownload; vollständige Spiel-/LAN-Tests laufen lokal mit der importierten Karte.
+`scripts/prepare-source-release.py /tmp/frankenforce-source` erzeugt einen neuen, sauberen Quellcode-Ordner anhand einer festen Positivliste. Die lokale Karte, Rohdaten, Screenshots, ausführbaren Dateien und Zugangsdaten werden dabei ausgelassen. Der Zielordner muss leer sein. Die GitHub-CI baut native SDL 1.2 und den Spielcode für Linux, prüft die Plattform-, Geometrie- und OSM-Topologietests und erzeugt einen Windows-Cross-Build ohne Kartendownload; vollständige Spiel-/LAN-Tests laufen lokal mit der importierten Karte.

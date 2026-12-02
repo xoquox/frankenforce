@@ -1,9 +1,10 @@
 #ifndef FRANKENFORCE_GAME_H
 #define FRANKENFORCE_GAME_H
-#include <SDL.h>
+#include "video.h"
+#include "platform.h"
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdint.h>
+#include "types.h"
 #define PI 3.14159265358979323846f
 #define PLAYERS 16
 #define BOTS 9

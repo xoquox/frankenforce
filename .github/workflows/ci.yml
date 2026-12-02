@@ -1,19 +1,29 @@
-name: Source build and geometry
+name: Source build and platform checks
 on:
   push:
   pull_request:
 permissions:
   contents: read
 jobs:
-  build:
+  linux:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev zlib1g-dev python3
-      - name: Build CPU renderer
-        run: make
-      - name: Geometry and OSM topology tests (no external map downloads)
+        run: sudo apt-get update && sudo apt-get install -y build-essential zlib1g-dev python3
+      - name: Build native SDL 1.2
+        run: python3 scripts/build-sdl12.py --dummy-only
+      - name: Build CPU renderer and test SDL 1.2 integration
+        run: make all test-platform SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+      - name: Geometry and OSM topology tests
         run: |
           python3 tests/geometry_test.py
           python3 tests/osm_test.py
+  windows-cross:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 make python3
+      - name: Build PE32 application and check imports
+        run: python3 scripts/build-windows.py

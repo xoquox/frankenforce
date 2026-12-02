@@ -11,7 +11,7 @@ Stand der Quellenprüfung: 2. Dezember 2026.
 | Lokal heruntergeladene OpenStreetMap-Daten und ausschließlich daraus abgeleitete Datenbanken | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | Lokal heruntergeladene DGM1-Daten der Bayerischen Vermessungsverwaltung | CC BY 4.0; Bayerische Vermessungsverwaltung – www.geodaten.bayern.de |
 | Lokal erzeugte `data/stettfeld.dcm.gz` und Kartenbilder | Enthalten Inhalte beider Quellen; keine pauschale MIT-Lizenz, kein Bestandteil der öffentlichen Quellcode-Veröffentlichung |
-| SDL2, zlib und weitere System-/Import-Bibliotheken | Eigene Lizenzen, siehe `THIRD_PARTY.md`; werden nicht mitgeliefert |
+| SDL 1.2, SDL_net 1.2.7, zlib und weitere System-/Import-Bibliotheken | Eigene Lizenzen, siehe `THIRD_PARTY.md`; werden nicht mitgeliefert |
 
 Die vollständigen Datenlizenztexte stehen in `LICENSES/ODbL-1.0.txt` und
 `LICENSES/CC-BY-4.0.txt`. Die MIT-Lizenz des Programms ersetzt keine Rechte an

@@ -1,28 +1,24 @@
 #include "game.h"
-#include <arpa/inet.h>
-#include <errno.h>
-#include <fcntl.h>
+#include "udp.h"
 #include <math.h>
-#include <netdb.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/socket.h>
-#include <unistd.h>
 #define HEADER 24
 #define SNAP (HEADER + ACTORS * 36 + OBJECTIVES * 16)
 enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5 };
 typedef struct {
-  struct sockaddr_in addr;
+  FFAddress addr;
   uint32_t token, seq;
   double seen;
   int used, have_seq;
 } Peer;
 struct Net {
-  int fd, server, id, loadout;
+  FFUdp *socket;
+  int server, id, loadout;
   uint32_t token, seq, last_snapshot;
   bool have_snapshot, ended;
-  struct sockaddr_in remote;
+  FFAddress remote;
   Peer peers[PLAYERS];
   double received, sent;
   float accumulator;
@@ -46,8 +42,8 @@ static void fixed(uint8_t *p, float v, float scale) {
 static float unfixed(const uint8_t *p, float scale) {
   return (int32_t)get(p) / scale;
 }
-static bool same(struct sockaddr_in a, struct sockaddr_in b) {
-  return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
+static bool same(FFAddress a, FFAddress b) {
+  return a.host == b.host && a.port == b.port;
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
@@ -61,63 +57,40 @@ static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   put(p + 16, map.hash);
   put(p + 20, game.tick);
 }
-static Net *open_net(void) {
+static Net *open_net(int port) {
   Net *n = calloc(1, sizeof *n);
   if (!n)
     return NULL;
-  n->fd = socket(AF_INET, SOCK_DGRAM, 0);
+  n->socket = ff_udp_open((uint16_t)port);
   n->id = -1;
-  if (n->fd < 0 || fcntl(n->fd, F_SETFL, O_NONBLOCK) < 0) {
-    perror("UDP socket");
-    net_close(n);
+  if (!n->socket) {
+    fprintf(stderr, "UDP socket konnte nicht geoeffnet werden.\n");
+    free(n);
     return NULL;
   }
   return n;
 }
 Net *net_server(int port) {
-  Net *n = open_net();
+  Net *n = open_net(port);
   if (!n)
     return NULL;
   n->server = 1;
   n->id = 0;
-  struct sockaddr_in a = {.sin_family = AF_INET,
-                          .sin_port = htons((uint16_t)port),
-                          .sin_addr.s_addr = htonl(INADDR_ANY)};
-  if (bind(n->fd, (void *)&a, sizeof a) < 0) {
-    perror("UDP bind");
-    net_close(n);
-    return NULL;
-  }
   snprintf(n->status, sizeof n->status, "LAN HOST :%d", port);
   printf("SERVER READY UDP %d\n", port);
   fflush(stdout);
   return n;
 }
 Net *net_client(const char *host, int port) {
-  Net *n = open_net();
+  Net *n = open_net(0);
   if (!n)
     return NULL;
-  struct addrinfo hints = {0}, *result = NULL;
-  hints.ai_family = AF_INET;
-  hints.ai_socktype = SOCK_DGRAM;
-  char service[12];
-  snprintf(service, sizeof service, "%d", port);
-  int err = getaddrinfo(host, service, &hints, &result);
-  if (err) {
-    fprintf(stderr, "Adresse: %s\n", gai_strerror(err));
+  if (!ff_udp_resolve(&n->remote, host, (uint16_t)port)) {
+    fprintf(stderr, "Adresse konnte nicht aufgeloest werden: %s\n", host);
     net_close(n);
     return NULL;
   }
-  memcpy(&n->remote, result->ai_addr, sizeof n->remote);
-  freeaddrinfo(result);
-  FILE *r = fopen("/dev/urandom", "rb");
-  if (r) {
-    if (fread(&n->token, 4, 1, r) != 1)
-      n->token = 0;
-    fclose(r);
-  }
-  if (!n->token)
-    n->token = (uint32_t)SDL_GetPerformanceCounter() ^ (uint32_t)getpid();
+  n->token = ff_session_token();
   n->sent = -1;
   n->received = now();
   snprintf(n->status, sizeof n->status, "VERBINDE %s:%d", host, port);
@@ -134,15 +107,13 @@ void net_close(Net *n) {
       for (int i = 1; i < PLAYERS; i++)
         if (n->peers[i].used) {
           header(packet, LEAVE, i, ++n->seq, n->peers[i].token);
-          sendto(n->fd, packet, HEADER, 0, (void *)&n->peers[i].addr,
-                 sizeof n->peers[i].addr);
+          ff_udp_send(n->socket, packet, (int)(HEADER), n->peers[i].addr);
         }
     } else {
       header(packet, LEAVE, n->id < 0 ? 255 : n->id, ++n->seq, n->token);
-      sendto(n->fd, packet, HEADER, 0, (void *)&n->remote, sizeof n->remote);
+      ff_udp_send(n->socket, packet, (int)(HEADER), n->remote);
     }
-    if (n->fd >= 0)
-      close(n->fd);
+    ff_udp_close(n->socket);
     free(n);
   }
 }
@@ -227,13 +198,11 @@ void net_poll(Net *n, Input input) {
   if (!n)
     return;
   uint8_t p[1500];
-  struct sockaddr_in from;
-  socklen_t flen;
+  FFAddress from;
   int len;
   // Bound receive work even when a peer floods the socket.
   for (int packets = 0; packets < 128; packets++) {
-    flen = sizeof from;
-    len = (int)recvfrom(n->fd, p, sizeof p, 0, (void *)&from, &flen);
+    len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
     if (len < HEADER || memcmp(p, "FFN4", 4) || p[4] != PROTOCOL)
@@ -272,7 +241,7 @@ void net_poll(Net *n, Input input) {
           uint8_t r[HEADER];
           header(r, REJECT, 255, 0, token);
           put(r + 20, get(p + 16) != map.hash ? 1 : 2);
-          sendto(n->fd, r, sizeof r, 0, (void *)&from, sizeof from);
+          ff_udp_send(n->socket, r, (int)(sizeof r), from);
           continue;
         }
         Peer *peer = &n->peers[slot];
@@ -289,7 +258,7 @@ void net_poll(Net *n, Input input) {
         uint8_t reply[SNAP];
         header(reply, SNAPSHOT, slot, ++n->seq, token);
         pack_snapshot(reply + HEADER);
-        sendto(n->fd, reply, sizeof reply, 0, (void *)&from, sizeof from);
+        ff_udp_send(n->socket, reply, (int)(sizeof reply), from);
       } else if (type == COMMAND && len == HEADER + 20 && id > 0 &&
                  id < PLAYERS && get(p + 16) == map.hash) {
         Peer *peer = &n->peers[id];
@@ -374,8 +343,7 @@ void net_poll(Net *n, Input input) {
       put(command + 40, input.buttons);
       size += 20;
     }
-    sendto(n->fd, command, (size_t)size, 0, (void *)&n->remote,
-           sizeof n->remote);
+    ff_udp_send(n->socket, command, (int)((size_t)size), n->remote);
     if (now() - n->received > 5) {
       n->id = -1;
       n->have_snapshot = false;
@@ -397,7 +365,7 @@ void net_tick(Net *n, float dt) {
       continue;
     header(p, SNAPSHOT, i, ++n->seq, peer->token);
     pack_snapshot(p + HEADER);
-    sendto(n->fd, p, sizeof p, 0, (void *)&peer->addr, sizeof peer->addr);
+    ff_udp_send(n->socket, p, (int)(sizeof p), peer->addr);
   }
 }
 int net_self_test(void) {

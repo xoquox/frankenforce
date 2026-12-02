@@ -15,8 +15,9 @@ Prefer a restrained military HUD, natural terrain, clear building silhouettes an
 recognizable first-person firearm over decorative title bars or blocky weapon shapes.
 
 Engineering target: one old CPU core, at most 1 GiB total system RAM, and a potential
-Linux 2.6.32-era native build. Preserve C99, POSIX sockets, zlib, and the SDL 2.0.0 API
-baseline. No required OpenMP, C11, recent SDL APIs or architecture-specific CPU flags.
+Linux 2.6.32-era native build. Target Windows 2000 and Classic Mac OS 9 on
+PowerPC as well. Preserve C99, zlib and the native SDL 1.2 API. Keep OS-specific
+networking, paths and clocks inside the platform modules. No required OpenMP, C11, recent SDL APIs or architecture-specific CPU flags.
 The current Nix/glibc executable is not proof of Linux 2.6 binary compatibility.
 
 Measure optimizations at identical resolution, view and affinity on one CPU core.
@@ -26,4 +27,5 @@ profile and document what has actually been tested on old libraries or old kerne
 
 The front end must offer singleplayer, multiplayer, settings, mission and loadout
 selection. Esc opens an in-game menu; simulation and network keep running behind it.
-Keep menu graphics CPU-only and settings compatible with the legacy SDL API baseline.
+Keep menu graphics CPU-only and settings compatible with SDL 1.2.
+Report cross-compilation and emulation separately from tests on actual target systems.

@@ -917,18 +917,18 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   Actor *a = &game.actors[player < 0 ? 0 : player];
   Actor cam = *a;
   cam.yaw = yaw;
-  uint64_t phase = SDL_GetPerformanceCounter();
-  double ms = 1000.0 / SDL_GetPerformanceFrequency();
+  uint64_t phase = ff_perf_counter();
+  double ms = 1000.0 / ff_perf_frequency();
   clear_view(v, pitch);
-  uint64_t now = SDL_GetPerformanceCounter();
+  uint64_t now = ff_perf_counter();
   double clear_ms = (now - phase) * ms;
   phase = now;
   buildings(v, &cam, yaw, pitch);
-  now = SDL_GetPerformanceCounter();
+  now = ff_perf_counter();
   v->building_ms += (now - phase) * ms;
   phase = now;
   terrain(v, &cam, yaw, pitch);
-  now = SDL_GetPerformanceCounter();
+  now = ff_perf_counter();
   v->terrain_ms += clear_ms + (now - phase) * ms;
   phase = now;
   sprite_occlusion(v);
@@ -998,7 +998,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       }
     }
   }
-  now = SDL_GetPerformanceCounter();
+  now = ff_perf_counter();
   v->sprite_ms += (now - phase) * ms;
   phase = now;
   View *original_view = v;
@@ -1039,7 +1039,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     rect(v, 0, v->h - 3, v->w, 3, 0xffc65b4a);
   }
   if (v->hide_hud) {
-    original_view->ui_ms += (SDL_GetPerformanceCounter() - phase) * ms;
+    original_view->ui_ms += (ff_perf_counter() - phase) * ms;
     original_view->render_calls++;
     return;
   }
@@ -1127,11 +1127,13 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   if (game.won)
     text_draw(v, cx - 90, 44, "MISSION ERFUELLT / FUNKNETZ AKTIV", gold, 1);
 
-  original_view->ui_ms += (SDL_GetPerformanceCounter() - phase) * ms;
+  original_view->ui_ms += (ff_perf_counter() - phase) * ms;
   original_view->render_calls++;
 }
 void save_ppm(View *v, const char *path) {
-  FILE *f = fopen(path, "wb");
+  char native[1024];
+  ff_native_path(native, sizeof native, path);
+  FILE *f = fopen(native, "wb");
   if (!f) {
     perror(path);
     return;

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real UDP server + two C clients; malformed, mismatched and stale input checks."""
-import json, pathlib, re, socket, struct, subprocess, tempfile, time
+import os, json, pathlib, re, socket, struct, subprocess, tempfile, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-BIN=str(ROOT/'frankenforce')
+BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
     return b'FFN4'+bytes([4,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)

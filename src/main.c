@@ -25,7 +25,8 @@ static void usage(void) {
        "  --resolution 640x480|800x600|960x540|1280x720|1920x1080\n"
        "WASD, Maus/Pfeile, Shift, Leertaste, LMB, RMB/Z Zielfernrohr, "
        "Mausrad/+/- Zoom, R, E, M, F1, F5, F11, ESC\n"
-       "SDL WindowSurface / reine CPU-Pixel; kein OpenGL, kein GPU-Renderer.");
+       "SDL 1.2 Software-Surface / reine CPU-Pixel; kein OpenGL, kein "
+       "GPU-Renderer.");
 }
 #define CHECK(x)                                                               \
   do {                                                                         \
@@ -249,7 +250,7 @@ static const char *value(int *i, int argc, char **argv) {
   return argv[++*i];
 }
 typedef struct {
-  SDL_Window *window;
+  FFWindow *window;
   View view;
   Menu menu;
   Settings settings;
@@ -272,8 +273,8 @@ static void capture(App *a, bool capture_mouse) {
   a->captured = capture_mouse;
   a->release_mouse = true;
   if (a->window) {
-    SDL_SetRelativeMouseMode(capture_mouse ? SDL_TRUE : SDL_FALSE);
-    SDL_FlushEvent(SDL_MOUSEMOTION);
+    ff_relative_mouse(capture_mouse ? SDL_TRUE : SDL_FALSE);
+    ff_flush_event(FF_MOUSEMOTION);
   }
 }
 static void end_session(App *a) {
@@ -335,9 +336,7 @@ static bool apply_settings(App *a, const Settings *requested, bool persist) {
     view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
   }
   if (a->window && a->settings.fullscreen != requested->fullscreen) {
-    if (SDL_SetWindowFullscreen(a->window, requested->fullscreen
-                                               ? SDL_WINDOW_FULLSCREEN_DESKTOP
-                                               : 0) < 0) {
+    if (ff_fullscreen(a->window, requested->fullscreen != 0) < 0) {
       snprintf(a->menu.message, sizeof a->menu.message,
                "Vollbildwechsel fehlgeschlagen: %.90s", SDL_GetError());
       // Resolution may have changed successfully; retain a consistent live
@@ -387,7 +386,7 @@ static void action(App *a, UiAction command) {
 }
 static SDL_Rect destination(const App *a) {
   int w, h;
-  SDL_GetWindowSize(a->window, &w, &h);
+  ff_window_size(a->window, &w, &h);
   SDL_Rect result = {0, 0, w, h};
   if (w * a->view.h > h * a->view.w) {
     result.w = h * a->view.w / a->view.h;
@@ -398,13 +397,12 @@ static SDL_Rect destination(const App *a) {
   }
   return result;
 }
-static void event(App *a, const SDL_Event *e, bool *block_input) {
-  if (e->type == SDL_QUIT) {
+static void event(App *a, const FFEvent *e, bool *block_input) {
+  if (e->type == FF_QUIT) {
     running = 0;
     return;
   }
-  if (e->type == SDL_WINDOWEVENT &&
-      e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+  if (e->type == FF_WINDOWEVENT && e->data.window.event == FF_FOCUS_LOST) {
     if (a->active && a->menu.page == UI_CLOSED)
       menu_open(&a->menu, UI_INGAME);
     capture(a, false);
@@ -412,10 +410,10 @@ static void event(App *a, const SDL_Event *e, bool *block_input) {
   }
   if (a->menu.page != UI_CLOSED) {
     int mx = -100, my = -100;
-    if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEMOTION) {
+    if (e->type == FF_MOUSEBUTTONDOWN || e->type == FF_MOUSEMOTION) {
       SDL_Rect r = destination(a);
-      int x = e->type == SDL_MOUSEMOTION ? e->motion.x : e->button.x,
-          y = e->type == SDL_MOUSEMOTION ? e->motion.y : e->button.y;
+      int x = e->type == FF_MOUSEMOTION ? e->data.motion.x : e->data.button.x,
+          y = e->type == FF_MOUSEMOTION ? e->data.motion.y : e->data.button.y;
       if (r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w &&
           y < r.y + r.h) {
         mx = (x - r.x) * a->view.w / r.w;
@@ -430,29 +428,30 @@ static void event(App *a, const SDL_Event *e, bool *block_input) {
     *block_input = true;
     return;
   }
-  if (e->type == SDL_MOUSEMOTION && a->captured) {
+  if (e->type == FF_MOUSEMOTION && a->captured) {
     float sensitivity = .0025f * a->settings.sensitivity /
                         (a->scoped ? (float)(2 << a->scope) : 1);
-    a->yaw -= e->motion.xrel * sensitivity;
-    a->pitch += e->motion.yrel * sensitivity * (a->settings.invert ? 1 : -1);
+    a->yaw -= e->data.motion.xrel * sensitivity;
+    a->pitch +=
+        e->data.motion.yrel * sensitivity * (a->settings.invert ? 1 : -1);
   }
-  if (e->type == SDL_MOUSEBUTTONDOWN && a->captured &&
-      e->button.button == SDL_BUTTON_RIGHT)
+  if (e->type == FF_MOUSEBUTTONDOWN && a->captured &&
+      e->data.button.button == SDL_BUTTON_RIGHT)
     scope_toggle(a);
-  if (e->type == SDL_MOUSEWHEEL && a->scoped) {
-    a->scope = (int)clampf((float)(a->scope + (e->wheel.y > 0   ? 1
-                                               : e->wheel.y < 0 ? -1
-                                                                : 0)),
+  if (e->type == FF_MOUSEWHEEL && a->scoped) {
+    a->scope = (int)clampf((float)(a->scope + (e->data.wheel.y > 0   ? 1
+                                               : e->data.wheel.y < 0 ? -1
+                                                                     : 0)),
                            0, 4);
     view_zoom(&a->view, (float)(2 << a->scope));
   }
-  if (e->type == SDL_MOUSEBUTTONDOWN && !a->captured) {
+  if (e->type == FF_MOUSEBUTTONDOWN && !a->captured) {
     capture(a, true);
     *block_input = true;
   }
-  if (e->type != SDL_KEYDOWN || e->key.repeat)
+  if (e->type != FF_KEYDOWN || e->data.key.repeat)
     return;
-  switch (e->key.keysym.sym) {
+  switch (e->data.key.keysym.sym) {
   case SDLK_ESCAPE:
     menu_open(&a->menu, UI_INGAME);
     capture(a, false);
@@ -466,7 +465,8 @@ static void event(App *a, const SDL_Event *e, bool *block_input) {
   case SDLK_MINUS:
     if (a->scoped) {
       a->scope = (int)clampf(
-          (float)(a->scope + (e->key.keysym.sym == SDLK_MINUS ? -1 : 1)), 0, 4);
+          (float)(a->scope + (e->data.key.keysym.sym == SDLK_MINUS ? -1 : 1)),
+          0, 4);
       view_zoom(&a->view, (float)(2 << a->scope));
     }
     break;
@@ -503,25 +503,25 @@ static int scope_self_test(void) {
   a.menu.page = UI_CLOSED;
   CHECK(view_init(&a.view, 640, 360));
   bool blocked = false;
-  SDL_Event e;
+  FFEvent e;
   memset(&e, 0, sizeof e);
-  e.type = SDL_MOUSEBUTTONDOWN;
-  e.button.button = SDL_BUTTON_RIGHT;
+  e.type = FF_MOUSEBUTTONDOWN;
+  e.data.button.button = SDL_BUTTON_RIGHT;
   event(&a, &e, &blocked);
   CHECK(a.scoped && a.view.zoom == 4);
-  e.type = SDL_MOUSEWHEEL;
-  e.wheel.y = 1;
+  e.type = FF_MOUSEWHEEL;
+  e.data.wheel.y = 1;
   for (int i = 0; i < 10; i++)
     event(&a, &e, &blocked);
   CHECK(a.view.zoom == 32);
-  e.type = SDL_MOUSEMOTION;
-  e.motion.xrel = 32;
-  e.motion.yrel = 0;
+  e.type = FF_MOUSEMOTION;
+  e.data.motion.xrel = 32;
+  e.data.motion.yrel = 0;
   event(&a, &e, &blocked);
   CHECK(fabsf(a.yaw + .0025f) < .00001f);
-  e.type = SDL_KEYDOWN;
-  e.key.repeat = 0;
-  e.key.keysym.sym = SDLK_z;
+  e.type = FF_KEYDOWN;
+  e.data.key.repeat = 0;
+  e.data.key.keysym.sym = SDLK_z;
   event(&a, &e, &blocked);
   CHECK(!a.scoped && a.view.zoom == 1);
   game.actors[0].weapon = 0;
@@ -535,12 +535,12 @@ static int scope_self_test(void) {
   game = saved;
   return 0;
 }
-static bool post_key(SDL_Keycode key) {
-  SDL_Event e;
+static bool post_key(FFKeycode key) {
+  FFEvent e;
   memset(&e, 0, sizeof e);
-  e.type = SDL_KEYDOWN;
-  e.key.keysym.sym = key;
-  return SDL_PushEvent(&e) == 1;
+  e.type = FF_KEYDOWN;
+  e.data.key.keysym.sym = key;
+  return ff_push_event(&e) == 1;
 }
 typedef struct {
   int stage, wait, expected_width;
@@ -861,22 +861,20 @@ int main(int argc, char **argv) {
     snprintf(app.menu.address, sizeof app.menu.address, "%s", connect);
   snprintf(app.menu.port, sizeof app.menu.port, "%d", port);
   if (!headless) {
-    app.window = SDL_CreateWindow("Frankenforce", SDL_WINDOWPOS_CENTERED,
-                                  SDL_WINDOWPOS_CENTERED, settings.width,
-                                  settings.height, SDL_WINDOW_RESIZABLE);
+    app.window =
+        ff_create_window("Frankenforce", settings.width, settings.height);
     if (!app.window || !view_init(&app.view, settings.width, settings.height)) {
       fprintf(stderr, "Fenster: %s\n", SDL_GetError());
       if (app.window)
-        SDL_DestroyWindow(app.window);
+        ff_destroy_window(app.window);
       map_free();
       SDL_Quit();
       return 1;
     }
     view_distance(&app.view, settings.profile == 0 ? 1200 : 1700);
-    if (settings.fullscreen &&
-        SDL_SetWindowFullscreen(app.window, SDL_WINDOW_FULLSCREEN_DESKTOP) < 0)
+    if (settings.fullscreen && ff_fullscreen(app.window, true) < 0)
       app.settings.fullscreen = app.menu.settings.fullscreen = 0;
-    SDL_StopTextInput();
+    ff_stop_text();
   }
   if (server) {
     game_init_mission(mission);
@@ -893,7 +891,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "%s\n", app.menu.message);
     view_free(&app.view);
     if (app.window)
-      SDL_DestroyWindow(app.window);
+      ff_destroy_window(app.window);
     map_free();
     SDL_Quit();
     return 1;
@@ -931,13 +929,13 @@ int main(int argc, char **argv) {
       exit_code = 1;
       break;
     }
-    SDL_Event e;
-    while (!headless && SDL_PollEvent(&e)) {
-      if (app.menu.page == UI_CLOSED && e.type == SDL_KEYDOWN &&
-          !e.key.repeat) {
-        if (e.key.keysym.sym == SDLK_F1)
+    FFEvent e;
+    while (!headless && ff_poll_event(&e)) {
+      if (app.menu.page == UI_CLOSED && e.type == FF_KEYDOWN &&
+          !e.data.key.repeat) {
+        if (e.data.key.keysym.sym == SDLK_F1)
           app.help = !app.help;
-        if (e.key.keysym.sym == SDLK_m)
+        if (e.data.key.keysym.sym == SDLK_m)
           app.tactical = !app.tactical;
       }
       event(&app, &e, &block_input);
@@ -947,28 +945,28 @@ int main(int argc, char **argv) {
     if (app.window && text_active != app.menu.editing) {
       text_active = app.menu.editing;
       if (text_active)
-        SDL_StartTextInput();
+        ff_start_text();
       else
-        SDL_StopTextInput();
+        ff_stop_text();
     }
     Input input = {.yaw = app.yaw, .pitch = app.pitch};
     if (app.active && app.menu.page == UI_CLOSED && app.captured &&
         !block_input) {
-      const uint8_t *keys = SDL_GetKeyboardState(NULL);
+      const uint8_t *keys = ff_keyboard();
       if (!headless) {
-        app.yaw += (keys[SDL_SCANCODE_LEFT] - keys[SDL_SCANCODE_RIGHT]) *
-                   (float)dt * 1.6f / app.view.zoom;
-        app.pitch += (keys[SDL_SCANCODE_UP] - keys[SDL_SCANCODE_DOWN]) *
-                     (float)dt / app.view.zoom;
-        input.forward = (float)(keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]);
-        input.strafe = (float)(keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]);
-        if (keys[SDL_SCANCODE_LSHIFT])
+        app.yaw += (keys[FF_KEY_LEFT] - keys[FF_KEY_RIGHT]) * (float)dt * 1.6f /
+                   app.view.zoom;
+        app.pitch +=
+            (keys[FF_KEY_UP] - keys[FF_KEY_DOWN]) * (float)dt / app.view.zoom;
+        input.forward = (float)(keys[FF_KEY_W] - keys[FF_KEY_S]);
+        input.strafe = (float)(keys[FF_KEY_D] - keys[FF_KEY_A]);
+        if (keys[FF_KEY_LSHIFT])
           input.buttons |= SPRINT;
-        if (keys[SDL_SCANCODE_SPACE])
+        if (keys[FF_KEY_SPACE])
           input.buttons |= JUMP;
-        if (keys[SDL_SCANCODE_R])
+        if (keys[FF_KEY_R])
           input.buttons |= RELOAD;
-        if (keys[SDL_SCANCODE_E])
+        if (keys[FF_KEY_E])
           input.buttons |= INTERACT;
         if (!(SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)))
           app.release_mouse = false;
@@ -1050,13 +1048,13 @@ int main(int argc, char **argv) {
         save_ppm(&app.view, path);
         captured_pages |= 1u << app.menu.page;
       }
-      SDL_Surface *screen = SDL_GetWindowSurface(app.window);
+      SDL_Surface *screen = ff_window_surface(app.window);
       if (screen) {
         SDL_Rect r = destination(&app);
         if (r.w != screen->w || r.h != screen->h)
           SDL_FillRect(screen, NULL, 0);
-        SDL_BlitScaled(app.view.surface, NULL, screen, &r);
-        SDL_UpdateWindowSurface(app.window);
+        ff_blit_scaled(app.view.surface, screen, &r);
+        ff_update_window(app.window);
       }
     }
     frames++;
@@ -1080,7 +1078,9 @@ int main(int argc, char **argv) {
   Actor *a = &game.actors[local];
   View *v = &app.view;
   if (report) {
-    FILE *f = fopen(report, "w");
+    char native[1024];
+    ff_native_path(native, sizeof native, report);
+    FILE *f = fopen(native, "w");
     if (f) {
       int active = 0;
       for (int i = 0; i < PLAYERS; i++)
@@ -1126,7 +1126,7 @@ int main(int argc, char **argv) {
   net_close(app.net);
   view_free(&app.view);
   if (app.window)
-    SDL_DestroyWindow(app.window);
+    ff_destroy_window(app.window);
   map_free();
   SDL_Quit();
   return exit_code;
