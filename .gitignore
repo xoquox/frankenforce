@@ -1,0 +1,19 @@
+/delta-craft
+/data/cache/
+*.ppm
+__pycache__/
+/frankenforce
+
+# Local-only geographic inputs, generated mixed maps and map screenshots.
+/data/*.dcm
+/data/*.dcm.gz
+/data/*.png
+/data/sources.json
+*.tmp
+# Local credentials/editor state must never enter a source release.
+/.aws/
+/.codex/
+/.agents/
+/.git-publish/
+.env
+.env.*

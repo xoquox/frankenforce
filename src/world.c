@@ -1,0 +1,736 @@
+#include "game.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <zlib.h>
+const Mission missions[MISSION_COUNT] = {
+    {"FUNKSTILLE",
+     "Drei Funkstellen sichern und das Netz wiederherstellen.",
+     "STETTFELD / ORTSRAND",
+     0,
+     0,
+     {{0, -95}, {220, -245}, {-190, -390}}},
+    {"DORFPATROUILLE",
+     "Drei Kontrollpunkte im Ort erreichen und bestaetigen.",
+     "STETTFELD / ORTSKERN",
+     0,
+     0,
+     {{-85, 55}, {125, 100}, {80, -160}}},
+    {"HOEHENLINIE",
+     "Drei Beobachtungsposten in den noerdlichen Huegeln sichern.",
+     "STETTFELD / NORDHOEHEN",
+     0,
+     -320,
+     {{-90, -100}, {160, -235}, {-220, -420}}}};
+const Weapon weapons[WEAPON_COUNT] = {
+    {"STURMGEWEHR", "Vielseitig / mittlere Entfernungen", 30, .16f, 40, 650,
+     1.8f},
+    {"PRAEZISIONSGEWEHR", "Zielfernrohr 2-32X / hohe Wirkung", 10, .60f, 85,
+     1100, 2.4f},
+    {"MASCHINENPISTOLE", "Schnell / fuer kurze Entfernungen", 40, .085f, 22,
+     300, 1.5f}};
+const Kit kits[KIT_COUNT] = {
+    {"FELDAUSRUESTUNG", "Beweglich / normale Regeneration", 100, 1, 1.1f},
+    {"SCHUTZWESTE", "125 Lebenspunkte / langsamer", 125, .85f, .6f},
+    {"SANITAETSPAKET", "Schnellere Regeneration nach Treffern", 100, .95f,
+     3.0f}};
+Map map;
+Game game;
+uint64_t game_ticks(void) {
+  static uint32_t previous;
+  static uint64_t epoch;
+  uint32_t ticks = SDL_GetTicks();
+  if (ticks < previous)
+    epoch += (UINT64_C(1) << 32);
+  previous = ticks;
+  return epoch + ticks;
+}
+static uint32_t le32(const unsigned char *p) {
+  return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 |
+         (uint32_t)p[3] << 24;
+}
+static float le_float(const unsigned char *p) {
+  uint32_t u = le32(p);
+  float v;
+  memcpy(&v, &u, 4);
+  return v;
+}
+static double le_double(const unsigned char *p) {
+  uint64_t u = 0;
+  double v;
+  int i;
+  for (i = 0; i < 8; i++)
+    u |= (uint64_t)p[i] << (8 * i);
+  memcpy(&v, &u, 8);
+  return v;
+}
+static void *allocate(size_t bytes) {
+  void *p = calloc(1, bytes ? bytes : 1);
+  if (p)
+    map.memory_bytes += bytes;
+  return p;
+}
+static bool read_crc(gzFile f, void *p, unsigned n) {
+  if (gzread(f, p, n) != (int)n)
+    return false;
+  map.hash = (uint32_t)crc32(map.hash, p, n);
+  return true;
+}
+static void face_normal(Face *f) {
+  float ax = f->v[1].x - f->v[0].x, ay = f->v[1].y - f->v[0].y,
+        az = f->v[1].z - f->v[0].z;
+  float bx = f->v[2].x - f->v[0].x, by = f->v[2].y - f->v[0].y,
+        bz = f->v[2].z - f->v[0].z;
+  float nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx,
+        len = sqrtf(nx * nx + ny * ny + nz * nz);
+  if (len < .00001f) {
+    f->nx = f->ny = f->nz = f->shade = 0;
+    return;
+  }
+  f->nx = nx / len;
+  f->ny = ny / len;
+  f->nz = nz / len;
+  f->plane = f->nx * f->v[0].x + f->ny * f->v[0].y + f->nz * f->v[0].z;
+  f->shade =
+      .70f + .30f * fmaxf(0, -.45f * f->nx + .78f * f->ny - .43f * f->nz);
+}
+static bool build_indices(void) {
+  size_t cells = (size_t)map.n * map.n;
+  map.block_n = (int)(map.extent / 32);
+  size_t blocks = (size_t)map.block_n * map.block_n, refs = 0;
+  map.block_max = allocate(blocks * sizeof(float));
+  map.building_heads = allocate(blocks * sizeof(int32_t));
+  if (!map.block_max || !map.building_heads)
+    return false;
+  for (size_t i = 0; i < blocks; i++)
+    map.building_heads[i] = -1;
+  for (uint32_t i = 0; i < map.building_count; i++) {
+    Building *b = &map.buildings[i];
+    int x0 = (int)clampf(b->xmin / 32, 0, map.block_n - 1),
+        z0 = (int)clampf(b->zmin / 32, 0, map.block_n - 1);
+    int x1 = (int)clampf(b->xmax / 32, 0, map.block_n - 1),
+        z1 = (int)clampf(b->zmax / 32, 0, map.block_n - 1);
+    refs += (size_t)(x1 - x0 + 1) * (z1 - z0 + 1);
+  }
+  if (refs > 1000000)
+    return false;
+  map.building_refs = allocate(refs * sizeof(BuildingRef));
+  if (!map.building_refs)
+    return false;
+  size_t ref = 0;
+  for (uint32_t i = 0; i < map.building_count; i++) {
+    Building *b = &map.buildings[i];
+    int x0 = (int)clampf(b->xmin / 32, 0, map.block_n - 1),
+        z0 = (int)clampf(b->zmin / 32, 0, map.block_n - 1);
+    int x1 = (int)clampf(b->xmax / 32, 0, map.block_n - 1),
+        z1 = (int)clampf(b->zmax / 32, 0, map.block_n - 1);
+    for (int z = z0; z <= z1; z++)
+      for (int x = x0; x <= x1; x++) {
+        int cell = z * map.block_n + x;
+        map.building_refs[ref] = (BuildingRef){i, map.building_heads[cell]};
+        map.building_heads[cell] = (int32_t)ref++;
+      }
+  }
+  for (int bz = 0; bz < map.block_n; bz++)
+    for (int bx = 0; bx < map.block_n; bx++) {
+      uint16_t maximum = 0;
+      int x0 = bx * 16 - 1, z0 = bz * 16 - 1, x1 = (bx + 1) * 16 + 1,
+          z1 = (bz + 1) * 16 + 1;
+      if (x0 < 0)
+        x0 = 0;
+      if (z0 < 0)
+        z0 = 0;
+      if (x1 > map.n)
+        x1 = map.n;
+      if (z1 > map.n)
+        z1 = map.n;
+      for (int z = z0; z < z1; z++)
+        for (int x = x0; x < x1; x++)
+          if (map.ground[z * map.n + x] > maximum)
+            maximum = map.ground[z * map.n + x];
+      map.block_max[bz * map.block_n + bx] = maximum * .01f;
+    }
+  /* Reorder once into 32 m cells: no per-frame tree sorting or height queries.
+   */
+  size_t patches = (size_t)map.block_n * map.block_n;
+  map.forest = allocate(patches * sizeof(ForestPatch));
+  map.tree_ground = allocate((size_t)map.tree_count * sizeof(float));
+  Tree *ordered = malloc((size_t)(map.tree_count + 1) * sizeof(Tree));
+  if (!map.forest || !map.tree_ground || !ordered) {
+    free(ordered);
+    return false;
+  }
+  memset(map.forest, 0, patches * sizeof(ForestPatch));
+  for (uint32_t i = 0; i < map.tree_count; i++) {
+    int x = (int)clampf(map.trees[i].x / 32, 0, map.block_n - 1),
+        z = (int)clampf(map.trees[i].z / 32, 0, map.block_n - 1);
+    map.forest[z * map.block_n + x].count++;
+  }
+  uint32_t first = 0;
+  for (size_t i = 0; i < patches; i++) {
+    ForestPatch *p = &map.forest[i];
+    p->first = first;
+    first += p->count;
+    p->count = 0;
+    p->low = 10000;
+  }
+  for (uint32_t i = 0; i < map.tree_count; i++) {
+    Tree t = map.trees[i];
+    int x = (int)clampf(t.x / 32, 0, map.block_n - 1),
+        z = (int)clampf(t.z / 32, 0, map.block_n - 1);
+    ForestPatch *p = &map.forest[z * map.block_n + x];
+    uint32_t index = p->first + p->count++;
+    ordered[index] = t;
+    float y = ground_at(t.x, t.z);
+    map.tree_ground[index] = y;
+    p->low = fminf(p->low, y);
+    p->high = fmaxf(p->high, y + t.size);
+  }
+  memcpy(map.trees, ordered, (size_t)map.tree_count * sizeof(Tree));
+  free(ordered);
+  map.mip_count = 1;
+  map.mips[0] = (TerrainMip){map.ground, map.color, map.n, 1};
+  (void)cells;
+  for (int level = 1; level < 8; level++) {
+    TerrainMip *prev = &map.mips[level - 1], *m = &map.mips[level];
+    m->n = prev->n / 2;
+    m->shift = level + 1;
+    size_t n = (size_t)m->n * m->n;
+    m->height = allocate(n * 2);
+    m->color = allocate(n * 2);
+    map.mip_count = level + 1;
+    if (!m->height || !m->color)
+      return false;
+    for (int y = 0; y < m->n; y++)
+      for (int x = 0; x < m->n; x++) {
+        int a = y * 2 * prev->n + x * 2, b = a + prev->n;
+        m->height[y * m->n + x] =
+            (uint16_t)(((uint32_t)prev->height[a] + prev->height[a + 1] +
+                        prev->height[b] + prev->height[b + 1] + 2) /
+                       4);
+        uint32_t c0 = prev->color[a], c1 = prev->color[a + 1],
+                 c2 = prev->color[b], c3 = prev->color[b + 1];
+        unsigned r =
+            ((c0 >> 11) + (c1 >> 11) + (c2 >> 11) + (c3 >> 11) + 2) / 4;
+        unsigned g = (((c0 >> 5) & 63) + ((c1 >> 5) & 63) + ((c2 >> 5) & 63) +
+                      ((c3 >> 5) & 63) + 2) /
+                     4;
+        unsigned blue = ((c0 & 31) + (c1 & 31) + (c2 & 31) + (c3 & 31) + 2) / 4;
+        m->color[y * m->n + x] = (uint16_t)(r << 11 | g << 5 | blue);
+      }
+  }
+  return true;
+}
+bool map_load(const char *path) {
+  gzFile f = gzopen(path, "rb");
+  unsigned char h[72];
+  bool ok = true;
+  if (!f) {
+    fprintf(stderr, "Karte fehlt: %s\n", path);
+    return false;
+  }
+  map.hash = 0;
+  if (!read_crc(f, h, 72) || memcmp(h, "DCMAP005", 8)) {
+    fprintf(stderr, "Karte benoetigt DCMAP005 (make map).\n");
+    gzclose(f);
+    return false;
+  }
+  map.n = (int)le32(h + 8);
+  map.cell = (float)le_double(h + 12);
+  map.west = le_double(h + 20);
+  map.north = le_double(h + 28);
+  map.lat = le_double(h + 36);
+  map.lon = le_double(h + 44);
+  map.spawn_x = (float)le_double(h + 52);
+  map.spawn_z = (float)le_double(h + 60);
+  map.tree_count = le32(h + 68);
+  if (map.n != 2048 || map.cell != 2 || map.tree_count > 200000) {
+    gzclose(f);
+    return false;
+  }
+  map.extent = map.n * map.cell;
+  size_t n = (size_t)map.n * map.n;
+  map.ground = allocate(n * 2);
+  map.color = allocate(n * 2);
+  map.kind = allocate(n);
+  map.trees = allocate((size_t)map.tree_count * sizeof(Tree));
+  ok = map.ground && map.color && map.kind && map.trees;
+  if (ok)
+    ok = read_crc(f, map.ground, (unsigned)n * 2) &&
+         read_crc(f, map.color, (unsigned)n * 2) &&
+         read_crc(f, map.kind, (unsigned)n);
+  uint16_t endian = 1;
+  if (ok && *(uint8_t *)&endian != 1)
+    for (size_t i = 0; i < n; i++) {
+      map.ground[i] = SDL_SwapLE16(map.ground[i]);
+      map.color[i] = SDL_SwapLE16(map.color[i]);
+    }
+  for (uint32_t i = 0; i < map.tree_count && ok; i++) {
+    unsigned char t[16];
+    ok = read_crc(f, t, 16);
+    if (!ok)
+      break;
+    Tree *tree = &map.trees[i];
+    *tree = (Tree){le_float(t), le_float(t + 4), le_float(t + 8), le32(t + 12)};
+    if (!isfinite(tree->x) || !isfinite(tree->z) || !isfinite(tree->size) ||
+        tree->x < 0 || tree->z < 0 || tree->x > map.extent ||
+        tree->z > map.extent || tree->size < 1 || tree->size > 50)
+      ok = false;
+  }
+  unsigned char count[4];
+  if (ok)
+    ok = read_crc(f, count, 4);
+  if (ok) {
+    map.building_count = le32(count);
+    if (map.building_count > 10000)
+      ok = false;
+  }
+  if (ok) {
+    map.buildings = allocate((size_t)map.building_count * sizeof(Building));
+    if (!map.buildings)
+      ok = false;
+  }
+  size_t total_faces = 0, total_points = 0;
+  for (uint32_t i = 0; i < map.building_count && ok; i++) {
+    unsigned char header[44];
+    if (!read_crc(f, header, 44)) {
+      ok = false;
+      break;
+    }
+    Building *b = &map.buildings[i];
+    b->base = le_float(header);
+    b->eaves = le_float(header + 4);
+    b->rise = le_float(header + 8);
+    b->ux = le_float(header + 12);
+    b->uz = le_float(header + 16);
+    b->middle = le_float(header + 20);
+    b->half = le_float(header + 24);
+    b->color = le32(header + 28);
+    b->variant = le32(header + 32);
+    b->point_count = le32(header + 36);
+    b->face_count = le32(header + 40);
+    if (!isfinite(b->base) || !isfinite(b->eaves) || !isfinite(b->rise) ||
+        !isfinite(b->ux) || !isfinite(b->uz) || !isfinite(b->middle) ||
+        !isfinite(b->half) || b->base < 0 || b->eaves < b->base ||
+        b->eaves + b->rise > 655 || b->rise < 0 || b->half <= 0 ||
+        fabsf(b->ux * b->ux + b->uz * b->uz - 1) > .01f || b->point_count < 3 ||
+        b->point_count > 2048 || b->face_count > 16384) {
+      ok = false;
+      break;
+    }
+    total_points += b->point_count;
+    total_faces += b->face_count;
+    if (total_faces > 250000 || total_points > 100000) {
+      ok = false;
+      break;
+    }
+    b->points = allocate((size_t)b->point_count * sizeof(Point));
+    b->faces = allocate((size_t)b->face_count * sizeof(Face));
+    if (!b->points || !b->faces) {
+      ok = false;
+      break;
+    }
+    b->xmin = b->zmin = 1e9f;
+    b->xmax = b->zmax = -1e9f;
+    for (uint32_t j = 0; j < b->point_count && ok; j++) {
+      unsigned char data[8];
+      if (!read_crc(f, data, 8)) {
+        ok = false;
+        break;
+      }
+      Point p = {le_float(data), le_float(data + 4)};
+      b->points[j] = p;
+      if (!isfinite(p.x) || !isfinite(p.z) || fabsf(p.x) > 8192 ||
+          fabsf(p.z) > 8192) {
+        ok = false;
+        break;
+      }
+      b->xmin = fminf(b->xmin, p.x);
+      b->xmax = fmaxf(b->xmax, p.x);
+      b->zmin = fminf(b->zmin, p.z);
+      b->zmax = fmaxf(b->zmax, p.z);
+    }
+    b->cx = (b->xmin + b->xmax) * .5f;
+    b->cz = (b->zmin + b->zmax) * .5f;
+    b->radius = hypotf(b->xmax - b->xmin, b->zmax - b->zmin) * .5f;
+    for (uint32_t j = 0; j < b->face_count && ok; j++) {
+      unsigned char data[64];
+      if (!read_crc(f, data, 64)) {
+        ok = false;
+        break;
+      }
+      Face *face = &b->faces[j];
+      face->material = le32(data);
+      if (face->material > 2) {
+        ok = false;
+        break;
+      }
+      for (int k = 0; k < 3; k++) {
+        Vertex *v = &face->v[k];
+        const unsigned char *p = data + 4 + k * 20;
+        *v = (Vertex){le_float(p), le_float(p + 4), le_float(p + 8),
+                      le_float(p + 12), le_float(p + 16)};
+        if (!isfinite(v->x) || !isfinite(v->y) || !isfinite(v->z) ||
+            !isfinite(v->u) || !isfinite(v->v) || fabsf(v->x) > 8192 ||
+            fabsf(v->z) > 8192 || v->y < 0 || v->y > 655 ||
+            fabsf(v->u) > 20000 || fabsf(v->v) > 20000)
+          ok = false;
+      }
+      face_normal(face);
+    }
+  }
+  unsigned char extra;
+  if (ok && gzread(f, &extra, 1) != 0)
+    ok = false;
+  if (gzclose(f) != Z_OK)
+    ok = false;
+  if (!isfinite(map.spawn_x) || !isfinite(map.spawn_z) || map.spawn_x < 0 ||
+      map.spawn_x >= map.extent || map.spawn_z < 0 || map.spawn_z >= map.extent)
+    ok = false;
+  if (ok)
+    ok = build_indices();
+  if (!ok) {
+    fprintf(stderr, "Karte ungueltig, unvollstaendig oder Speicher fehlt.\n");
+    map_free();
+    return false;
+  }
+  printf("Stettfeld: %dx%d, %u Haeuser, %u Baeume, Karte %08x, Speicher %.2f "
+         "MiB\n",
+         map.n, map.n, map.building_count, map.tree_count, map.hash,
+         map.memory_bytes / 1048576.0);
+  return true;
+}
+void map_free(void) {
+  free(map.ground);
+  free(map.color);
+  free(map.kind);
+  free(map.trees);
+  free(map.tree_ground);
+  free(map.forest);
+  if (map.buildings)
+    for (uint32_t i = 0; i < map.building_count; i++) {
+      free(map.buildings[i].points);
+      free(map.buildings[i].faces);
+    }
+  free(map.buildings);
+  free(map.building_heads);
+  free(map.building_refs);
+  free(map.block_max);
+  for (int i = 1; i < map.mip_count; i++) {
+    free(map.mips[i].height);
+    free(map.mips[i].color);
+  }
+  memset(&map, 0, sizeof map);
+}
+int cell_at(float x, float z) {
+  int ix = (int)clampf(x * .5f, 0, map.n - 1),
+      iz = (int)clampf(z * .5f, 0, map.n - 1);
+  return iz * map.n + ix;
+}
+float ground_at(float x, float z) {
+  float fx = x * .5f - .5f, fz = z * .5f - .5f;
+  int ix = (int)floorf(fx), iz = (int)floorf(fz);
+  if (ix < 0 || iz < 0 || ix + 1 >= map.n || iz + 1 >= map.n)
+    return map.ground[cell_at(x, z)] * .01f;
+  float u = fx - ix, v = fz - iz;
+  const uint16_t *p = map.ground + iz * map.n + ix;
+  return ((p[0] * (1 - u) + p[1] * u) * (1 - v) +
+          (p[map.n] * (1 - u) + p[map.n + 1] * u) * v) *
+         .01f;
+}
+const Building *building_at(float x, float z, float *height) {
+  if (!map.building_heads || x < 0 || z < 0 || x >= map.extent ||
+      z >= map.extent)
+    return NULL;
+  const Building *hit = NULL;
+  float highest = 0;
+  int block = ((int)z / 32) * map.block_n + (int)x / 32;
+  for (int32_t ref = map.building_heads[block]; ref >= 0;
+       ref = map.building_refs[ref].next) {
+    const Building *b = &map.buildings[map.building_refs[ref].building];
+    if (x < b->xmin || x > b->xmax || z < b->zmin || z > b->zmax)
+      continue;
+    bool inside = false;
+    for (uint32_t i = 0, j = b->point_count - 1; i < b->point_count; j = i++) {
+      Point a = b->points[i], c = b->points[j];
+      float cross = (x - a.x) * (c.z - a.z) - (z - a.z) * (c.x - a.x);
+      if (fabsf(cross) < .0001f && x >= fminf(a.x, c.x) &&
+          x <= fmaxf(a.x, c.x) && z >= fminf(a.z, c.z) &&
+          z <= fmaxf(a.z, c.z)) {
+        inside = true;
+        break;
+      }
+      if ((a.z > z) != (c.z > z) &&
+          x < (c.x - a.x) * (z - a.z) / (c.z - a.z) + a.x)
+        inside = !inside;
+    }
+    if (inside) {
+      float h =
+          b->eaves +
+          b->rise *
+              fmaxf(0, 1 - fabsf(-x * b->uz + z * b->ux - b->middle) / b->half);
+      if (h >= highest) {
+        highest = h;
+        hit = b;
+      }
+    }
+  }
+  if (hit && height)
+    *height = highest;
+  return hit;
+}
+float top_at(float x, float z) {
+  float height;
+  return building_at(x, z, &height) ? height : ground_at(x, z);
+}
+static bool walkable(float x, float z) {
+  return x > 5 && z > 5 && x < map.extent - 5 && z < map.extent - 5 &&
+         hypotf(x - 2048, z - 2048) < 1995 &&
+         (map.building_count ? building_at(x, z, NULL) == NULL
+                             : map.kind[cell_at(x, z)] != 5) &&
+         map.kind[cell_at(x, z)] != 4;
+}
+void free_spot(float *x, float *z) {
+  float ox = clampf(*x, 50, map.extent - 50),
+        oz = clampf(*z, 50, map.extent - 50);
+  for (int r = 0; r < 160; r += 2)
+    for (int a = 0; a < 32; a++) {
+      float nx = ox + cosf(a * PI / 16) * r, nz = oz + sinf(a * PI / 16) * r;
+      if (walkable(nx, nz)) {
+        *x = nx;
+        *z = nz;
+        return;
+      }
+    }
+  *x = map.spawn_x;
+  *z = map.spawn_z;
+}
+void actor_spawn(int id) {
+  Actor *a = &game.actors[id];
+  int score = a->kills, weapon = a->weapon, kit = a->kit;
+  if (weapon < 0 || weapon >= WEAPON_COUNT)
+    weapon = 0;
+  if (kit < 0 || kit >= KIT_COUNT)
+    kit = 0;
+  memset(a, 0, sizeof *a);
+  a->active = 1;
+  a->weapon = weapon;
+  a->kit = kit;
+  a->hp = kits[kit].health;
+  a->ammo = weapons[weapon].magazine;
+  a->kills = score;
+  if (id < PLAYERS) {
+    a->x = game.spawn_x + (id % 4) * 3;
+    a->z = game.spawn_z + (id / 4) * 3;
+  } else {
+    int b = id - PLAYERS, k = b / 3;
+    a->x = game.objectives[k].x + 18 * cosf(b * 2.4f);
+    a->z = game.objectives[k].z + 18 * sinf(b * 2.4f);
+  }
+  free_spot(&a->x, &a->z);
+  a->y = ground_at(a->x, a->z) + 1.75f;
+  a->yaw = PI;
+  if (id < PLAYERS) {
+    // Start along the road rather than facing the nearest facade.
+    int best = -1000;
+    for (int direction = 0; direction < 32; direction++) {
+      float yaw = PI * .5f + direction * PI / 32;
+      int score = 0;
+      for (int d = 2; d <= 42; d += 2) {
+        int kind =
+            map.kind[cell_at(a->x + sinf(yaw) * d, a->z + cosf(yaw) * d)];
+        score += kind == 3 ? 2 : kind == 5 ? -3 : 0;
+      }
+      if (score > best) {
+        best = score;
+        a->yaw = yaw;
+      }
+    }
+  }
+}
+void game_init(void) { game_init_mission(0); }
+void game_init_mission(int mission) {
+  if (mission < 0 || mission >= MISSION_COUNT)
+    mission = 0;
+  memset(&game, 0, sizeof game);
+  game.mission = mission;
+  const Mission *m = &missions[mission];
+  game.spawn_x = map.spawn_x + m->spawn_x;
+  game.spawn_z = map.spawn_z + m->spawn_z;
+  free_spot(&game.spawn_x, &game.spawn_z);
+  for (int k = 0; k < OBJECTIVES; k++) {
+    Objective *o = &game.objectives[k];
+    o->x = game.spawn_x + m->objectives[k][0];
+    o->z = game.spawn_z + m->objectives[k][1];
+    free_spot(&o->x, &o->z);
+  }
+  for (int i = PLAYERS; i < ACTORS; i++)
+    actor_spawn(i);
+}
+bool visible(float x, float y, float z, float tx, float ty, float tz) {
+  float d = hypotf(tx - x, tz - z);
+  int steps = (int)(d / 1.2f) + 1;
+  for (int s = 1; s < steps; s++) {
+    float t = (float)s / steps;
+    if (top_at(x + (tx - x) * t, z + (tz - z) * t) > y + (ty - y) * t)
+      return false;
+  }
+  return true;
+}
+static void damage(int victim, int source, float amount) {
+  Actor *a = &game.actors[victim];
+  a->hp = fmaxf(0, a->hp - amount);
+  a->hit = .25f;
+  a->recover = 3;
+  if (a->hp <= 0 && a->respawn == 0) {
+    a->respawn = victim < PLAYERS ? 5 : 35;
+    game.actors[source].kills++;
+  }
+}
+static void shoot(int id) {
+  Actor *a = &game.actors[id];
+  if (a->cooldown > 0 || a->reload > 0 || a->ammo <= 0)
+    return;
+  a->ammo--;
+  a->cooldown = weapons[a->weapon].interval;
+  a->flash = .075f;
+  float best = weapons[a->weapon].range;
+  int target = -1;
+  float dx = sinf(a->yaw) * cosf(a->pitch), dz = cosf(a->yaw) * cosf(a->pitch),
+        dy = sinf(a->pitch);
+  for (int i = 0; i < ACTORS; i++) {
+    Actor *b = &game.actors[i];
+    if (i == id || !b->active || b->hp <= 0 || (i < PLAYERS) == (id < PLAYERS))
+      continue;
+    float vx = b->x - a->x, vy = b->y - .75f - a->y, vz = b->z - a->z,
+          t = vx * dx + vy * dy + vz * dz;
+    float radius = .65f, ex = vx - dx * t, ey = vy - dy * t, ez = vz - dz * t;
+    if (t > 0 && t < best && ex * ex + ez * ez < radius * radius &&
+        fabsf(ey) < .95f && visible(a->x, a->y, a->z, b->x, b->y - .6f, b->z)) {
+      best = t;
+      target = i;
+    }
+  }
+  if (target >= 0)
+    damage(target, id, id < PLAYERS ? weapons[a->weapon].damage : 8);
+}
+static void movement(Actor *a, float dt) {
+  float f = a->input.forward, s = a->input.strafe, len = hypotf(f, s);
+  if (len > 1) {
+    f /= len;
+    s /= len;
+  }
+  float speed = ((a->input.buttons & SPRINT) ? 8 : 4.2f) * kits[a->kit].speed;
+  float dx = (sinf(a->yaw) * f - cosf(a->yaw) * s) * speed * dt,
+        dz = (cosf(a->yaw) * f + sinf(a->yaw) * s) * speed * dt;
+  float old = ground_at(a->x, a->z), nx = a->x + dx, nz = a->z + dz;
+  if (walkable(nx, a->z) && walkable(nx + copysignf(.45f, dx), a->z) &&
+      fabsf(ground_at(nx, a->z) - old) < .9f)
+    a->x = nx;
+  if (walkable(a->x, nz) && walkable(a->x, nz + copysignf(.45f, dz)) &&
+      fabsf(ground_at(a->x, nz) - old) < .9f)
+    a->z = nz;
+  float floor = ground_at(a->x, a->z) + 1.75f;
+  if ((a->input.buttons & JUMP) && a->y <= floor + .03f)
+    a->vy = 4.2f;
+  a->vy -= 9.81f * dt;
+  a->y += a->vy * dt;
+  if (a->y < floor) {
+    a->y = floor;
+    a->vy = 0;
+  }
+}
+void game_step(float dt) {
+  game.time += dt;
+  game.tick++;
+  for (int i = 0; i < ACTORS; i++) {
+    Actor *a = &game.actors[i];
+    if (!a->active)
+      continue;
+    a->flash = fmaxf(0, a->flash - dt);
+    a->hit = fmaxf(0, a->hit - dt);
+    a->cooldown = fmaxf(0, a->cooldown - dt);
+    a->recover = fmaxf(0, a->recover - dt);
+    if (a->hp <= 0) {
+      a->respawn -= dt;
+      if (a->respawn <= 0) {
+        if (i >= PLAYERS && game.objectives[(i - PLAYERS) / 3].done) {
+          a->active = 0;
+          continue;
+        }
+        actor_spawn(i);
+      }
+      continue;
+    }
+    if (i >= PLAYERS) {
+      int nearest = -1;
+      float dist = 140;
+      for (int j = 0; j < PLAYERS; j++) {
+        Actor *p = &game.actors[j];
+        float d = hypotf(p->x - a->x, p->z - a->z);
+        if (p->active && p->hp > 0 && d < dist &&
+            visible(a->x, a->y, a->z, p->x, p->y - .5f, p->z)) {
+          nearest = j;
+          dist = d;
+        }
+      }
+      a->input = (Input){0};
+      if (nearest >= 0) {
+        Actor *p = &game.actors[nearest];
+        a->yaw = atan2f(p->x - a->x, p->z - a->z);
+        a->pitch = atan2f(p->y - .7f - a->y, dist);
+        if (dist > 35)
+          a->input.forward = .45f;
+        if (a->cooldown <= 0) {
+          a->ammo = 30;
+          shoot(i);
+          a->cooldown = 1.5f + (i % 3) * .35f;
+        }
+      } else {
+        a->yaw += dt * .10f;
+        a->input.forward = .12f;
+      }
+    } else {
+      a->yaw = a->input.yaw;
+      a->pitch = a->input.pitch;
+    }
+    if (a->reload > 0) {
+      a->reload -= dt;
+      if (a->reload <= 0)
+        a->ammo = weapons[a->weapon].magazine;
+    }
+    if ((a->input.buttons & RELOAD) && a->ammo < weapons[a->weapon].magazine &&
+        a->reload <= 0)
+      a->reload = weapons[a->weapon].reload;
+    if (a->input.buttons & FIRE)
+      shoot(i);
+    movement(a, dt);
+    if (i < PLAYERS && a->recover == 0)
+      a->hp = fminf(kits[a->kit].health, a->hp + dt * kits[a->kit].regen);
+  }
+  int complete = 0;
+  for (int k = 0; k < OBJECTIVES; k++) {
+    Objective *o = &game.objectives[k];
+    if (o->done) {
+      complete++;
+      continue;
+    }
+    bool using = false;
+    for (int i = 0; i < PLAYERS; i++) {
+      Actor *a = &game.actors[i];
+      if (a->active && a->hp > 0 && (a->input.buttons & INTERACT) &&
+          hypotf(a->x - o->x, a->z - o->z) < 12)
+        using = true;
+    }
+    if (using)
+      o->progress += dt;
+    else
+      o->progress = fmaxf(0, o->progress - dt * .3f);
+    if (o->progress >= 5) {
+      o->done = 1;
+      complete++;
+    }
+  }
+  game.won = complete == OBJECTIVES;
+}

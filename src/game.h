@@ -1,0 +1,174 @@
+#ifndef DELTA_GAME_H
+#define DELTA_GAME_H
+#include <SDL.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#define PI 3.14159265358979323846f
+#define PLAYERS 16
+#define BOTS 9
+#define ACTORS (PLAYERS + BOTS)
+#define OBJECTIVES 3
+#define PORT 26770
+#define PROTOCOL 4
+#define MISSION_COUNT 3
+#define WEAPON_COUNT 3
+#define KIT_COUNT 3
+#define STEP (1.0f / 60.0f)
+#define RGB(r, g, b)                                                           \
+  (0xff000000u | ((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
+typedef struct {
+  float x, z, size;
+  uint32_t variant;
+} Tree;
+typedef struct {
+  float x, z;
+} Point;
+typedef struct {
+  float x, y, z, u, v;
+} Vertex;
+typedef struct {
+  Vertex v[3];
+  uint32_t material;
+  float nx, ny, nz, plane, shade;
+} Face;
+typedef struct {
+  float base, eaves, rise, ux, uz, middle, half;
+  uint32_t color, variant, point_count, face_count;
+  Point *points;
+  Face *faces;
+  float xmin, zmin, xmax, zmax, cx, cz, radius;
+} Building;
+typedef struct {
+  uint32_t building;
+  int32_t next;
+} BuildingRef;
+typedef struct {
+  uint16_t *height, *color;
+  int n, shift;
+} TerrainMip;
+typedef struct {
+  uint32_t first, count;
+  float low, high;
+} ForestPatch;
+typedef struct {
+  int n;
+  float cell, extent, spawn_x, spawn_z;
+  double west, north, lat, lon;
+  uint16_t *ground, *color;
+  uint8_t *kind;
+  Tree *trees;
+  float *tree_ground;
+  ForestPatch *forest;
+  uint32_t tree_count, hash;
+  Building *buildings;
+  uint32_t building_count;
+  int32_t *building_heads;
+  BuildingRef *building_refs;
+  float *block_max;
+  int block_n, mip_count;
+  TerrainMip mips[8];
+  size_t memory_bytes;
+} Map;
+static inline uint32_t color32(uint16_t c) {
+  uint32_t r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+  return 0xff000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) |
+         (b << 3 | b >> 2);
+}
+typedef struct {
+  const char *name, *description, *route;
+  float spawn_x, spawn_z, objectives[OBJECTIVES][2];
+} Mission;
+typedef struct {
+  const char *name, *description;
+  int magazine;
+  float interval, damage, range, reload;
+} Weapon;
+typedef struct {
+  const char *name, *description;
+  float health, speed, regen;
+} Kit;
+extern const Mission missions[MISSION_COUNT];
+extern const Weapon weapons[WEAPON_COUNT];
+extern const Kit kits[KIT_COUNT];
+typedef struct {
+  float yaw, pitch, forward, strafe;
+  uint32_t buttons;
+} Input;
+enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16 };
+typedef struct {
+  float x, z, y, yaw, pitch, vy, hp, cooldown, reload, respawn, flash, hit;
+  int active, ammo, kills, weapon, kit;
+  float recover;
+  Input input;
+} Actor;
+typedef struct {
+  float x, z, progress;
+  int done;
+} Objective;
+typedef struct {
+  Actor actors[ACTORS];
+  Objective objectives[OBJECTIVES];
+  float time;
+  uint32_t tick;
+  int won, mission;
+  float spawn_x, spawn_z;
+} Game;
+typedef struct Net Net;
+typedef struct {
+  int w, h, stride, ui_scale;
+  uint32_t *pixels;
+  float *sprite_cover;
+  int cover_w, cover_h;
+  float *depth; /* reciprocal forward depth; 0 is sky */
+  SDL_Surface *surface;
+  uint32_t *minimap;
+  float draw_distance, focal, zoom;
+  int sample_count;
+  bool hide_hud;
+  unsigned render_calls;
+  double terrain_ms, building_ms, sprite_ms, ui_ms;
+  struct {
+    float distance, scale, inverse;
+    uint8_t lod;
+  } samples[2048];
+} View;
+extern Map map;
+extern Game game;
+static inline float clampf(float x, float lo, float hi) {
+  return x < lo ? lo : x > hi ? hi : x;
+}
+uint64_t game_ticks(void);
+float ground_at(float x, float z);
+float top_at(float x, float z);
+const Building *building_at(float x, float z, float *height);
+int cell_at(float x, float z);
+bool map_load(const char *path);
+void map_free(void);
+void game_init(void);
+void game_init_mission(int mission);
+void actor_spawn(int id);
+void game_step(float dt);
+bool visible(float x, float y, float z, float tx, float ty, float tz);
+void free_spot(float *x, float *z);
+Net *net_server(int port);
+Net *net_client(const char *host, int port);
+void net_close(Net *net);
+void net_loadout(Net *net, int weapon, int kit);
+void net_poll(Net *net, Input input);
+void net_tick(Net *net, float dt);
+int net_id(Net *net);
+int net_peers(Net *net);
+const char *net_status(Net *net);
+bool net_connected(Net *net);
+bool net_finished(Net *net);
+int net_self_test(void);
+bool view_init(View *v, int w, int h);
+void view_free(View *v);
+void view_distance(View *v, float distance);
+void view_zoom(View *v, float zoom);
+void render(View *v, int player, float yaw, float pitch, bool tactical,
+            bool help, const char *status, float fps);
+void text_draw(View *v, int x, int y, const char *s, uint32_t color, int scale);
+void save_ppm(View *v, const char *path);
+#endif

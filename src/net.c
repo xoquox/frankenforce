@@ -1,0 +1,422 @@
+#include "game.h"
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <netdb.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#define HEADER 24
+#define SNAP (HEADER + ACTORS * 36 + OBJECTIVES * 16)
+enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5 };
+typedef struct {
+  struct sockaddr_in addr;
+  uint32_t token, seq;
+  double seen;
+  int used, have_seq;
+} Peer;
+struct Net {
+  int fd, server, id, loadout;
+  uint32_t token, seq, last_snapshot;
+  bool have_snapshot, ended;
+  struct sockaddr_in remote;
+  Peer peers[PLAYERS];
+  double received, sent;
+  float accumulator;
+  char status[100];
+};
+static double now(void) { return game_ticks() / 1000.; }
+static void put(uint8_t *p, uint32_t v) {
+  p[0] = (uint8_t)(v >> 24);
+  p[1] = (uint8_t)(v >> 16);
+  p[2] = (uint8_t)(v >> 8);
+  p[3] = (uint8_t)v;
+}
+static uint32_t get(const uint8_t *p) {
+  return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 |
+         p[3];
+}
+static bool newer(uint32_t a, uint32_t b) { return (int32_t)(a - b) > 0; }
+static void fixed(uint8_t *p, float v, float scale) {
+  put(p, (uint32_t)(int32_t)lroundf(v * scale));
+}
+static float unfixed(const uint8_t *p, float scale) {
+  return (int32_t)get(p) / scale;
+}
+static bool same(struct sockaddr_in a, struct sockaddr_in b) {
+  return a.sin_addr.s_addr == b.sin_addr.s_addr && a.sin_port == b.sin_port;
+}
+static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
+  memset(p, 0, HEADER);
+  memcpy(p, "FFN4", 4);
+  p[4] = PROTOCOL;
+  p[5] = (uint8_t)type;
+  p[6] = (uint8_t)id;
+  p[7] = (uint8_t)(type == SNAPSHOT ? game.mission : 0);
+  put(p + 8, seq);
+  put(p + 12, token);
+  put(p + 16, map.hash);
+  put(p + 20, game.tick);
+}
+static Net *open_net(void) {
+  Net *n = calloc(1, sizeof *n);
+  if (!n)
+    return NULL;
+  n->fd = socket(AF_INET, SOCK_DGRAM, 0);
+  n->id = -1;
+  if (n->fd < 0 || fcntl(n->fd, F_SETFL, O_NONBLOCK) < 0) {
+    perror("UDP socket");
+    net_close(n);
+    return NULL;
+  }
+  return n;
+}
+Net *net_server(int port) {
+  Net *n = open_net();
+  if (!n)
+    return NULL;
+  n->server = 1;
+  n->id = 0;
+  struct sockaddr_in a = {.sin_family = AF_INET,
+                          .sin_port = htons((uint16_t)port),
+                          .sin_addr.s_addr = htonl(INADDR_ANY)};
+  if (bind(n->fd, (void *)&a, sizeof a) < 0) {
+    perror("UDP bind");
+    net_close(n);
+    return NULL;
+  }
+  snprintf(n->status, sizeof n->status, "LAN HOST :%d", port);
+  printf("SERVER READY UDP %d\n", port);
+  fflush(stdout);
+  return n;
+}
+Net *net_client(const char *host, int port) {
+  Net *n = open_net();
+  if (!n)
+    return NULL;
+  struct addrinfo hints = {0}, *result = NULL;
+  hints.ai_family = AF_INET;
+  hints.ai_socktype = SOCK_DGRAM;
+  char service[12];
+  snprintf(service, sizeof service, "%d", port);
+  int err = getaddrinfo(host, service, &hints, &result);
+  if (err) {
+    fprintf(stderr, "Adresse: %s\n", gai_strerror(err));
+    net_close(n);
+    return NULL;
+  }
+  memcpy(&n->remote, result->ai_addr, sizeof n->remote);
+  freeaddrinfo(result);
+  FILE *r = fopen("/dev/urandom", "rb");
+  if (r) {
+    if (fread(&n->token, 4, 1, r) != 1)
+      n->token = 0;
+    fclose(r);
+  }
+  if (!n->token)
+    n->token = (uint32_t)SDL_GetPerformanceCounter() ^ (uint32_t)getpid();
+  n->sent = -1;
+  n->received = now();
+  snprintf(n->status, sizeof n->status, "VERBINDE %s:%d", host, port);
+  return n;
+}
+void net_loadout(Net *n, int weapon, int kit) {
+  if (n)
+    n->loadout = (weapon & 3) | ((kit & 3) << 2);
+}
+void net_close(Net *n) {
+  if (n) {
+    uint8_t packet[HEADER];
+    if (n->server) {
+      for (int i = 1; i < PLAYERS; i++)
+        if (n->peers[i].used) {
+          header(packet, LEAVE, i, ++n->seq, n->peers[i].token);
+          sendto(n->fd, packet, HEADER, 0, (void *)&n->peers[i].addr,
+                 sizeof n->peers[i].addr);
+        }
+    } else {
+      header(packet, LEAVE, n->id < 0 ? 255 : n->id, ++n->seq, n->token);
+      sendto(n->fd, packet, HEADER, 0, (void *)&n->remote, sizeof n->remote);
+    }
+    if (n->fd >= 0)
+      close(n->fd);
+    free(n);
+  }
+}
+int net_id(Net *n) { return n ? n->id : 0; }
+bool net_finished(Net *n) { return n && n->ended; }
+bool net_connected(Net *n) {
+  return !n || n->server ||
+         (!n->ended && n->id >= 0 && now() - n->received < 5);
+}
+int net_peers(Net *n) {
+  int count = 0;
+  if (n && n->server)
+    for (int i = 1; i < PLAYERS; i++)
+      count += n->peers[i].used;
+  return count;
+}
+const char *net_status(Net *n) {
+  return n ? n->status : "OFFLINE / LOKALE MISSION";
+}
+static void pack_snapshot(uint8_t *p) {
+  for (int i = 0; i < ACTORS; i++, p += 36) {
+    Actor *a = &game.actors[i];
+    fixed(p, a->x, 100);
+    fixed(p + 4, a->z, 100);
+    fixed(p + 8, a->y, 100);
+    fixed(p + 12, a->yaw, 10000);
+    fixed(p + 16, a->pitch, 10000);
+    fixed(p + 20, a->hp, 100);
+    put(p + 24, (uint32_t)a->ammo | ((uint32_t)a->active << 8) |
+                    ((a->flash > 0u ? 1u : 0u) << 9) |
+                    ((a->hit > 0 ? 1u : 0u) << 10) |
+                    ((uint32_t)a->weapon << 11) | ((uint32_t)a->kit << 13));
+    put(p + 28, (uint32_t)a->kills);
+    put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
+                    ((uint32_t)(clampf(a->respawn, 0, 60) * 1000) << 16));
+  }
+  for (int k = 0; k < OBJECTIVES; k++, p += 16) {
+    Objective *o = &game.objectives[k];
+    fixed(p, o->x, 100);
+    fixed(p + 4, o->z, 100);
+    fixed(p + 8, o->progress, 1000);
+    put(p + 12, (uint32_t)o->done);
+  }
+}
+static void unpack_snapshot(const uint8_t *p) {
+  for (int i = 0; i < ACTORS; i++, p += 36) {
+    Actor *a = &game.actors[i];
+    a->x = unfixed(p, 100);
+    a->z = unfixed(p + 4, 100);
+    a->y = unfixed(p + 8, 100);
+    a->yaw = unfixed(p + 12, 10000);
+    a->pitch = unfixed(p + 16, 10000);
+    a->hp = unfixed(p + 20, 100);
+    uint32_t b = get(p + 24);
+    a->ammo = (int)(b & 255);
+    a->active = (b >> 8) & 1;
+    a->weapon = (b >> 11) & 3;
+    a->kit = (b >> 13) & 3;
+    if (a->weapon >= WEAPON_COUNT)
+      a->weapon = 0;
+    if (a->kit >= KIT_COUNT)
+      a->kit = 0;
+    a->flash = (b & (1 << 9)) ? .06f : 0;
+    a->hit = (b & (1 << 10)) ? .2f : 0;
+    a->kills = (int)get(p + 28);
+    b = get(p + 32);
+    a->reload = (b & 65535) * .001f;
+    a->respawn = (b >> 16) * .001f;
+  }
+  game.won = 1;
+  for (int k = 0; k < OBJECTIVES; k++, p += 16) {
+    Objective *o = &game.objectives[k];
+    o->x = unfixed(p, 100);
+    o->z = unfixed(p + 4, 100);
+    o->progress = unfixed(p + 8, 1000);
+    o->done = get(p + 12) != 0;
+    if (!o->done)
+      game.won = 0;
+  }
+}
+void net_poll(Net *n, Input input) {
+  if (!n)
+    return;
+  uint8_t p[1500];
+  struct sockaddr_in from;
+  socklen_t flen;
+  int len;
+  // Bound receive work even when a peer floods the socket.
+  for (int packets = 0; packets < 128; packets++) {
+    flen = sizeof from;
+    len = (int)recvfrom(n->fd, p, sizeof p, 0, (void *)&from, &flen);
+    if (len < 0)
+      break;
+    if (len < HEADER || memcmp(p, "FFN4", 4) || p[4] != PROTOCOL)
+      continue;
+    int type = p[5], id = p[6];
+    uint32_t token = get(p + 12), seq = get(p + 8);
+    if (n->server) {
+      if (type == LEAVE && len == HEADER && get(p + 16) == map.hash) {
+        for (int i = 1; i < PLAYERS; i++) {
+          Peer *peer = &n->peers[i];
+          if (peer->used && peer->token == token && same(peer->addr, from)) {
+            peer->used = 0;
+            game.actors[i].active = 0;
+          }
+        }
+        continue;
+      }
+      if (type == HELLO && len == HEADER) {
+        int weapon = p[7] & 3, kit = (p[7] >> 2) & 3;
+        if (weapon >= WEAPON_COUNT || kit >= KIT_COUNT || (p[7] & 0xf0))
+          continue;
+        int slot = -1;
+        for (int i = 1; i < PLAYERS; i++)
+          if (n->peers[i].used && same(n->peers[i].addr, from) &&
+              n->peers[i].token == token) {
+            slot = i;
+            break;
+          }
+        if (slot < 0)
+          for (int i = 1; i < PLAYERS; i++)
+            if (!n->peers[i].used) {
+              slot = i;
+              break;
+            }
+        if (get(p + 16) != map.hash || slot < 0) {
+          uint8_t r[HEADER];
+          header(r, REJECT, 255, 0, token);
+          put(r + 20, get(p + 16) != map.hash ? 1 : 2);
+          sendto(n->fd, r, sizeof r, 0, (void *)&from, sizeof from);
+          continue;
+        }
+        Peer *peer = &n->peers[slot];
+        if (!peer->used) {
+          *peer =
+              (Peer){.addr = from, .token = token, .seen = now(), .used = 1};
+          game.actors[slot].weapon = weapon;
+          game.actors[slot].kit = kit;
+          actor_spawn(slot);
+          printf("PLAYER JOIN %d\n", slot);
+          fflush(stdout);
+        }
+        peer->seen = now();
+        uint8_t reply[SNAP];
+        header(reply, SNAPSHOT, slot, ++n->seq, token);
+        pack_snapshot(reply + HEADER);
+        sendto(n->fd, reply, sizeof reply, 0, (void *)&from, sizeof from);
+      } else if (type == COMMAND && len == HEADER + 20 && id > 0 &&
+                 id < PLAYERS && get(p + 16) == map.hash) {
+        Peer *peer = &n->peers[id];
+        if (!peer->used || peer->token != token || !same(peer->addr, from) ||
+            (peer->have_seq && !newer(seq, peer->seq)))
+          continue;
+        peer->seq = seq;
+        peer->have_seq = 1;
+        peer->seen = now();
+        Actor *a = &game.actors[id];
+        a->input = (Input){.yaw = remainderf(unfixed(p + 24, 10000), 2 * PI),
+                           .pitch = clampf(unfixed(p + 28, 10000), -.9f, .9f),
+                           .forward = clampf(unfixed(p + 32, 1000), -1, 1),
+                           .strafe = clampf(unfixed(p + 36, 1000), -1, 1),
+                           .buttons = get(p + 40) & 31};
+      }
+    } else {
+      if (!same(from, n->remote) || token != n->token)
+        continue;
+      if (type == LEAVE && len == HEADER && get(p + 16) == map.hash) {
+        n->ended = true;
+        snprintf(n->status, sizeof n->status, "HOST HAT DEN EINSATZ BEENDET");
+        continue;
+      }
+      if (type == REJECT && len == HEADER) {
+        snprintf(n->status, sizeof n->status, "ABGELEHNT: %s",
+                 get(p + 20) == 1 ? "ANDERE KARTE" : "SERVER VOLL");
+        continue;
+      }
+      if (type != SNAPSHOT || len != SNAP || p[7] >= MISSION_COUNT || id < 1 ||
+          id >= PLAYERS || get(p + 16) != map.hash ||
+          (n->have_snapshot && !newer(seq, n->last_snapshot)))
+        continue;
+      if (!n->have_snapshot || game.mission != p[7]) {
+        game.spawn_x = map.spawn_x + missions[p[7]].spawn_x;
+        game.spawn_z = map.spawn_z + missions[p[7]].spawn_z;
+        free_spot(&game.spawn_x, &game.spawn_z);
+      }
+      if (n->id < 0) {
+        printf("CLIENT CONNECTED id=%d\n", id);
+        fflush(stdout);
+      }
+      n->id = id;
+      n->last_snapshot = seq;
+      n->have_snapshot = true;
+      n->received = now();
+      unpack_snapshot(p + HEADER);
+      game.tick = get(p + 20);
+      game.mission = p[7];
+      snprintf(n->status, sizeof n->status, "LAN / SPIELER %02d", id + 1);
+    }
+  }
+  if (n->server) {
+    for (int i = 1; i < PLAYERS; i++) {
+      Peer *peer = &n->peers[i];
+      if (!peer->used)
+        continue;
+      double age = now() - peer->seen;
+      if (age > .3)
+        game.actors[i].input =
+            (Input){.yaw = game.actors[i].yaw, .pitch = game.actors[i].pitch};
+      if (age > 12) {
+        peer->used = 0;
+        game.actors[i].active = 0;
+        printf("PLAYER TIMEOUT %d\n", i);
+        fflush(stdout);
+      }
+    }
+  } else if (!n->ended && now() - n->sent > 1. / 30) {
+    n->sent = now();
+    uint8_t command[HEADER + 20];
+    header(command, n->id < 0 ? HELLO : COMMAND, n->id < 0 ? 255 : n->id,
+           ++n->seq, n->token);
+    if (n->id < 0)
+      command[7] = (uint8_t)n->loadout;
+    int size = HEADER;
+    if (n->id >= 0) {
+      fixed(command + 24, input.yaw, 10000);
+      fixed(command + 28, input.pitch, 10000);
+      fixed(command + 32, input.forward, 1000);
+      fixed(command + 36, input.strafe, 1000);
+      put(command + 40, input.buttons);
+      size += 20;
+    }
+    sendto(n->fd, command, (size_t)size, 0, (void *)&n->remote,
+           sizeof n->remote);
+    if (now() - n->received > 5) {
+      n->id = -1;
+      n->have_snapshot = false;
+      snprintf(n->status, sizeof n->status, "KEINE ANTWORT / VERBINDE ERNEUT");
+    }
+  }
+}
+void net_tick(Net *n, float dt) {
+  if (!n || !n->server)
+    return;
+  n->accumulator += dt;
+  if (n->accumulator < .05f)
+    return;
+  n->accumulator = fmodf(n->accumulator, .05f);
+  uint8_t p[SNAP];
+  for (int i = 1; i < PLAYERS; i++) {
+    Peer *peer = &n->peers[i];
+    if (!peer->used)
+      continue;
+    header(p, SNAPSHOT, i, ++n->seq, peer->token);
+    pack_snapshot(p + HEADER);
+    sendto(n->fd, p, sizeof p, 0, (void *)&peer->addr, sizeof peer->addr);
+  }
+}
+int net_self_test(void) {
+  uint8_t p[SNAP];
+  memset(p, 0, sizeof p);
+  put(p, 0xdeadbeef);
+  if (get(p) != 0xdeadbeef || !newer(0, UINT32_MAX) || newer(UINT32_MAX, 0))
+    return 1;
+  fixed(p, -1.234f, 1000);
+  if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
+    return 1;
+  Game before = game;
+  pack_snapshot(p);
+  memset(&game, 0, sizeof game);
+  unpack_snapshot(p);
+  int fail = fabsf(game.actors[PLAYERS].x - before.actors[PLAYERS].x) > .011f ||
+             game.actors[PLAYERS].ammo != before.actors[PLAYERS].ammo ||
+             game.actors[PLAYERS].weapon != before.actors[PLAYERS].weapon ||
+             game.actors[PLAYERS].kit != before.actors[PLAYERS].kit;
+  game = before;
+  return fail;
+}

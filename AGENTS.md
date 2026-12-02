@@ -1,0 +1,25 @@
+# Project direction
+
+The sole visual and gameplay reference is early Delta Force (the CPU-rendered era).
+The game title is Frankenforce. "delta-craft" remains only a repository name and
+compatibility executable alias, not a Minecraft reference.
+Do not introduce a Minecraft appearance, cube world, crafting or building mechanics.
+
+Keep the landscape a CPU heightfield/voxel-space renderer. Buildings may use compact
+CPU-rasterized walls and roofs. Sprites suit vegetation and actors. No GPU 3D API.
+Prefer a restrained military HUD, natural terrain, clear building silhouettes and a
+recognizable first-person firearm over decorative title bars or blocky weapon shapes.
+
+Engineering target: one old CPU core, at most 1 GiB total system RAM, and a potential
+Linux 2.6.32-era native build. Preserve C99, POSIX sockets, zlib, and the SDL 2.0.0 API
+baseline. No required OpenMP, C11, recent SDL APIs or architecture-specific CPU flags.
+The current Nix/glibc executable is not proof of Linux 2.6 binary compatibility.
+
+Measure optimizations at identical resolution, view and affinity on one CPU core.
+Report maximum resident memory separately from allocated map memory. Preserve fine
+building outlines rather than making them blocky to improve speed. Keep a low-resource
+profile and document what has actually been tested on old libraries or old kernels.
+
+The front end must offer singleplayer, multiplayer, settings, mission and loadout
+selection. Esc opens an in-game menu; simulation and network keep running behind it.
+Keep menu graphics CPU-only and settings compatible with the legacy SDL API baseline.

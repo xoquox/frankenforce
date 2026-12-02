@@ -1,0 +1,27 @@
+Frankenforce
+Copyright (c) 2026 Christian Ehehalt and Frankenforce contributors
+Own source code: MIT (LICENSE). Data are excluded from this software license.
+
+LOCAL MAP DATA SOURCES
+
+© OpenStreetMap contributors
+https://www.openstreetmap.org/copyright
+Open Data Commons Open Database License (ODbL) 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+Modified: regional extraction, coordinate conversion, multipolygon assembly,
+land-cover/road rasterization, building geometry and inferred vegetation.
+
+Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
+(Daten verändert), Lizenz: CC BY 4.0.
+https://creativecommons.org/licenses/by/4.0/
+https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1
+Modified: clipping, projection, 2m resampling, height quantization, shading,
+OSM-footprint-dependent foundation flattening and building base elevations.
+
+This source distribution contains no geographic raw inputs, combined map files
+or map screenshots. Sources are downloaded separately for local map generation.
+The MIT license does not relicense those inputs or the resulting mixed map.
+See LICENSING.md and data/README.md for scope and publication status.
+
+SDL2 and zlib are external dependencies; see THIRD_PARTY.md.
+No endorsement by the data providers or other named projects is implied.

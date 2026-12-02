@@ -1,0 +1,138 @@
+{
+  "project": "Frankenforce",
+  "distribution": "source-only",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "63701f9ed9001a01af9e8723afe8caa81d089309a9db7a3cb866bb590a9bb712"
+    },
+    {
+      "path": "LICENSING.md",
+      "sha256": "b2fa3accaa7d4df66bed909970caac4c261d1e750f981ffafbd9b0ef0c32dcb3"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "be519c26d1d559c59d126b41e9a5871842e4d3120df38d5688f26962857fd65f"
+    },
+    {
+      "path": "THIRD_PARTY.md",
+      "sha256": "e9b66e45108e9d7bf58ec589200b741f19ec08f58e100b3c551ab9480e8c7c15"
+    },
+    {
+      "path": "README.md",
+      "sha256": "9bbd6f9e4adb199ab097f74d8e347627015c47caf54b5560f81b86cbd59717dd"
+    },
+    {
+      "path": "AGENTS.md",
+      "sha256": "bfa7927f8b8cff2b23566d13be4a132918c89b7227d1c38f71447e6c41eb0513"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "f12a6095f91db4404e43e05d3820c8274de06ce9840ddac638aeeda7036f3179"
+    },
+    {
+      "path": "shell.nix",
+      "sha256": "a01ae3e7770d4d1bf0d6157488470cd2b6a5240d657650c49646803fbe7dff77"
+    },
+    {
+      "path": "run.sh",
+      "sha256": "2f7cfd2d86ff6941aff2e1ca34b0946743b6d5a6fc33d46ff3535930da4bfd62"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "b5b4a13dcd3cb0a836f323b9a060efdf24a520c3f9a1920c3f3db3610c438227"
+    },
+    {
+      "path": "data/README.md",
+      "sha256": "fa9194e1b4675d80b8b171c3377a1e25fcb8da4835069a5e11e40735e6bfe40d"
+    },
+    {
+      "path": "data/benchmark.json",
+      "sha256": "15d980f1d075fa8bfa8581fe9a31d01ee111f363b5a78d0bfdab9c1b716bab85"
+    },
+    {
+      "path": "data/forest-benchmark.json",
+      "sha256": "242f92d1884954f4261d3c580bccc847f2e38f61cef3af62ff6575e7ceb2461c"
+    },
+    {
+      "path": "src/game.h",
+      "sha256": "73842db72af8ac14fcc24bdfa24235e3026a494a41ff6de71c853593d6ebbbd2"
+    },
+    {
+      "path": "src/main.c",
+      "sha256": "48c1bbf32e73483e69387bcc18de32dfc870282c7fcbf60f96f552f049add051"
+    },
+    {
+      "path": "src/menu.c",
+      "sha256": "db48a9a2ddaf65d47908d3ab585142da07be9ff41ae86090bfc8447984aaf0ee"
+    },
+    {
+      "path": "src/menu.h",
+      "sha256": "d8cff7a9435b3ca4d50653428921f8f6a65d16d63f4ba8b540f17221823855ed"
+    },
+    {
+      "path": "src/net.c",
+      "sha256": "c149b0df1e922ca082f7339a0fb77a359c44813e6cad48c6f9e74f6d5f08d668"
+    },
+    {
+      "path": "src/render.c",
+      "sha256": "3b1e668ddc88b7f47c3d13fca3eaa00d9d758d82c98ab1e04111b602677892ce"
+    },
+    {
+      "path": "src/world.c",
+      "sha256": "b29e4ad326c0ba4bbf4b4061a5f4efbb9b4037bd1dbdb6062cf3d1c11f814c3c"
+    },
+    {
+      "path": "tools/benchmark.py",
+      "sha256": "caa693025dc332ed0970cceb1853a9d3e4c2428a33c11796199714041e9cccff"
+    },
+    {
+      "path": "tools/fetch_osm.py",
+      "sha256": "3c6f26179e59848ac2c3d34c1c8bbc1e951d9cfe041aebf56c6b5fdc332bf36e"
+    },
+    {
+      "path": "tools/geometry.py",
+      "sha256": "44bc9c45fa8e080acf20f0ecc6a5f8901fe957e7a7d5383408a57e812cd4ae3b"
+    },
+    {
+      "path": "tools/import_map.py",
+      "sha256": "e6cd4ca5de39382ee99d889fbcc7d17808ca18b1ca64241bfa707ab95a23cf10"
+    },
+    {
+      "path": "tools/osm_land.py",
+      "sha256": "6065b957ba4ece7e6707360fb1943849fffbcae72427c382ef97c751bc9761a6"
+    },
+    {
+      "path": "tests/frontend.py",
+      "sha256": "8ac080cbf74dc3eaee96a382626022a3fc04e6ed5a91a9df27e4210d5b3fac19"
+    },
+    {
+      "path": "tests/geometry_test.py",
+      "sha256": "b19be5eb78e7a6f2201376d7d27cc6385b0b725565a1cdc8d2d7ce11c92a83de"
+    },
+    {
+      "path": "tests/integration.py",
+      "sha256": "7abb73b003f088d62d6b4c697c9bf8cb4216b3c537858d2ea6f684f60f561e1e"
+    },
+    {
+      "path": "tests/osm_test.py",
+      "sha256": "7f3757b9d8605c23ed7c83a5b188fb2f21f8a86be0275b5af8152517621e066d"
+    },
+    {
+      "path": "scripts/prepare-source-release.py",
+      "sha256": "1ef144074680ec856cbb6cd1f8749379c43f35cf5d633c3f9c26193e7856d8ac"
+    },
+    {
+      "path": "LICENSES/CC-BY-4.0.txt",
+      "sha256": "d557539df68e771cc1eedcc91d13f70fca930e508d11eedcafa4b15db49e3744"
+    },
+    {
+      "path": "LICENSES/ODbL-1.0.txt",
+      "sha256": "77d2692c3d64efdd4db18dce2407699baf62930e2b50d6e5ed90b48acf16b7c1"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "1fd104c2e0f5b96762227b006405facdf656c69482a11d4e175b7f75834e15d6"
+    }
+  ]
+}

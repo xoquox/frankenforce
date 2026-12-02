@@ -1,0 +1,1133 @@
+#include "game.h"
+#include "menu.h"
+#include <math.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static volatile sig_atomic_t running = 1;
+static void stop(int sig) {
+  (void)sig;
+  running = 0;
+}
+static void usage(void) {
+  puts("Frankenforce - CPU Software First-Person\n"
+       "  ./frankenforce                     Hauptmenue\n"
+       "  ./frankenforce --host               Spielen und LAN hosten\n"
+       "  ./frankenforce --connect IP         LAN beitreten\n"
+       "  ./frankenforce --server             Server ohne Fenster\n"
+       "  --port 26770 --map data/stettfeld.dcm.gz\n"
+       "  --headless --seconds N --autopilot --report DATEI\n"
+       "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
+       "  --menu --quickstart --mission 0|1|2 --weapon 0|1|2 --kit 0|1|2\n"
+       "  --zoom 2|4|8|16|32 (mit --weapon 1) --north-view\n"
+       "  --profile low|balanced|high (Standard: balanced)\n"
+       "  --resolution 640x480|800x600|960x540|1280x720|1920x1080\n"
+       "WASD, Maus/Pfeile, Shift, Leertaste, LMB, RMB/Z Zielfernrohr, "
+       "Mausrad/+/- Zoom, R, E, M, F1, F5, F11, ESC\n"
+       "SDL WindowSurface / reine CPU-Pixel; kein OpenGL, kein GPU-Renderer.");
+}
+#define CHECK(x)                                                               \
+  do {                                                                         \
+    if (!(x)) {                                                                \
+      fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #x);             \
+      return 1;                                                                \
+    }                                                                          \
+  } while (0)
+static int scope_self_test(void);
+static int self_test(void) {
+  CHECK(scope_self_test() == 0);
+  CHECK(menu_self_test() == 0);
+  game_init();
+  actor_spawn(0);
+  CHECK(net_self_test() == 0);
+  Actor *a = &game.actors[0];
+  CHECK(map.kind[cell_at(a->x, a->z)] != 5);
+  CHECK(fabsf(a->y - ground_at(a->x, a->z) - 1.75f) < .01f);
+  // Authoritative movement and speed bound, on actual loaded terrain.
+  float x = a->x, z = a->z;
+  a->input = (Input){.yaw = 0, .forward = 1};
+  for (int i = 0; i < 60; i++)
+    game_step(STEP);
+  CHECK(hypotf(a->x - x, a->z - z) <= 4.3f);
+  CHECK(a->hp > 0);
+  // A held interaction captures a real objective and propagates completion.
+  for (int k = 0; k < OBJECTIVES; k++) {
+    Objective *o = &game.objectives[k];
+    a->x = o->x;
+    a->z = o->z;
+    a->y = ground_at(a->x, a->z) + 1.75f;
+    a->hp = 100;
+    a->input = (Input){.buttons = INTERACT};
+    for (int j = PLAYERS; j < ACTORS; j++)
+      game.actors[j].active = 0;
+    for (int i = 0; i < 310; i++)
+      game_step(STEP);
+    CHECK(o->done);
+  }
+  CHECK(game.won);
+  // Hitscan, ammo accounting, terrain occlusion, death, reload and respawn.
+  game_init();
+  actor_spawn(0);
+  a = &game.actors[0];
+  for (int i = PLAYERS; i < ACTORS; i++)
+    game.actors[i].active = 0;
+  Actor *b = &game.actors[PLAYERS];
+  *b = *a;
+  b->active = 1;
+  b->x = a->x;
+  b->z = a->z + 3;
+  b->hp = 100;
+  b->y = a->y;
+  b->cooldown = 10;
+  CHECK(visible(a->x, a->y, a->z, b->x, b->y - .5f, b->z));
+  a->input = (Input){.yaw = 0, .pitch = atan2f(-.75f, 3), .buttons = FIRE};
+  game_step(STEP);
+  CHECK(a->ammo == 29);
+  CHECK(b->hp < 100);
+  for (int i = 0; i < 40; i++) {
+    game_step(STEP);
+  }
+  CHECK(b->hp == 0);
+  CHECK(a->kills == 1);
+  a->input.buttons = RELOAD;
+  game_step(STEP);
+  a->input.buttons = 0;
+  for (int i = 0; i < 120; i++)
+    game_step(STEP);
+  CHECK(a->ammo == 30);
+  a->hp = 0;
+  a->respawn = .01f;
+  game_step(STEP);
+  CHECK(a->hp == 100);
+  // Find a house wall and assert line-of-sight cannot pass through it.
+  int building = -1;
+  for (int i = 0; i < map.n * map.n; i++)
+    if (map.kind[i] == 5) {
+      building = i;
+      break;
+    }
+  CHECK(building >= 0);
+  float bx = (building % map.n + .5f) * map.cell,
+        bz = (building / map.n + .5f) * map.cell,
+        by = map.ground[building] * .01f + 1;
+  CHECK(!visible(bx - 5, by, bz, bx + 5, by, bz));
+  View view;
+  CHECK(view_init(&view, 640, 360));
+  render(&view, 0, PI, 0, false, false, "TEST", 60);
+  size_t drawn = 0;
+  for (int i = 0; i < view.w * view.h; i++)
+    drawn += view.depth[i] > 0;
+  CHECK(drawn > 20000);
+  view_free(&view);
+  Game previous = game;
+  game_init_mission(2);
+  game.actors[0].weapon = 1;
+  game.actors[0].kit = 1;
+  actor_spawn(0);
+  CHECK(game.mission == 2 && game.actors[0].ammo == 10 &&
+        game.actors[0].hp == 125);
+  CHECK(fabsf(game.spawn_z - map.spawn_z) > 200);
+  game.actors[0].hp = 0;
+  game.actors[0].respawn = .01f;
+  game_step(STEP);
+  CHECK(game.actors[0].weapon == 1 && game.actors[0].kit == 1 &&
+        game.actors[0].ammo == 10 && game.actors[0].hp == 125);
+  CHECK(net_self_test() == 0);
+  game = previous;
+  // Synthetic wall: exact outlines, projection, ground occlusion and near
+  // clipping.
+  Map real_map = map;
+  Game real_game = game;
+  memset(&map, 0, sizeof map);
+  memset(&game, 0, sizeof game);
+  map.n = 2048;
+  map.cell = 2;
+  map.extent = 4096;
+  map.mip_count = 1;
+  map.block_n = 128;
+  size_t cells = (size_t)map.n * map.n;
+  map.ground = calloc(cells, 2);
+  map.color = calloc(cells, 2);
+  map.kind = calloc(cells, 1);
+  map.buildings = calloc(1, sizeof(Building));
+  map.building_count = 1;
+  map.building_heads = malloc(128 * 128 * sizeof(int32_t));
+  map.building_refs = calloc(1, sizeof(BuildingRef));
+  CHECK(map.ground && map.color && map.kind && map.buildings &&
+        map.building_heads && map.building_refs);
+  for (int i = 0; i < 128 * 128; i++)
+    map.building_heads[i] = -1;
+  map.building_heads[63 * 128 + 64] = 0;
+  map.building_refs[0] = (BuildingRef){0, -1};
+  map.mips[0] = (TerrainMip){map.ground, map.color, map.n, 1};
+  Building *house = &map.buildings[0];
+  *house = (Building){.base = 0,
+                      .eaves = 10,
+                      .ux = 1,
+                      .half = 3,
+                      .middle = 2019,
+                      .color = 0x9b6348,
+                      .point_count = 4,
+                      .face_count = 2,
+                      .xmin = 2056.125f,
+                      .xmax = 2062.125f,
+                      .zmin = 2016.125f,
+                      .zmax = 2022.125f,
+                      .cx = 2059.125f,
+                      .cz = 2019.125f,
+                      .radius = 5};
+  house->points = malloc(4 * sizeof(Point));
+  house->faces = calloc(2, sizeof(Face));
+  CHECK(house->points && house->faces);
+  house->points[0] = (Point){2056.125f, 2016.125f};
+  house->points[1] = (Point){2062.125f, 2016.125f};
+  house->points[2] = (Point){2062.125f, 2022.125f};
+  house->points[3] = (Point){2056.125f, 2022.125f};
+  Vertex va = {2056.125f, 0, 2022.125f, 0, 0},
+         vb = {2062.125f, 0, 2022.125f, 6, 0};
+  Vertex vc = {2062.125f, 10, 2022.125f, 6, 10},
+         vd = {2056.125f, 10, 2022.125f, 0, 10};
+  house->faces[0] =
+      (Face){.v = {va, vb, vc}, .nz = 1, .plane = 2022.125f, .shade = .9f};
+  house->faces[1] =
+      (Face){.v = {va, vc, vd}, .nz = 1, .plane = 2022.125f, .shade = .9f};
+  float height;
+  CHECK(building_at(2056.10f, 2018, &height) == NULL);
+  CHECK(building_at(2056.20f, 2018, &height) == house);
+  CHECK(height == 10);
+  game.actors[0] =
+      (Actor){.x = 2048, .z = 2048, .y = 2, .active = 1, .hp = 100};
+  CHECK(view_init(&view, 640, 360));
+  render(&view, 0, PI, 0, false, false, "GEOMETRY", 60);
+  CHECK(view.depth[100 * 640 + 486] > 1.f / 50);
+  CHECK(view.depth[100 * 640 + 154] < 1.f / 100);
+  int wall_pixels = 0;
+  for (int i = 0; i < 640; i++)
+    wall_pixels += view.depth[100 * 640 + i] > 1.f / 50;
+  game.actors[0].x = house->cx;
+  view_zoom(&view, 2);
+  render(&view, 0, PI, 0, false, false, "SCOPE", 60);
+  int zoom_pixels = 0;
+  for (int i = 0; i < 640; i++)
+    zoom_pixels += view.depth[100 * 640 + i] > 1.f / 50;
+  CHECK(zoom_pixels > wall_pixels * 1.9f && zoom_pixels < wall_pixels * 2.1f);
+  view_zoom(&view, 32);
+  CHECK(view.sample_count < 2048);
+  CHECK(view.samples[view.sample_count - 1].distance > view.draw_distance - 5);
+  render(&view, 0, PI, 0, false, false, "EXTREME SCOPE", 60);
+  CHECK(view.depth[180 * 640 + 320] > 1.f / 50);
+  view_zoom(&view, 1);
+  game.actors[0].x = 2048;
+  // A hill closer than the building must cover its lower wall even after object
+  // prepass.
+  for (int z = 1013; z <= 1015; z++)
+    for (int x = 1026; x <= 1032; x++)
+      map.ground[z * 2048 + x] = 300;
+  render(&view, 0, PI, 0, false, false, "OCCLUSION", 60);
+  CHECK(view.depth[170 * 640 + 486] > 1.f / 24);
+  house->faces[0].v[1].z = 2020;
+  house->faces[0].v[2].z = 2020;
+  game.actors[0].x = 2058;
+  game.actors[0].z = 2022.18f;
+  render(&view, 0, PI, 0, false, false, "NEAR CLIP", 60);
+  for (int i = 0; i < 640 * 360; i++)
+    CHECK(isfinite(view.depth[i]) && view.depth[i] >= 0);
+  view_free(&view);
+  map_free();
+  map = real_map;
+  game = real_game;
+  puts("SELF TEST PASS: Karte, Bewegung, Mission, Treffer, Nachladen, Respawn, "
+       "Sichtdeckung, CPU-Renderer, Netzwerkformat");
+  return 0;
+}
+static const char *value(int *i, int argc, char **argv) {
+  if (*i + 1 >= argc) {
+    fprintf(stderr, "Wert fehlt: %s\n", argv[*i]);
+    exit(2);
+  }
+  return argv[++*i];
+}
+typedef struct {
+  SDL_Window *window;
+  View view;
+  Menu menu;
+  Settings settings;
+  Net *net;
+  SessionMode mode;
+  bool active, captured, release_mouse, help, tactical;
+  float yaw, pitch, camera_x, camera_y, camera_z;
+  int scope;
+  bool scoped;
+} App;
+static void scope_toggle(App *a) {
+  int id = net_id(a->net);
+  Actor *actor = &game.actors[id >= 0 ? id : 0];
+  if (a->active && actor->weapon == 1 && actor->hp > 0) {
+    a->scoped = !a->scoped;
+    view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
+  }
+}
+static void capture(App *a, bool capture_mouse) {
+  a->captured = capture_mouse;
+  a->release_mouse = true;
+  if (a->window) {
+    SDL_SetRelativeMouseMode(capture_mouse ? SDL_TRUE : SDL_FALSE);
+    SDL_FlushEvent(SDL_MOUSEMOTION);
+  }
+}
+static void end_session(App *a) {
+  net_close(a->net);
+  a->net = NULL;
+  a->active = false;
+  a->scoped = false;
+  view_zoom(&a->view, 1);
+  a->menu.active = false;
+  memset(&game, 0, sizeof game);
+  menu_open(&a->menu, UI_MAIN);
+  capture(a, false);
+}
+static bool start_session(App *a) {
+  Menu *u = &a->menu;
+  int port = menu_port(u);
+  if (a->active || !port)
+    return false;
+  game_init_mission(u->mode == MODE_JOIN ? 0 : u->mission);
+  game.actors[0].weapon = u->weapon;
+  game.actors[0].kit = u->kit;
+  actor_spawn(0);
+  a->net = u->mode == MODE_HOST   ? net_server(port)
+           : u->mode == MODE_JOIN ? net_client(u->address, port)
+                                  : NULL;
+  if (u->mode != MODE_SINGLE && !a->net) {
+    snprintf(u->message, sizeof u->message,
+             "Netzwerkstart fehlgeschlagen. Adresse und Port pruefen.");
+    memset(&game, 0, sizeof game);
+    return false;
+  }
+  net_loadout(a->net, u->weapon, u->kit);
+  a->mode = u->mode;
+  a->active = true;
+  u->active = true;
+  a->yaw = game.actors[0].yaw;
+  a->pitch = 0;
+  a->scoped = false;
+  a->scope = 1;
+  view_zoom(&a->view, 1);
+  a->camera_x = game.actors[0].x;
+  a->camera_z = game.actors[0].z;
+  a->camera_y = game.actors[0].y;
+  menu_open(u, u->mode == MODE_JOIN && a->window ? UI_CONNECTING : UI_CLOSED);
+  capture(a, u->page == UI_CLOSED);
+  return true;
+}
+static bool apply_settings(App *a, const Settings *requested, bool persist) {
+  if (a->window &&
+      (a->view.w != requested->width || a->view.h != requested->height)) {
+    View replacement;
+    if (!view_init(&replacement, requested->width, requested->height)) {
+      snprintf(a->menu.message, sizeof a->menu.message,
+               "Aufloesung konnte nicht angelegt werden.");
+      return false;
+    }
+    view_free(&a->view);
+    a->view = replacement;
+    view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
+  }
+  if (a->window && a->settings.fullscreen != requested->fullscreen) {
+    if (SDL_SetWindowFullscreen(a->window, requested->fullscreen
+                                               ? SDL_WINDOW_FULLSCREEN_DESKTOP
+                                               : 0) < 0) {
+      snprintf(a->menu.message, sizeof a->menu.message,
+               "Vollbildwechsel fehlgeschlagen: %.90s", SDL_GetError());
+      // Resolution may have changed successfully; retain a consistent live
+      // value.
+      a->settings.width = a->view.w;
+      a->settings.height = a->view.h;
+      view_distance(&a->view, a->settings.profile == 0 ? 1200 : 1700);
+      return false;
+    }
+  }
+  a->settings = *requested;
+  if (a->view.surface)
+    view_distance(&a->view, requested->profile == 0 ? 1200 : 1700);
+  a->menu.settings = a->settings;
+  bool saved = !persist || settings_save(&a->settings);
+  snprintf(
+      a->menu.message, sizeof a->menu.message,
+      saved ? "Einstellungen angewendet und gespeichert."
+            : "Angewendet. Einstellungsdatei konnte nicht gespeichert werden.");
+  return true;
+}
+static void action(App *a, UiAction command) {
+  switch (command) {
+  case UI_START:
+    start_session(a);
+    break;
+  case UI_APPLY:
+    apply_settings(a, &a->menu.settings, true);
+    break;
+  case UI_RESUME:
+    if (net_finished(a->net)) {
+      menu_open(&a->menu, UI_INGAME);
+      snprintf(a->menu.message, sizeof a->menu.message,
+               "Verbindung beendet. Bitte den Einsatz verlassen.");
+    } else
+      capture(a, true);
+    break;
+  case UI_END_SESSION:
+    end_session(a);
+    break;
+  case UI_EXIT:
+    running = 0;
+    break;
+  default:
+    break;
+  }
+}
+static SDL_Rect destination(const App *a) {
+  int w, h;
+  SDL_GetWindowSize(a->window, &w, &h);
+  SDL_Rect result = {0, 0, w, h};
+  if (w * a->view.h > h * a->view.w) {
+    result.w = h * a->view.w / a->view.h;
+    result.x = (w - result.w) / 2;
+  } else {
+    result.h = w * a->view.h / a->view.w;
+    result.y = (h - result.h) / 2;
+  }
+  return result;
+}
+static void event(App *a, const SDL_Event *e, bool *block_input) {
+  if (e->type == SDL_QUIT) {
+    running = 0;
+    return;
+  }
+  if (e->type == SDL_WINDOWEVENT &&
+      e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+    if (a->active && a->menu.page == UI_CLOSED)
+      menu_open(&a->menu, UI_INGAME);
+    capture(a, false);
+    *block_input = true;
+  }
+  if (a->menu.page != UI_CLOSED) {
+    int mx = -100, my = -100;
+    if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEMOTION) {
+      SDL_Rect r = destination(a);
+      int x = e->type == SDL_MOUSEMOTION ? e->motion.x : e->button.x,
+          y = e->type == SDL_MOUSEMOTION ? e->motion.y : e->button.y;
+      if (r.w > 0 && r.h > 0 && x >= r.x && y >= r.y && x < r.x + r.w &&
+          y < r.y + r.h) {
+        mx = (x - r.x) * a->view.w / r.w;
+        my = (y - r.y) * a->view.h / r.h;
+      }
+    }
+    UiPage previous = a->menu.page;
+    UiAction command = menu_event(&a->menu, e, &a->view, mx, my);
+    if ((a->menu.page == UI_SETTINGS) != (previous == UI_SETTINGS))
+      a->menu.settings = a->settings;
+    action(a, command);
+    *block_input = true;
+    return;
+  }
+  if (e->type == SDL_MOUSEMOTION && a->captured) {
+    float sensitivity = .0025f * a->settings.sensitivity /
+                        (a->scoped ? (float)(2 << a->scope) : 1);
+    a->yaw -= e->motion.xrel * sensitivity;
+    a->pitch += e->motion.yrel * sensitivity * (a->settings.invert ? 1 : -1);
+  }
+  if (e->type == SDL_MOUSEBUTTONDOWN && a->captured &&
+      e->button.button == SDL_BUTTON_RIGHT)
+    scope_toggle(a);
+  if (e->type == SDL_MOUSEWHEEL && a->scoped) {
+    a->scope = (int)clampf((float)(a->scope + (e->wheel.y > 0   ? 1
+                                               : e->wheel.y < 0 ? -1
+                                                                : 0)),
+                           0, 4);
+    view_zoom(&a->view, (float)(2 << a->scope));
+  }
+  if (e->type == SDL_MOUSEBUTTONDOWN && !a->captured) {
+    capture(a, true);
+    *block_input = true;
+  }
+  if (e->type != SDL_KEYDOWN || e->key.repeat)
+    return;
+  switch (e->key.keysym.sym) {
+  case SDLK_ESCAPE:
+    menu_open(&a->menu, UI_INGAME);
+    capture(a, false);
+    *block_input = true;
+    break;
+  case SDLK_z:
+    scope_toggle(a);
+    break;
+  case SDLK_PLUS:
+  case SDLK_EQUALS:
+  case SDLK_MINUS:
+    if (a->scoped) {
+      a->scope = (int)clampf(
+          (float)(a->scope + (e->key.keysym.sym == SDLK_MINUS ? -1 : 1)), 0, 4);
+      view_zoom(&a->view, (float)(2 << a->scope));
+    }
+    break;
+  case SDLK_F11: {
+    Settings s = a->settings;
+    s.fullscreen = !s.fullscreen;
+    apply_settings(a, &s, true);
+    break;
+  }
+  case SDLK_F5: {
+    Settings s = a->settings;
+    s.width = a->view.w == 640    ? 800
+              : a->view.w == 800  ? 960
+              : a->view.w == 960  ? 1280
+              : a->view.w == 1280 ? 1920
+                                  : 640;
+    s.height = s.width == 640 ? 480 : s.width == 800 ? 600 : s.width * 9 / 16;
+    apply_settings(a, &s, true);
+    break;
+  }
+  default:
+    break;
+  }
+}
+static int scope_self_test(void) {
+  Game saved = game;
+  memset(&game, 0, sizeof game);
+  game.actors[0] = (Actor){.active = 1, .hp = 100, .weapon = 1};
+  App a;
+  memset(&a, 0, sizeof a);
+  a.active = a.captured = true;
+  a.scope = 1;
+  a.settings.sensitivity = 1;
+  a.menu.page = UI_CLOSED;
+  CHECK(view_init(&a.view, 640, 360));
+  bool blocked = false;
+  SDL_Event e;
+  memset(&e, 0, sizeof e);
+  e.type = SDL_MOUSEBUTTONDOWN;
+  e.button.button = SDL_BUTTON_RIGHT;
+  event(&a, &e, &blocked);
+  CHECK(a.scoped && a.view.zoom == 4);
+  e.type = SDL_MOUSEWHEEL;
+  e.wheel.y = 1;
+  for (int i = 0; i < 10; i++)
+    event(&a, &e, &blocked);
+  CHECK(a.view.zoom == 32);
+  e.type = SDL_MOUSEMOTION;
+  e.motion.xrel = 32;
+  e.motion.yrel = 0;
+  event(&a, &e, &blocked);
+  CHECK(fabsf(a.yaw + .0025f) < .00001f);
+  e.type = SDL_KEYDOWN;
+  e.key.repeat = 0;
+  e.key.keysym.sym = SDLK_z;
+  event(&a, &e, &blocked);
+  CHECK(!a.scoped && a.view.zoom == 1);
+  game.actors[0].weapon = 0;
+  event(&a, &e, &blocked);
+  CHECK(!a.scoped);
+  game.actors[0].weapon = 1;
+  game.actors[0].hp = 0;
+  event(&a, &e, &blocked);
+  CHECK(!a.scoped);
+  view_free(&a.view);
+  game = saved;
+  return 0;
+}
+static bool post_key(SDL_Keycode key) {
+  SDL_Event e;
+  memset(&e, 0, sizeof e);
+  e.type = SDL_KEYDOWN;
+  e.key.keysym.sym = key;
+  return SDL_PushEvent(&e) == 1;
+}
+typedef struct {
+  int stage, wait, expected_width;
+  uint32_t tick;
+  float x, z;
+  bool join;
+} UiTest;
+static bool ui_script(App *a, UiTest *t) {
+  Menu *u = &a->menu;
+  switch (t->stage) {
+  case 0:
+    if (u->page != UI_MAIN)
+      return false;
+    if (t->join)
+      post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  case 1:
+    if (t->join) {
+      if (u->page != UI_MULTI)
+        return false;
+      post_key(SDLK_DOWN);
+      post_key(SDLK_DOWN);
+      post_key(SDLK_DOWN);
+      post_key(SDLK_RETURN);
+    } else {
+      if (u->page != UI_MISSIONS)
+        return false;
+      post_key(SDLK_DOWN);
+      post_key(SDLK_DOWN);
+      post_key(SDLK_RETURN);
+    }
+    break;
+  case 2:
+    if (!t->join) {
+      if (u->mission != 2)
+        return false;
+      post_key(SDLK_DOWN);
+      post_key(SDLK_RETURN);
+    }
+    break;
+  case 3:
+    if (u->page != UI_LOADOUT)
+      return false;
+    post_key(SDLK_RIGHT);
+    if (t->join)
+      post_key(SDLK_RIGHT);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RIGHT);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  case 4: {
+    if (t->join && u->page == UI_CONNECTING) {
+      if (++t->wait > 300)
+        return false;
+      return true;
+    }
+    int id = net_id(a->net);
+    if (id < 0)
+      id = 0;
+    if (!a->active || u->page != UI_CLOSED ||
+        game.actors[id].weapon != (t->join ? 2 : 1) || game.actors[id].kit != 1)
+      return false;
+    if (!t->join && (game.mission != 2 || game.actors[0].ammo != 10 ||
+                     game.actors[0].hp != 125))
+      return false;
+    if (t->join && game.mission != 1)
+      return false;
+    t->wait = 0;
+    if (!t->join)
+      post_key(SDLK_z);
+    post_key(SDLK_ESCAPE);
+    break;
+  }
+  case 5:
+    if (u->page != UI_INGAME || (!t->join && a->view.zoom != 4))
+      return false;
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  case 6:
+    if (u->page != UI_SETTINGS)
+      return false;
+    t->expected_width = a->view.w == 640    ? 800
+                        : a->view.w == 800  ? 960
+                        : a->view.w == 960  ? 1280
+                        : a->view.w == 1280 ? 1920
+                                            : 640;
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RIGHT);
+    for (int i = 0; i < 4; i++)
+      post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    post_key(SDLK_ESCAPE);
+    break;
+  case 7: {
+    if (u->page != UI_INGAME || a->view.w != t->expected_width ||
+        (!t->join && a->view.zoom != 4))
+      return false;
+    int id = net_id(a->net);
+    if (id < 0)
+      id = 0;
+    if (t->wait == 0) {
+      t->tick = game.tick;
+      t->x = game.actors[id].x;
+      t->z = game.actors[id].z;
+    }
+    t->wait++;
+    if (game.tick <= t->tick + 30) {
+      if (t->wait > 1000)
+        return false;
+      return true;
+    }
+    Settings saved;
+    if (!settings_load(&saved) || saved.width != t->expected_width)
+      return false;
+    if (game.tick <= t->tick + 10 || fabsf(game.actors[id].x - t->x) > .1f ||
+        fabsf(game.actors[id].z - t->z) > .1f)
+      return false;
+    post_key(SDLK_ESCAPE);
+    break;
+  }
+  case 8:
+    if (u->page != UI_CLOSED)
+      return false;
+    post_key(SDLK_ESCAPE);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  case 9:
+    if (u->page != UI_LEAVE)
+      return false;
+    post_key(SDLK_RETURN);
+    break;
+  case 10:
+    if (a->active || u->page != UI_MAIN)
+      return false;
+    post_key(SDLK_DOWN);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  case 11:
+    if (u->page != UI_SETTINGS || u->parent != UI_MAIN)
+      return false;
+    post_key(SDLK_ESCAPE);
+    break;
+  case 12:
+    if (u->page != UI_MAIN)
+      return false;
+    post_key(SDLK_DOWN);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
+  default:
+    return true;
+  }
+  t->stage++;
+  return true;
+}
+int main(int argc, char **argv) {
+  Settings loaded;
+  settings_load(&loaded);
+  bool server = false, host = false, headless = false, autopilot = false,
+       self = false, overview = false;
+  bool force_menu = false, quick = false, ui_test = false, ui_join = false,
+       profile_set = false;
+  int port = PORT, frames_limit = 0, render_width = 0, render_height = 0,
+      profile = loaded.profile, mission = 0, weapon = 0, kit = 0;
+  double seconds = 0;
+  int zoom = 1;
+  bool north_view = false;
+  const char *connect = NULL, *report = NULL, *shot = NULL,
+             *map_path = "data/stettfeld.dcm.gz";
+  for (int i = 1; i < argc; i++) {
+    const char *arg = argv[i];
+    if (!strcmp(arg, "--server")) {
+      server = true;
+      headless = true;
+    } else if (!strcmp(arg, "--host"))
+      host = true;
+    else if (!strcmp(arg, "--connect"))
+      connect = value(&i, argc, argv);
+    else if (!strcmp(arg, "--headless"))
+      headless = true;
+    else if (!strcmp(arg, "--autopilot"))
+      autopilot = true;
+    else if (!strcmp(arg, "--overview"))
+      overview = true;
+    else if (!strcmp(arg, "--self-test"))
+      self = true;
+    else if (!strcmp(arg, "--menu"))
+      force_menu = true;
+    else if (!strcmp(arg, "--quickstart"))
+      quick = true;
+    else if (!strcmp(arg, "--ui-test") || !strcmp(arg, "--ui-test-join")) {
+      ui_test = true;
+      force_menu = true;
+      ui_join = !strcmp(arg, "--ui-test-join");
+      seconds = 20;
+    } else if (!strcmp(arg, "--port"))
+      port = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--mission"))
+      mission = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--zoom"))
+      zoom = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--north-view"))
+      north_view = true;
+    else if (!strcmp(arg, "--weapon"))
+      weapon = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--kit"))
+      kit = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--frames"))
+      frames_limit = atoi(value(&i, argc, argv));
+    else if (!strcmp(arg, "--seconds"))
+      seconds = atof(value(&i, argc, argv));
+    else if (!strcmp(arg, "--map"))
+      map_path = value(&i, argc, argv);
+    else if (!strcmp(arg, "--report"))
+      report = value(&i, argc, argv);
+    else if (!strcmp(arg, "--screenshot"))
+      shot = value(&i, argc, argv);
+    else if (!strcmp(arg, "--profile")) {
+      const char *name = value(&i, argc, argv);
+      profile_set = true;
+      if (!strcmp(name, "low"))
+        profile = 0;
+      else if (!strcmp(name, "balanced"))
+        profile = 1;
+      else if (!strcmp(name, "high"))
+        profile = 2;
+      else {
+        fprintf(stderr, "Profil: low, balanced oder high\n");
+        return 2;
+      }
+    } else if (!strcmp(arg, "--resolution")) {
+      const char *name = value(&i, argc, argv);
+      render_width = render_height = 0;
+      static const int widths[] = {640, 800, 960, 1280, 1920},
+                       heights[] = {480, 600, 540, 720, 1080};
+      for (int j = 0; j < 5; j++) {
+        char label[32];
+        snprintf(label, sizeof label, "%dx%d", widths[j], heights[j]);
+        if (!strcmp(name, label)) {
+          render_width = widths[j];
+          render_height = heights[j];
+        }
+      }
+      if (!render_width) {
+        fprintf(
+            stderr,
+            "Aufloesung: 640x480, 800x600, 960x540, 1280x720 oder 1920x1080\n");
+        return 2;
+      }
+    } else if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
+      usage();
+      return 0;
+    } else {
+      fprintf(stderr, "Unbekannte Option: %s\n", arg);
+      return 2;
+    }
+  }
+  bool direct = !force_menu && (server || host || connect || headless ||
+                                autopilot || overview || north_view ||
+                                zoom > 1 || frames_limit > 0 || quick);
+  if ((zoom != 1 && zoom != 2 && zoom != 4 && zoom != 8 && zoom != 16 &&
+       zoom != 32) ||
+      (zoom > 1 && weapon != 1) || port < 1 || port > 65535 || mission < 0 ||
+      mission >= MISSION_COUNT || weapon < 0 || weapon >= WEAPON_COUNT ||
+      kit < 0 || kit >= KIT_COUNT || ((server || host) && connect) ||
+      (server && host) || (!isfinite(seconds) || seconds < 0) ||
+      frames_limit < 0 ||
+      (force_menu && (headless || server || host || connect)) ||
+      (overview && (server || host || connect)) ||
+      (connect && strlen(connect) >= 128) ||
+      (ui_test && !getenv("FRANKENFORCE_CONFIG"))) {
+    fprintf(stderr,
+            "Ungueltige Optionen; UI-Tests benoetigen FRANKENFORCE_CONFIG.\n");
+    return 2;
+  }
+  if (direct && !profile_set)
+    profile = 1;
+  Settings settings = loaded;
+  if (profile_set || direct)
+    settings_profile(&settings, profile);
+  if (render_width) {
+    settings.width = render_width;
+    settings.height = render_height;
+  }
+  if (direct || ui_test)
+    settings.fullscreen = 0;
+  if (SDL_Init(SDL_INIT_TIMER | ((headless || self) ? 0 : SDL_INIT_VIDEO)) <
+      0) {
+    fprintf(stderr, "SDL: %s\n", SDL_GetError());
+    return 1;
+  }
+  if (!map_load(map_path)) {
+    SDL_Quit();
+    return 1;
+  }
+  if (self) {
+    int result = self_test();
+    map_free();
+    SDL_Quit();
+    return result;
+  }
+  App app;
+  memset(&app, 0, sizeof app);
+  app.settings = settings;
+  menu_init(&app.menu, &settings);
+  app.menu.mission = mission;
+  app.menu.weapon = weapon;
+  app.menu.kit = kit;
+  app.menu.mode = connect ? MODE_JOIN : host ? MODE_HOST : MODE_SINGLE;
+  if (connect)
+    snprintf(app.menu.address, sizeof app.menu.address, "%s", connect);
+  snprintf(app.menu.port, sizeof app.menu.port, "%d", port);
+  if (!headless) {
+    app.window = SDL_CreateWindow("Frankenforce", SDL_WINDOWPOS_CENTERED,
+                                  SDL_WINDOWPOS_CENTERED, settings.width,
+                                  settings.height, SDL_WINDOW_RESIZABLE);
+    if (!app.window || !view_init(&app.view, settings.width, settings.height)) {
+      fprintf(stderr, "Fenster: %s\n", SDL_GetError());
+      if (app.window)
+        SDL_DestroyWindow(app.window);
+      map_free();
+      SDL_Quit();
+      return 1;
+    }
+    view_distance(&app.view, settings.profile == 0 ? 1200 : 1700);
+    if (settings.fullscreen &&
+        SDL_SetWindowFullscreen(app.window, SDL_WINDOW_FULLSCREEN_DESKTOP) < 0)
+      app.settings.fullscreen = app.menu.settings.fullscreen = 0;
+    SDL_StopTextInput();
+  }
+  if (server) {
+    game_init_mission(mission);
+    app.net = net_server(port);
+    if (!app.net) {
+      map_free();
+      SDL_Quit();
+      return 1;
+    }
+    app.active = true;
+    app.mode = MODE_HOST;
+    menu_open(&app.menu, UI_CLOSED);
+  } else if (direct && !start_session(&app)) {
+    fprintf(stderr, "%s\n", app.menu.message);
+    view_free(&app.view);
+    if (app.window)
+      SDL_DestroyWindow(app.window);
+    map_free();
+    SDL_Quit();
+    return 1;
+  }
+  if (north_view) {
+    app.yaw = PI;
+    app.pitch = .01f;
+  }
+  if (zoom > 1 && app.view.surface) {
+    app.scoped = true;
+    for (app.scope = 0; (2 << app.scope) < zoom; app.scope++) {
+    }
+    view_zoom(&app.view, (float)zoom);
+  }
+  signal(SIGINT, stop);
+  signal(SIGTERM, stop);
+  double start = game_ticks() / 1000., last = start, accumulator = 0;
+  float frame_period = 1.f / 60;
+  int frames = 0, exit_code = 0, peak_players = 0;
+  bool text_active = false;
+  unsigned captured_pages = 0;
+  UiTest test = {0};
+  test.join = ui_join;
+  while (running) {
+    double now = game_ticks() / 1000., dt = now - last;
+    last = now;
+    if (seconds > 0 && now - start >= seconds)
+      break;
+    if (dt > .25)
+      dt = .25;
+    bool block_input = app.menu.page != UI_CLOSED;
+    if (ui_test && !ui_script(&app, &test)) {
+      fprintf(stderr, "UI TEST FAIL stage=%d page=%d\n", test.stage,
+              app.menu.page);
+      exit_code = 1;
+      break;
+    }
+    SDL_Event e;
+    while (!headless && SDL_PollEvent(&e)) {
+      if (app.menu.page == UI_CLOSED && e.type == SDL_KEYDOWN &&
+          !e.key.repeat) {
+        if (e.key.keysym.sym == SDLK_F1)
+          app.help = !app.help;
+        if (e.key.keysym.sym == SDLK_m)
+          app.tactical = !app.tactical;
+      }
+      event(&app, &e, &block_input);
+    }
+    if (!running)
+      break;
+    if (app.window && text_active != app.menu.editing) {
+      text_active = app.menu.editing;
+      if (text_active)
+        SDL_StartTextInput();
+      else
+        SDL_StopTextInput();
+    }
+    Input input = {.yaw = app.yaw, .pitch = app.pitch};
+    if (app.active && app.menu.page == UI_CLOSED && app.captured &&
+        !block_input) {
+      const uint8_t *keys = SDL_GetKeyboardState(NULL);
+      if (!headless) {
+        app.yaw += (keys[SDL_SCANCODE_LEFT] - keys[SDL_SCANCODE_RIGHT]) *
+                   (float)dt * 1.6f / app.view.zoom;
+        app.pitch += (keys[SDL_SCANCODE_UP] - keys[SDL_SCANCODE_DOWN]) *
+                     (float)dt / app.view.zoom;
+        input.forward = (float)(keys[SDL_SCANCODE_W] - keys[SDL_SCANCODE_S]);
+        input.strafe = (float)(keys[SDL_SCANCODE_D] - keys[SDL_SCANCODE_A]);
+        if (keys[SDL_SCANCODE_LSHIFT])
+          input.buttons |= SPRINT;
+        if (keys[SDL_SCANCODE_SPACE])
+          input.buttons |= JUMP;
+        if (keys[SDL_SCANCODE_R])
+          input.buttons |= RELOAD;
+        if (keys[SDL_SCANCODE_E])
+          input.buttons |= INTERACT;
+        if (!(SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)))
+          app.release_mouse = false;
+        if (!app.release_mouse &&
+            (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT)))
+          input.buttons |= FIRE;
+      }
+      if (autopilot) {
+        app.yaw = 0;
+        app.pitch = 0;
+        input.forward = 1;
+        input.buttons = SPRINT;
+      }
+    }
+    app.yaw = remainderf(app.yaw, 2 * PI);
+    app.pitch = clampf(app.pitch, -.9f, .9f);
+    input.yaw = app.yaw;
+    input.pitch = app.pitch;
+    if (app.active) {
+      net_poll(app.net, input);
+      int id = net_id(app.net), local = id >= 0 ? id : 0;
+      if (!server)
+        game.actors[local].input = input;
+      if (net_finished(app.net) && app.menu.page == UI_CLOSED) {
+        menu_open(&app.menu, UI_INGAME);
+        capture(&app, false);
+      }
+      if (app.menu.page == UI_CONNECTING && net_connected(app.net)) {
+        menu_open(&app.menu, UI_CLOSED);
+        capture(&app, true);
+      }
+      accumulator += dt;
+      while (accumulator >= STEP) {
+        if (app.mode != MODE_JOIN) {
+          game_step(STEP);
+          net_tick(app.net, STEP);
+        } else
+          game.time += STEP;
+        accumulator -= STEP;
+      }
+    } else
+      accumulator = 0;
+    int active_players = 0;
+    for (int i = 0; i < PLAYERS; i++)
+      active_players += game.actors[i].active;
+    if (active_players > peak_players)
+      peak_players = active_players;
+    if (app.window && app.view.surface) {
+      if (app.active) {
+        int id = net_id(app.net), local = id >= 0 ? id : 0;
+        Actor saved = game.actors[local];
+        float alpha = 1 - expf(-(float)dt * 25);
+        if (hypotf(saved.x - app.camera_x, saved.z - app.camera_z) > 10)
+          alpha = 1;
+        app.camera_x += (saved.x - app.camera_x) * alpha;
+        app.camera_z += (saved.z - app.camera_z) * alpha;
+        app.camera_y += (saved.y - app.camera_y) * alpha;
+        game.actors[local].x = app.camera_x;
+        game.actors[local].z = app.camera_z;
+        game.actors[local].y = app.camera_y + (overview ? 90 : 0);
+        if (dt > 0)
+          frame_period = frame_period * .95f + (float)dt * .05f;
+        app.view.hide_hud = app.menu.page != UI_CLOSED;
+        if (saved.hp <= 0 || saved.weapon != 1) {
+          app.scoped = false;
+          view_zoom(&app.view, 1);
+        }
+        render(&app.view, local, app.yaw, overview ? -.25f : app.pitch,
+               app.tactical, app.help, net_status(app.net), 1 / frame_period);
+        game.actors[local] = saved;
+      }
+      menu_draw(&app.view, &app.menu, net_status(app.net));
+      if (ui_test && getenv("FRANKENFORCE_UI_SCREENSHOTS") &&
+          app.menu.page != UI_CLOSED &&
+          !(captured_pages & (1u << app.menu.page))) {
+        char path[1024];
+        snprintf(path, sizeof path, "%s/menu-%d.ppm",
+                 getenv("FRANKENFORCE_UI_SCREENSHOTS"), app.menu.page);
+        save_ppm(&app.view, path);
+        captured_pages |= 1u << app.menu.page;
+      }
+      SDL_Surface *screen = SDL_GetWindowSurface(app.window);
+      if (screen) {
+        SDL_Rect r = destination(&app);
+        if (r.w != screen->w || r.h != screen->h)
+          SDL_FillRect(screen, NULL, 0);
+        SDL_BlitScaled(app.view.surface, NULL, screen, &r);
+        SDL_UpdateWindowSurface(app.window);
+      }
+    }
+    frames++;
+    if (frames_limit && frames >= frames_limit)
+      break;
+    SDL_Delay(!app.active ? 33 : headless ? 2 : 1);
+  }
+  if (ui_test) {
+    if (test.stage < 13) {
+      fprintf(stderr, "UI TEST INCOMPLETE stage=%d\n", test.stage);
+      exit_code = 1;
+    } else
+      puts(ui_join ? "UI JOIN TEST PASS: multiplayer, host mission, loadout, "
+                     "settings, live menu, disconnect"
+                   : "UI TEST PASS: missions, loadout, settings, live menu, "
+                     "resume, leave, quit");
+  }
+  if (shot && app.window)
+    save_ppm(&app.view, shot);
+  int id = net_id(app.net), local = id >= 0 ? id : 0;
+  Actor *a = &game.actors[local];
+  View *v = &app.view;
+  if (report) {
+    FILE *f = fopen(report, "w");
+    if (f) {
+      int active = 0;
+      for (int i = 0; i < PLAYERS; i++)
+        active += game.actors[i].active;
+      double calls = v->render_calls ? v->render_calls : 1;
+      fprintf(
+          f,
+          "{\"id\":%d,\"connected\":%s,\"tick\":%u,\"players\":%d,\"peers\":%d",
+          id, net_connected(app.net) ? "true" : "false", game.tick, active,
+          net_peers(app.net));
+      fprintf(
+          f, ",\"map_bytes\":%lu,\"view_bytes\":%lu,\"width\":%d,\"height\":%d",
+          (unsigned long)map.memory_bytes,
+          (unsigned long)(v->pixels ? ((size_t)v->w * v->h * 8 + 256 * 256 * 4 +
+                                       (size_t)v->cover_w * v->cover_h *
+                                           sizeof(float))
+                                    : 0),
+          v->w, v->h);
+      fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d", v->zoom, peak_players);
+      fprintf(f,
+              ",\"terrain_ms\":%.3f,\"building_ms\":%.3f,\"sprite_ms\":%.3f,"
+              "\"ui_ms\":%.3f",
+              v->terrain_ms / calls, v->building_ms / calls,
+              v->sprite_ms / calls, v->ui_ms / calls);
+      fprintf(f,
+              ",\"x\":%.3f,\"z\":%.3f,\"distance\":%.3f,\"frames\":%d,"
+              "\"seconds\":%.3f",
+              a->x, a->z,
+              app.active ? hypotf(a->x - game.spawn_x, a->z - game.spawn_z) : 0,
+              frames, game_ticks() / 1000. - start);
+      fprintf(
+          f,
+          ",\"session_active\":%s,\"menu_page\":%d,\"mission\":%d,\"weapon\":%"
+          "d,\"kit\":%d,\"ammo\":%d,\"hp\":%.2f,\"ui_test_stage\":%d}\n",
+          app.active ? "true" : "false", app.menu.page, game.mission, a->weapon,
+          a->kit, a->ammo, a->hp, test.stage);
+      fclose(f);
+    } else
+      perror(report);
+  }
+  printf("EXIT tick=%u player=%d position=%.2f,%.2f frames=%d\n", game.tick, id,
+         a->x, a->z, frames);
+  net_close(app.net);
+  view_free(&app.view);
+  if (app.window)
+    SDL_DestroyWindow(app.window);
+  map_free();
+  SDL_Quit();
+  return exit_code;
+}
