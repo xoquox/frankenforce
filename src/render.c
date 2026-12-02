@@ -326,7 +326,16 @@ static uint32_t facade(const Building *b, float x, float y, float z,
   float u = x * b->ux + z * b->uz, other = -x * b->uz + z * b->ux;
   float horizontal = u + other + (b->variant % 13) * .37f;
   float fx = fract(horizontal / 2.8f) * 2.8f, fy = fract(y / 3.f) * 3.f;
-  uint32_t c = plaster[b->variant % 8];
+  unsigned style = b->variant % 8;
+  uint32_t c = plaster[style];
+  bool shutters = style == 0 || style == 2 || style == 5;
+  uint32_t shutter = style == 2 ? 0xff735249 : 0xff53634f;
+  if (style == 3 && y >= 3 &&
+      (fx < .14f || fy < .15f || fabsf(fx / 2.8f - fy / 3) < .045f))
+    c = 0xff51473c;
+  if (style == 6 && y < 3 &&
+      (fract(horizontal / .52f + floorf(y / .24f) * .5f) < .035f || fract(y / .24f) < .06f))
+    c = 0xffa29582;
   float door = fract(horizontal / 11.2f) * 11.2f;
   if (y < .42f) {
     c = 0xffa19e92;
@@ -342,6 +351,12 @@ static uint32_t facade(const Building *b, float x, float y, float z,
       c = 0xff4c463b;
     if (fabsf(door - 6.12f) < .035f && y > 1 && y < 1.12f)
       c = 0xffe5d7a4;
+  } else if (shutters && ((fx > .31f && fx < .68f) || (fx > 2.12f && fx < 2.49f)) && fy > .82f && fy < 2.31f) {
+    c = fract(fy * 14) < .15f ? 0xff3d4b3b : shutter;
+  } else if (style == 4 && fx > .72f && fx < 2.08f && fy > .79f && fy < 2.36f) {
+    c = 0xffece9d9;
+    if (fx > .80f && fx < 2.f && fy > .87f && fy < 2.28f)
+      c = 0xff70888b;
   } else if (fx > .72f && fx < 2.08f && fy > .79f && fy < 2.36f) {
     // Reveals, a light frame, two panes and a protruding sill in world metres.
     c = 0xff9f9e91;
@@ -438,7 +453,7 @@ static uint32_t roof_material(const Building *b, float x, float z) {
   return c;
 }
 static uint32_t facade_texture[15][2][128][256];
-static uint32_t roof_texture[4][128][192];
+static uint32_t roof_texture[8][128][192];
 static bool materials_ready;
 static void make_materials(void) {
   if (materials_ready)
@@ -461,8 +476,9 @@ static void make_materials(void) {
           facade_texture[8 + style][floor][y][x] = rural_facade(
               rural[style], (x + .5f) * 11.2f / 256,
               (y + .5f) * 6.f / 128 + floor * 6);
-  const uint32_t colors[] = {0x9b6348, 0x76584b, 0x986a53, 0x646360};
-  for (int style = 0; style < 4; style++) {
+  const uint32_t colors[] = {0x9b6348, 0x76584b, 0x986a53, 0x646360,
+                             0xb7794f, 0x464c51, 0xaaa79c, 0x777e70};
+  for (int style = 0; style < 8; style++) {
     Building b = {.ux = 1, .color = colors[style]};
     for (int y = 0; y < 128; y++)
       for (int x = 0; x < 192; x++)
@@ -656,7 +672,9 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
     return;
   float long_dy = 1 / (c.y - a.y);
   unsigned profile = BUILDING_STYLE(building);
-  int style = building->variant % 8;
+  int style = (building->variant & SURVEYED_GEOMETRY)
+                  ? (int)((building->variant >> 3) & 7)
+                  : (int)(building->variant % 8);
   if (profile == BARN) style = 8;
   else if (profile == GARAGE) style = 9;
   else if (profile == CHURCH) style = 10;
@@ -725,7 +743,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
           int tx = ((int)(u * 100)) % 192, ty = ((int)(w * 100)) & 127;
           if (tx < 0)
             tx += 192;
-          color = roof_texture[building->variant % 4][ty][tx];
+          color = roof_texture[(building->variant & SURVEYED_GEOMETRY) ? building->variant & 7 : building->variant % 4][ty][tx];
           if (profile == CHURCH || profile == TOWER)
             color = building->color | 0xff000000u;
         } else if (face->material == 3) {

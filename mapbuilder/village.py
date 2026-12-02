@@ -1,7 +1,7 @@
 """Compact CPU geometry and inferred profiles for rural OSM features."""
 import math
 import struct
-from geometry import outline, surfaces
+from .geometry import outline, surfaces
 
 HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP = range(11)
 

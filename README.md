@@ -4,25 +4,18 @@ Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft,
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 
-Die lokal erzeugte Karte enthält echte bayerische DGM1-Höhen und OSM-Daten um **96188 Stettfeld**, Mittelpunkt OSM-Ortsknoten 240088935 (49.9714011 N, 10.7234745 E). Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das öffentliche Repository enthält Quellcode und Importwerkzeuge, aber keine fertige Mischkarte, Rohdaten oder daraus erzeugte Screenshots. Nach dem einmaligen Kartenimport ist zum Spielen kein Internetabruf nötig.
+Die vorbereitete Karte enthält bayerische DGM1-Höhen, LoD2-Gebäude, aus DOP20 abgeleitete Dachfarben und OSM-Daten um **96188 Stettfeld** (49.9714011 N, 10.7234745 E). Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das Spiel lädt ausschließlich das fertige Kartenpaket und führt keine Datenimporte oder Downloads aus.
 
 ## Start
 
-Nach einem frischen Klonen zuerst die Karte erzeugen (einmalig, benötigt Internet und die Import-Abhängigkeiten):
-
-```sh
-git clone https://github.com/xoquox/frankenforce.git
-cd frankenforce
-nix-shell --run 'make map'
-```
-
-Anschließend auf NixOS:
+Ein Spielpaket enthält das ausführbare Programm und die fertig vorbereitete Karte. Entpacken und starten:
 
 ```sh
 ./run.sh
 ./run.sh --profile low
-./run.sh --profile high
 ```
+
+Unter Windows `run.bat` starten. `run.sh` startet nur das vorhandene Programm und führt weder Compiler noch Paketmanager aus. Die Erstellung von Karten ist eine getrennte Entwicklungsaufgabe, beschrieben unter [Mapbuilder](mapbuilder/README.md).
 
 | Profil | Standardauflösung | Sichtweite | Zweck |
 |---|---:|---:|---|
@@ -35,11 +28,11 @@ Die Hausgrundrisse sind in allen Profilen dieselben. Es gibt keine groben Ersatz
 Auf anderen Linux-Systemen benötigt der Laufzeitcode nur **native SDL 1.2, zlib, libm und libc**. Zum Bauen kommen ein C99-Compiler und Make hinzu:
 
 ```sh
-# Zum Kartenimport zusätzlich Python 3, numpy, rasterio und pyproj installieren.
-python3 tools/import_map.py
 make
-./frankenforce --profile low
+./run.sh --profile low
 ```
+
+Auf NixOS kann die Entwicklungsumgebung ausdrücklich mit `nix-shell --run make` verwendet werden. Auch ein selbst gebautes Programm benötigt die bereits vorbereitete `data/stettfeld.dcm.gz`; der normale Build erzeugt oder lädt keine Geodaten.
 
 Python, numpy, rasterio, pyproj und Nix werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze. SDL 1.2 steht unter LGPL-2.1-or-later; die Bibliotheksrechte sind in [THIRD_PARTY.md](THIRD_PARTY.md) beschrieben.
 
@@ -105,7 +98,7 @@ Das HUD ist zurückhaltend; Hilfe und Übersichtskarte erscheinen auf Tastendruc
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN4** und dieselbe **DCMAP006-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN4** und dieselbe **DCMAP007-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
 Die Simulation läuft mit 60 Hz, Zustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
@@ -113,17 +106,17 @@ Die Simulation läuft mit 60 Hz, Zustände werden mit 20 Hz und Client-Eingaben 
 
 Das Gelände verwendet einen **CPU-Voxel-Space-Höhenfeldrenderer**. Tiefenreihen, vorab berechnete Abtastabstände, kompakte RGB565-Farben, Geländestufen für die Ferne und konservative Höhenobergrenzen reduzieren Speicherzugriffe und Rechenarbeit. Verdecktes Gelände hinter nahen Häusern wird übersprungen.
 
-Häuser verwenden die tatsächlichen OSM-Grundrisse mit zusammenhängenden Wand- und Dachflächen. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
+Gebäude verwenden die amtlichen LoD2-Grundrisse, Wandflächen und Dachflächen. OSM ergänzt Gebäude, die im LoD2-Bestand fehlen. Unterschiedliche Traufhöhen, Firste, Walmdächer, Pultdächer, Flachdächer und Turmflächen bleiben erhalten. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
 
 Straßen im Umkreis von 720 m um das Ortszentrum erhalten scharf begrenzte, dem Gelände folgende CPU-Flächen mit OSM-Breiten oder Breiten nach Straßenklasse. Asphalt, Schotter und Pflaster sind unterscheidbar; Wohn- und Zufahrtsstraßen besitzen schmale Randsteine. Sichtweite und Zoom begrenzen die Detailflächen; entfernte Straßen bleiben Teil des Höhenfelds. Straßenflächen blockieren die Bewegung nicht.
 
-Gebäudetags unterscheiden Wohnhäuser, Scheunen, Garagen und Kirchen durch Höhen, Tore, Fenster und Dachfarben. Bei unklassifizierten Grundrissen ohne Adresse werden sehr kleine Gebäude als Garagen und große als Wirtschaftsgebäude angenähert; mittlere Grundrisse erhalten Wohnhausfassaden. Das ist keine gesicherte Nutzungszuordnung. Mariä Himmelfahrt besitzt einen vereinfachten hellen Kirchenbau mit dunklem Turm und Turmuhr. Der [öffentliche Kirchenfotobeleg](https://www.kirchbau.de/300_datenblatt.php?id=10337) dient als Form- und Farbreferenz; Bildpixel werden nicht als Spieltexturen verwendet. Kartierte Mauern und Bänke sowie angenäherte Friedhofseinfassungen mit Zugängen und Grabsteinen ergänzen den Ort. Mauern und massive Dekoration haben Kollision.
+Amtliche Nutzungsgruppen und ergänzende OSM-Tags unterscheiden Wohnhäuser, Wirtschaftsgebäude, Garagen und Kirchen. Dachfarben werden vorab aus einem DOP20-Luftbild in eine kleine Palette übertragen. Fassaden besitzen verschiedene Putzfarben, Fensterarten, Fensterläden, Fachwerk und Sockel. Ihre Verteilung und Geschossaufteilung sind angenähert; es werden keine vermessenen Fenster oder Fassaden behauptet. Mariä Himmelfahrt verwendet ihre LoD2-Dach- und Turmflächen. Kartierte Mauern und Bänke sowie angenäherte Friedhofseinfassungen mit Zugängen und Grabsteinen ergänzen den Ort. Mauern und massive Dekoration haben Kollision.
 
 Bäume und Figuren sind Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **33,8 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **35,4 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
-Gebäudehöhen ohne OSM-Angabe, unklassifizierte Gebäudenutzungen, Dachformen, Fassaden, Turmproportionen, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Wach- und Angriffsabläufe.
+OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Wach- und Angriffsabläufe.
 
 ## Leistungsmessungen
 
@@ -131,18 +124,18 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht, feste Nordrichtung | 1280×720 | 41,5 | 52,9 MiB |
-| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 103,6 | 45,9 MiB |
-| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 68,1 | 45,9 MiB |
-| Zielfernrohr 32×, Nordrichtung | 1280×720 | 54,7 | 52,8 MiB |
+| Ortsansicht, feste Nordrichtung | 1280×720 | 45,4 | 55,0 MiB |
+| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 104,1 | 48,0 MiB |
+| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 75,7 | 47,9 MiB |
+| Zielfernrohr 32×, Nordrichtung | 1280×720 | 52,5 | 54,9 MiB |
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **140 KiB**, die Karte **10,87 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **140 KiB**, die Karte **11,22 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Plattformen
 
 Der gemeinsame Spielcode verwendet C99 und eine SDL-1.2-Anbindung. Netzwerk, Dateipfade und Zeitmessung sind in Plattformmodulen gekapselt. Entwicklungsziele sind Linux 2.6.32, Windows 2000 und Classic Mac OS 9 auf PowerPC mit maximal 1 GiB Gesamtspeicher. Plattformen, Buildbefehle und konkrete Prüfgrenzen stehen in [PLATFORMS.md](PLATFORMS.md).
 
-Linux ist mit nativer SDL 1.2.15 geprüft. Die 32-Bit-Windows-Datei ist cross-kompiliert und unter Wine geprüft; ein Lauf auf echtem Windows 2000 steht aus. Für Classic Mac OS 9 gibt es einen Unterbau mit SDL_net 1.2.7/Open Transport und HFS-Pfaden; ein nativer Build mit Classic-SDK ist nicht nachgewiesen. macOS besitzt einen POSIX-/Mach-Zweig, benötigt aber ebenfalls einen passenden SDL-1.2-Build und einen nativen Test.
+Linux ist mit nativer SDL 1.2.15 geprüft. Die 32-Bit-Windows-Datei ist cross-kompiliert; ein Lauf auf echtem Windows 2000 steht aus. Für Classic Mac OS 9 gibt es einen Unterbau mit SDL_net 1.2.7/Open Transport und HFS-Pfaden; ein nativer Build mit Classic-SDK ist nicht nachgewiesen. macOS besitzt einen POSIX-/Mach-Zweig, benötigt aber ebenfalls einen passenden SDL-1.2-Build und einen nativen Test.
 
 Ein kleiner Linux-Build mit passenden Zielsystem-Bibliotheken:
 
@@ -181,15 +174,24 @@ SDL_VIDEODRIVER=dummy ./frankenforce --resolution 1280x720 --frames 2 --screensh
 
 `--overview` hebt die Kamera für eine Geländeübersicht an, nur offline. `--frames`, `--seconds`, `--headless`, `--autopilot` und `--report` unterstützen reproduzierbare Testläufe. `--help` zeigt die Optionen.
 
-## Karte und Lizenzen
+## Karten vorbereiten und Spielpakete bauen
+
+Der eigenständige [Mapbuilder](mapbuilder/README.md) liegt außerhalb des C-Spielcodes. Die zwei Entwicklungsphasen sind ausdrücklich getrennt:
 
 ```sh
-nix-shell --run 'make map'
+# Datenbeschaffung auf dem Entwicklungsrechner:
+nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder fetch'
+# Offline-Aufbereitung vor dem C-Build:
+nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder build'
+# Das Spiel selbst bauen:
+nix-shell --run make
+# Lokales Spielpaket mit fertiger Karte erstellen:
+python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip
 ```
 
-`tools/import_map.py` lädt die benötigten 25 DGM1-Kacheln und OSM-Kartenauszüge in `data/cache/`; vorhandene Dateien werden wiederverwendet. Mehrteilige Landflächen werden aus OSM-Relationen zusammengesetzt; fehlende Randstücke lädt der Import über die vollständige Relation nach. Innenringe bleiben ausgespart, separat kartierte Seen und bewaldete Inseln werden erhalten. Nicht geschlossene Grenzen führen zum Fehler, statt Waldflächen zu erfinden. `tools/geometry.py` erzeugt kompakte Gebäudeflächen aus den Grundrissen; `tools/village.py` ergänzt Straßenstreifen, Nutzungsprofile, Mauern und Dorfdetails. Das Laufzeitformat ist DCMAP006; DCMAP005 bleibt lesbar. Bei unvollständiger Höhenabdeckung bricht der Import ab. Der fertige Import kann anschließend auf den alten Spielrechner kopiert werden.
+Der Mapbuilder schreibt `data/stettfeld.dcm.gz` (DCMAP007) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
 
-Lokale Ausgabe: `data/stettfeld.dcm.gz` und `data/sources.json` mit Quellen, Ausdehnung und SHA-256-Prüfsummen. Echte Höhen werden auf 2 m resampelt; Gebäudesockel werden auf eine gemeinsame Höhe gesetzt. Bodenfarben werden aus OSM-Landnutzung abgeleitet, nicht aus Luftbildern. Die Karte enthält rund **7,09 km² Wald**, davon **5,46 km² nördlich des Ortszentrums**, und etwa **79.900 Bäume**. Baumpositionen und Dichte sind angenähert; es handelt sich nicht um einzeln vermessene Bäume.
+Die lokal vorbereitete Karte enthält rund 1.900 amtliche Gebäude sowie ergänzende OSM-Gebäude und etwa 79.700 angenäherte Bäume. LoD2 und DOP20 stammen von der Bayerischen Vermessungsverwaltung, CC BY 4.0. Die unabhängige Implementierung des Mapbuilders übernimmt keinen Code oder Grafikassets aus anderen Spielen. Hinweise zur Datenquelle stehen in der [Mapbuilder-Dokumentation](mapbuilder/README.md).
 
 Spielcode und eigene prozedurale Grafikroutinen: **MIT**, siehe [LICENSE](LICENSE). Geodaten sind davon ausgenommen. Die Lizenzzuordnung, vollständigen Lizenztexte, Quellenvermerke, Änderungen und die Veröffentlichungsgrenze stehen in [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) und [data/README.md](data/README.md).
 

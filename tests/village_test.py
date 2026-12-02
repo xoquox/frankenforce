@@ -5,8 +5,8 @@ import pathlib
 import struct
 import sys
 import unittest
-sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'tools'))
-from village import segments, building_profile, road_profile, road_mesh, wall_segments, HOUSE, BARN, GARAGE, CHURCH, ASPHALT, GRAVEL
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+from mapbuilder.village import segments, building_profile, road_profile, road_mesh, wall_segments, HOUSE, BARN, GARAGE, CHURCH, ASPHALT, GRAVEL
 
 class VillageTests(unittest.TestCase):
     def test_polyline_subdivision_preserves_mapped_course(self):

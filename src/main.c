@@ -240,6 +240,15 @@ static int self_test(void) {
   render(&view, 0, PI, 0, false, false, "NEAR CLIP", 60);
   for (int i = 0; i < 640 * 360; i++)
     CHECK(isfinite(view.depth[i]) && view.depth[i] >= 0);
+  /* Surveyed roof collision follows the actual slope, not its bounding box. */
+  house->variant = SURVEYED_GEOMETRY;
+  house->faces[0] = (Face){
+      .v = {{2056.125f,4,2016.125f,0,0},{2062.125f,8,2016.125f,0,0},{2062.125f,8,2022.125f,0,0}},
+      .material = 1, .nx = -2.f/3, .ny = 1, .plane = 4 - 2056.125f*2.f/3};
+  house->faces[1] = (Face){
+      .v = {{2056.125f,4,2016.125f,0,0},{2062.125f,8,2022.125f,0,0},{2056.125f,4,2022.125f,0,0}},
+      .material = 1, .nx = -2.f/3, .ny = 1, .plane = 4 - 2056.125f*2.f/3};
+  CHECK(fabsf(top_at(2059.125f, 2019.125f) - 6) < .001f);
   view_free(&view);
   map_free();
   map = real_map;

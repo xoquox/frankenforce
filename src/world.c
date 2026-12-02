@@ -233,11 +233,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8))) {
-    fprintf(stderr, "Karte benoetigt DCMAP005/006 (make map).\n");
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8))) {
+    fprintf(stderr, "Karte benoetigt DCMAP005/006/007. Vorgefertigtes Kartenpaket fehlt.\n");
     gzclose(f);
     return false;
   }
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -310,6 +311,7 @@ bool map_load(const char *path) {
     b->half = le_float(header + 24);
     b->color = le32(header + 28);
     b->variant = le32(header + 32);
+    if (!surveyed_format) b->variant &= ~SURVEYED_GEOMETRY;
     if (BUILDING_STYLE(b) > PROP) { ok = false; break; }
     b->point_count = le32(header + 36);
     b->face_count = le32(header + 40);
@@ -475,6 +477,23 @@ const Building *building_at(float x, float z, float *height) {
           b->eaves +
           b->rise *
               fmaxf(0, 1 - fabsf(-x * b->uz + z * b->ux - b->middle) / b->half);
+      if (b->variant & SURVEYED_GEOMETRY) {
+        h = b->base;
+        for (uint32_t j = 0; j < b->face_count; j++) {
+          const Face *f = &b->faces[j];
+          if (f->material != 1 || f->ny <= .00001f)
+            continue;
+          bool positive = false, negative = false;
+          for (int k = 0; k < 3; k++) {
+            Vertex a = f->v[k], c = f->v[(k + 1) % 3];
+            float cross = (c.x - a.x) * (z - a.z) - (c.z - a.z) * (x - a.x);
+            positive |= cross > .0001f;
+            negative |= cross < -.0001f;
+          }
+          if (!(positive && negative))
+            h = fmaxf(h, (f->plane - f->nx * x - f->nz * z) / f->ny);
+        }
+      }
       if (h >= highest) {
         highest = h;
         hit = b;

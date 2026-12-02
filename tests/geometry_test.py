@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import pathlib,sys,unittest,math
-sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'tools'))
-from geometry import outline,triangulate,surfaces,cross
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+from mapbuilder.geometry import outline,triangulate,surfaces,cross
 class GeometryTests(unittest.TestCase):
     def test_concave_footprint_area(self):
         p=outline([(0,0),(6,0),(6,2),(2,2),(2,5),(0,5),(0,0)])

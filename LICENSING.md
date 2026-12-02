@@ -6,10 +6,10 @@ Stand der Quellenprüfung: 2. Dezember 2026.
 
 | Bestandteil | Lizenz / Status |
 |---|---|
-| `src/`, `tools/`, `scripts/`, `tests/`, Build-Dateien und eigene Dokumentation | MIT, siehe `LICENSE` |
+| `src/`, `tools/`, `mapbuilder/`, `scripts/`, `tests/`, Build-Dateien und eigene Dokumentation | MIT, siehe `LICENSE` |
 | Eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen | MIT als Teil des Codes |
 | Lokal heruntergeladene OpenStreetMap-Daten und ausschließlich daraus abgeleitete Datenbanken | ODbL 1.0; © OpenStreetMap-Mitwirkende |
-| Lokal heruntergeladene DGM1-Daten der Bayerischen Vermessungsverwaltung | CC BY 4.0; Bayerische Vermessungsverwaltung – www.geodaten.bayern.de |
+| Lokal heruntergeladene DGM1-, LoD2- und DOP20-Daten der Bayerischen Vermessungsverwaltung | CC BY 4.0; Bayerische Vermessungsverwaltung – www.geodaten.bayern.de |
 | Lokal erzeugte `data/stettfeld.dcm.gz` und Kartenbilder | Enthalten Inhalte beider Quellen; keine pauschale MIT-Lizenz, kein Bestandteil der öffentlichen Quellcode-Veröffentlichung |
 | SDL 1.2, SDL_net 1.2.7, zlib und weitere System-/Import-Bibliotheken | Eigene Lizenzen, siehe `THIRD_PARTY.md`; werden nicht mitgeliefert |
 
@@ -35,7 +35,7 @@ beachten. Das bloße Verwenden von OSM durch ein Programm macht den Quellcode
 nicht zu ODbL-Daten. Für Kartenbilder und öffentliche Spielangebote sind die
 jeweils einschlägigen Anforderungen gesondert zu beachten.
 
-## DGM1 Bayern
+## DGM1, LoD2 und DOP20 Bayern
 
 Datenangebot: https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1
 Nutzungsbedingungen: https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html
@@ -50,12 +50,12 @@ Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 Bearbeitung: Zuschnitt, Projektion auf EPSG:25832, Resampling der 1-m-Höhen auf
 2 m, Quantisierung und Geländeschattierung. Der aktuelle Import verändert
 zusätzlich das Gelände innerhalb von OSM-Hausgrundrissen auf eine gemeinsame
-Sockelhöhe. Gebäudesockel und Gebäudehöhen werden unter Verwendung des DGM
-berechnet. Das Ergebnis ist daher keine unveränderte Kopie der Ausgangsdaten.
+Sockelhöhe. LoD2-Wand- und Dachflächen werden trianguliert und ihre Sockel auf das DGM
+angepasst. Dachfarbpaletten werden aus einem resampelten DOP20-Bild abgeleitet. Das Ergebnis ist daher keine unveränderte Kopie der Ausgangsdaten.
 
 ## Veröffentlichungsgrenze dieses Repositorys
 
-Dieses Repository veröffentlicht den eigenen MIT-Quellcode mit Importwerkzeugen,
+Dieses Repository veröffentlicht den eigenen MIT-Quellcode mit dem separaten Mapbuilder,
 Quellenhinweisen und Messberichten. Es veröffentlicht keine geografischen
 Rohdaten, fertigen Mischkarten oder daraus erzeugten Screenshots.
 
@@ -90,3 +90,9 @@ Geprüfte Primärquellen:
 Frankenforce verwendet eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen.
 Der Projektname ist Frankenforce. Eine gesonderte Markenrecherche ist nicht
 Bestandteil dieser Quellcode-Lizenzierung.
+
+Lokale Spielpakete werden aus vorbereiteten Daten mit `scripts/package-game.py`
+gebaut und enthalten Karten, Herkunftsnachweise und Lizenztexte. Ihr Aufbau
+ist vom Quellcode-Export getrennt. Dies ist keine automatische Freigabe zur
+öffentlichen Weitergabe der verknüpften Karte; die oben beschriebene
+Veröffentlichungsgrenze gilt weiterhin.

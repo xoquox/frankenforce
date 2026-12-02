@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Reproducible DGM1 + OSM importer. No synthetic elevation fallback."""
-import argparse, concurrent.futures, gzip, hashlib, json, math, pathlib, struct, time, urllib.request
+import concurrent.futures, gzip, hashlib, json, math, pathlib, struct, time, urllib.request, urllib.parse, shutil, warnings
 import numpy as np
 import rasterio
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from rasterio.warp import reproject, Resampling
 from pyproj import Transformer
-from geometry import outline, surfaces
-from osm_land import land_code
-from village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
-from village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
+from .geometry import outline, surfaces
+from .osm_land import land_code, contains
+from .survey import read_buildings, appearance, roof_palette, ROOF_COLORS
+from .village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
+from .village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'data/cache'
 LAT, LON = 49.9714011, 10.7234745  # OSM village node 240088935
@@ -45,9 +46,31 @@ def download():
         for p in pool.map(lambda args: fetch(*args), tiles): print('DGM1',p.name,flush=True)
     osm=CACHE/'osm.json'
     if not osm.exists() or json.loads(osm.read_text()).get('landuse_schema') != 4:
-        from fetch_osm import download_osm
+        from .fetch_osm import download_osm
         download_osm()
-    return [p for _,p in tiles]
+    model_dir=CACHE/'lod2';model_dir.mkdir(exist_ok=True)
+    for e in range(int(WEST//2000)*2,int((WEST+N*CELL)//2000)*2+1,2):
+        for n in range(int((NORTH-N*CELL)//2000)*2,int(NORTH//2000)*2+1,2):
+            target=model_dir/f'{e}_{n}.gml.gz'
+            if target.exists():continue
+            raw=fetch(f'https://download1.bayernwolke.de/a/lod2/citygml/{e}_{n}.gml',target.with_suffix(''))
+            temporary=target.with_suffix('.gz.tmp')
+            with raw.open('rb') as source,temporary.open('wb') as out:
+                with gzip.GzipFile(filename='',mode='wb',fileobj=out,mtime=0) as compressed:shutil.copyfileobj(source,compressed)
+            temporary.replace(target);raw.unlink()
+    params=dict(SERVICE='WMS',VERSION='1.1.1',REQUEST='GetMap',LAYERS='by_dop20c',STYLES='',SRS='EPSG:25832',BBOX=f'{WEST},{NORTH-N*CELL},{WEST+N*CELL},{NORTH}',WIDTH=N,HEIGHT=N,FORMAT='image/png')
+    fetch('https://geoservices.bayern.de/od/wms/dop/v1/dop20?'+urllib.parse.urlencode(params),CACHE/'stettfeld-dop20-2m.png')
+    return cached_inputs()
+
+
+def cached_inputs():
+    tiles=[CACHE/f'{e}_{n}.tif' for e in range(int(WEST//1000),int((WEST+N*CELL)//1000)+1) for n in range(int((NORTH-N*CELL)//1000),int(NORTH//1000)+1)]
+    models=[CACHE/'lod2'/f'{e}_{n}.gml.gz' for e in range(int(WEST//2000)*2,int((WEST+N*CELL)//2000)*2+1,2) for n in range(int((NORTH-N*CELL)//2000)*2,int(NORTH//2000)*2+1,2)]
+    required=tiles+models+[CACHE/'osm.json',CACHE/'stettfeld-dop20-2m.png']
+    missing=[str(p) for p in required if not p.exists()]
+    if missing:raise RuntimeError('Missing development inputs; run python3 -m mapbuilder fetch first: '+', '.join(missing))
+    return tiles
+
 
 def build(tiles):
     height=np.full((N,N),-9999,dtype=np.float32)
@@ -92,6 +115,41 @@ def build(tiles):
                 spawn_roads.append(({'type':'LineString','coordinates':coords},1))
         elif code is not None and code not in w.get('area_member_codes',[]) and len(coords)>3 and coords[0]==coords[-1]:
             land.append(({'type':'Polygon','coordinates':[coords]},code))
+    model_paths=sorted((CACHE/'lod2').glob('*.gml.gz'))
+    surveyed=list(read_buildings(model_paths,WEST,NORTH,N*CELL))
+    if not surveyed:raise RuntimeError('No surveyed buildings in selected map bounds')
+    osm_buildings=buildings;buildings=[];matched=set();buckets={}
+    for i,(coords,tags,osm_id) in enumerate(osm_buildings):
+        local=outline([(x-WEST,NORTH-y) for x,y in coords])
+        if not local:continue
+        for bz in range(int(min(z for x,z in local)//64),int(max(z for x,z in local)//64)+1):
+            for bx in range(int(min(x for x,z in local)//64),int(max(x for x,z in local)//64)+1):
+                buckets.setdefault((bx,bz),[]).append((i,local,tags,osm_id))
+    survey_buckets={}
+    for model in surveyed:
+        local=model['points'];cx=sum(x for x,z in local)/len(local);cz=sum(z for x,z in local)/len(local)
+        candidates=[(i,p,t,oid) for i,p,t,oid in buckets.get((int(cx//64),int(cz//64)),[]) if contains(p+[p[0]],(cx,cz))]
+        tags={};osm_id=model['seed']
+        if candidates:
+            i,p,tags,osm_id=min(candidates,key=lambda e:abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(e[1],e[1][1:]+e[1][:1]))))
+            matched.add(i)
+            tagged=tags.get('building')
+            if tagged in ('church','chapel'):model['style']=CHURCH
+            elif tagged in ('garage','garages'):model['style']=GARAGE
+            elif model['function']=='31001_2000' and any(k.startswith('addr:') for k in tags):model['style']=HOUSE
+        buildings.append(([(x+WEST,NORTH-z) for x,z in local+[local[0]]],tags,osm_id,model))
+        for bz in range(int(min(z for x,z in local)//64),int(max(z for x,z in local)//64)+1):
+            for bx in range(int(min(x for x,z in local)//64),int(max(x for x,z in local)//64)+1):survey_buckets.setdefault((bx,bz),[]).append(local)
+    for i,(coords,tags,osm_id) in enumerate(osm_buildings):
+        if i in matched:continue
+        cx=sum(x-WEST for x,z in coords)/len(coords);cz=sum(NORTH-z for x,z in coords)/len(coords)
+        if any(contains(p+[p[0]],(cx,cz)) for p in survey_buckets.get((int(cx//64),int(cz//64)),[])):continue
+        buildings.append((coords,tags,osm_id,None))
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore',rasterio.errors.NotGeoreferencedWarning)
+        with rasterio.open(CACHE/'stettfeld-dop20-2m.png') as source:
+            photo=np.moveaxis(source.read()[:3],0,2)
+    if photo.shape!=(N,N,3):raise RuntimeError('DOP image does not match map extent')
     # Broad field boundaries must not erase separately mapped woodland/water.
     land.sort(key=lambda item: {0:0,2:1,1:2,4:3}[item[1]])
     kind=rasterize(land,out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
@@ -116,7 +174,8 @@ def build(tiles):
         ix=int(fx);iz=int(fz);u=fx-ix;v=fz-iz
         return float((height[iz,ix]*(1-u)+height[iz,ix+1]*u)*(1-v)+(height[iz+1,ix]*(1-u)+height[iz+1,ix+1]*u)*v)
 
-    for coords,tags,osm_id in buildings:
+    survey_count=0;fallback_count=0
+    for coords,tags,osm_id,model in buildings:
         px=[(x-WEST)/CELL for x,y in coords];py=[(NORTH-y)/CELL for x,y in coords]
         x0=max(0,int(min(px))); x1=min(N,int(max(px))+1)
         y0=max(0,int(min(py))); y1=min(N,int(max(py))+1)
@@ -128,6 +187,10 @@ def build(tiles):
         local=outline([(x-WEST,NORTH-y) for x,y in coords])
         area=abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(local,local[1:]+local[:1])))*.5
         style,wall,inferred=building_profile(tags,area)
+        if model:
+            style=model['style'];inferred=False
+            roof_heights=[v[1]-model['base'] for material,*vertices in model['faces'] if material==1 for v in vertices]
+            wall=max(2.2,float(np.percentile(roof_heights,30))) if roof_heights else wall
         profile_counts[str(style)]=profile_counts.get(str(style),0)+1
         inferred_count+=inferred
         sy,sx=np.indices(mask.shape)
@@ -148,17 +211,35 @@ def build(tiles):
         across=[-x*uz+z*ux for x,z in local]
         middle=(min(across)+max(across))*.5;half=max(.1,(max(across)-min(across))*.5)
         rise=0 if tags.get('roof:shape')=='flat' or style==GARAGE else min(5 if style==CHURCH else 3.2,half*.65)
-        try:faces=surfaces(local,base,base+wall,rise,ux,uz,middle,half)
-        except ValueError:
-            print('Skipping invalid OSM footprint',osm_id,flush=True);continue
-        roof_color=0x646360 if style==CHURCH else [0x9b6348,0x76584b,0x986a53,0x646360][osm_id%4]
-        detailed.append(pack(local,base,base+wall,rise,ux,uz,middle,half,roof_color,(style<<16)|(osm_id%65536),faces))
+        pixels=photo[y0:y1,x0:x1][mask]
+        if len(pixels):
+            values=pixels.astype(np.float32)
+            good=(values.mean(axis=1)>35)&(values.mean(axis=1)<235)&~((values[:,1]>values[:,0]*1.18)&(values[:,1]>values[:,2]*1.12))
+            sample=np.median(values[good] if np.any(good) else values,axis=0)
+            palette_index=roof_palette(sample)
+        else:palette_index=osm_id%4
+        if osm_id==104742308:palette_index=5  # Slate roof visible in the public church photo.
+        roof_color=ROOF_COLORS[palette_index]
+        if model:
+            shift=base-model['base'];floors=max(1,round(wall/3));vertical=floors*3/wall
+            horizontal=.83+(model['seed']%9)*.045
+            faces=[]
+            for material,*vertices in model['faces']:
+                transformed=[]
+                for x,y,z,u,v in vertices:
+                    transformed.append((x,y+shift,z,u*horizontal if material==0 else u,v*vertical if material==0 else v))
+                faces.append((material,*transformed))
+            highest=max(v[1] for material,*vertices in faces for v in vertices)
+            variant=(style<<16)|appearance(model['seed'],palette_index,floors)
+            detailed.append(pack(local,base,highest,0,1,0,0,1,roof_color,variant,faces))
+            survey_count+=1
+        else:
+            try:faces=surfaces(local,base,base+wall,rise,ux,uz,middle,half)
+            except ValueError:
+                print('Skipping invalid OSM footprint',osm_id,flush=True);continue
+            detailed.append(pack(local,base,base+wall,rise,ux,uz,middle,half,roof_color,(style<<16)|(osm_id&32767),faces))
+            fallback_count+=1
         count+=1
-        # The tower footprint is the north-eastern projection of the mapped church.
-        if osm_id==104742308 and len(coords)==12:
-            tower=outline([(coords[i][0]-WEST,NORTH-coords[i][1]) for i in (0,10,9,8)])
-            detailed.append(solid(tower,base,18,TOWER,osm_id,roof_color=0x454b50))
-            detailed.append(spire(tower,base+18,13,osm_id))
     # Sub-cell road surfaces in the village; distant roads remain in the heightfield.
     for coords,tags,width,style,osm_id in street_geometry:
         for p,q in segments(coords):
@@ -183,7 +264,6 @@ def build(tiles):
         # Cemetery enclosure and sparse gravestones are inferred decoration.
         parts=wall_segments(local,ground,gate=0)
         detailed.extend(parts);wall_count+=len(parts)
-        from osm_land import contains
         for z in range(int(min(p[1] for p in local))+3,int(max(p[1] for p in local))-2,5):
             for x in range(int(min(p[0] for p in local))+3,int(max(p[0] for p in local))-2,4):
                 if not contains(local,(x,z)) or kind[min(N-1,int(z/CELL)),min(N-1,int(x/CELL))]==5:continue
@@ -213,7 +293,7 @@ def build(tiles):
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP006',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP007',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -228,22 +308,18 @@ def build(tiles):
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP006','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
-      'cell_m':CELL,'building_representation':'OSM outlines, CPU wall and roof surfaces', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
-      'buildings':count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
-      'sources':[{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP007','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+      'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
+      'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
+      'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
-      'osm_api_queries':osm.get('sources',[]),
+      'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'stettfeld-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
-      'notes':'DGM1 resampled to 2m. Exact OSM outlines with compact CPU-rendered walls and oriented gabled roofs; no dense building voxel arrays. OSM roads/landuse with precise CPU road strips within 720m of the centre. Building uses without explicit tags, heights without tags, roofs, church tower heights, cemetery walls/gravestones, bench dimensions and vegetation are inferred; no facade photograph textures. OSM multipolygon woodland and water include inner holes. Vegetation density inferred; tree positions are not surveyed.'}
+      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details and vegetation are inferred.'}
+
     manifest_tmp=ROOT/'data/sources.json.tmp'
     manifest_tmp.write_text(json.dumps(manifest,indent=2)+'\n')
     manifest_tmp.replace(ROOT/'data/sources.json')
     print(json.dumps(manifest,indent=2))
-
-if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--download-only',action='store_true');a=p.parse_args()
-    tiles=download()
-    if not a.download_only:build(tiles)

@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Assemble an offline game package from prepared binaries and map data; no downloads."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import zipfile
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def package(platform, output, sdl_source=None):
+    info=json.loads((ROOT/'data/sources.json').read_text())
+    mapfile=ROOT/'data/stettfeld.dcm.gz'
+    if hashlib.sha256(mapfile.read_bytes()).hexdigest()!=info['map_sha256']:
+        raise ValueError('Prepared map does not match data/sources.json')
+    if platform=='windows':
+        binary=ROOT/'build/windows/frankenforce.exe'
+        if not sdl_source or not sdl_source.is_file():
+            raise ValueError('Windows package requires --sdl-source path/to/SDL-1.2.15.tar.gz for the bundled LGPL library')
+        if hashlib.sha256(sdl_source.read_bytes()).hexdigest()!='d6d316a793e5e348155f0dd93b979798933fb98aa1edebcc108829d6474aad00':
+            raise ValueError('Unexpected SDL source archive checksum')
+        files=[(binary,'frankenforce.exe'),(ROOT/'run.bat','run.bat'),(ROOT/'build/windows/SDL.dll','SDL.dll'),(sdl_source,'licenses/SDL-1.2.15.tar.gz')]
+    else:
+        files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
+    files += [(mapfile,'data/stettfeld.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
+              (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
+    files += [(p,'licenses/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]
+    if output.exists():raise ValueError('Package already exists; choose a fresh output name')
+    output.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='frankenforce-package-') as temp:
+        root=Path(temp)/'frankenforce';root.mkdir()
+        for source,target in files:
+            if source.is_symlink() or not source.is_file():raise ValueError('Missing regular input: '+str(source))
+            dest=root/target;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,dest)
+        (root/'SPIELEN.txt').write_text(
+            'FRANKENFORCE\n\nStart: run.bat (Windows) oder ./run.sh (Linux).\n'
+            'Die Karte ist fertig enthalten. Kein Import und keine Downloads beim Start.\n'
+            'WASD: Bewegung; Maus: Blick; links: Feuer; rechts: Zielen; Esc: Menue.\n'
+            'Einzelspieler und LAN im Hauptmenue.\n'
+            'Linux-Pakete benoetigen zur Binaerdatei passende Laufzeitbibliotheken.\n'
+            'Dieser Entwicklungsbuild ist kein Nachweis fuer einen Lauf auf alten Systemen.\n',encoding='utf-8')
+        manifest={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file()}
+        (root/'package.json').write_text(json.dumps({'project':'Frankenforce','platform':platform,'map_sha256':info['map_sha256'],'files':manifest},indent=2)+'\n')
+        staging=output.with_name(output.name+'.tmp')
+        if staging.exists():raise ValueError('Staging archive already exists')
+        try:
+            with zipfile.ZipFile(staging,'w',zipfile.ZIP_DEFLATED,strict_timestamps=False) as archive:
+                for p in sorted(root.rglob('*')):
+                    if p.is_file():archive.write(p,p.relative_to(Path(temp)))
+            staging.replace(output)
+        finally:
+            staging.unlink(missing_ok=True)
+    print(output,output.stat().st_size,'bytes; prepared map included; no development tools or raw data')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--platform',choices=('linux','windows'),required=True)
+    parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--sdl-source',type=Path)
+    a=parser.parse_args()
+    try:package(a.platform,a.output,a.sdl_source)
+    except (OSError,ValueError) as e:parser.error(str(e))

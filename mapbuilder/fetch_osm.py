@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """OSM API importer: tiled bounds, deduplicated ways and complete land-use multipolygons."""
-from osm_land import land_code, multipolygon
+from .osm_land import land_code, multipolygon
 import concurrent.futures, json, pathlib, urllib.request, xml.etree.ElementTree as ET, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 CACHE=ROOT/'data/cache'

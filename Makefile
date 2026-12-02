@@ -20,7 +20,7 @@ endif
 endif
 SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/platform.c src/udp.c src/video.c
 HEADERS = src/game.h src/menu.h src/platform.h src/udp.h src/video.h src/types.h
-.PHONY: all clean test test-platform map legacy
+.PHONY: all clean test test-platform legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)
 TARGET = frankenforce.exe
@@ -31,12 +31,11 @@ $(TARGET): $(SOURCES) $(HEADERS) Makefile
 legacy:
 	$(MAKE) clean
 	$(MAKE) CFLAGS='-Os -std=c99 -Wall -Wextra -fomit-frame-pointer'
-map:
-	python3 tools/import_map.py
 test: $(TARGET)
 	./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
+	python3 tests/survey_test.py
 	python3 tests/osm_test.py
 	python3 tests/integration.py
 	python3 tests/frontend.py

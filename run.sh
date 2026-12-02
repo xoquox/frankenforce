@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
-if command -v sdl-config >/dev/null && command -v cc >/dev/null && command -v make >/dev/null; then
-  make
-  exec ./frankenforce "$@"
+if [[ ! -x ./frankenforce ]]; then
+  printf '%s\n' 'Frankenforce fehlt. Bitte ein fertiges Spielpaket verwenden oder zuerst make ausfuehren.' >&2
+  exit 1
 fi
-printf -v game_command '%q ' ./frankenforce "$@"
-exec nix-shell --run "make && exec $game_command"
+exec ./frankenforce "$@"

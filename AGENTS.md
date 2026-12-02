@@ -29,3 +29,8 @@ The front end must offer singleplayer, multiplayer, settings, mission and loadou
 selection. Esc opens an in-game menu; simulation and network keep running behind it.
 Keep menu graphics CPU-only and settings compatible with SDL 1.2.
 Report cross-compilation and emulation separately from tests on actual target systems.
+
+The game and its launchers load prepared map assets only. Keep data acquisition
+and offline preparation in the standalone mapbuilder development tool. Normal
+C builds must not fetch or import geodata. Game packages include the prepared
+map and provenance/license files, without Python, raw inputs or the mapbuilder.

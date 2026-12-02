@@ -2,7 +2,7 @@ Frankenforce
 Copyright (c) 2026 Christian Ehehalt and Frankenforce contributors
 Own source code: MIT (LICENSE). Data are excluded from this software license.
 
-LOCAL MAP DATA SOURCES
+PREPARED MAP DATA SOURCES
 
 © OpenStreetMap contributors
 https://www.openstreetmap.org/copyright
@@ -17,7 +17,12 @@ Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 https://creativecommons.org/licenses/by/4.0/
 https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1
 Modified: clipping, projection, 2m resampling, height quantization, shading,
-OSM-footprint-dependent foundation flattening and building base elevations.
+building-footprint-dependent foundation flattening and building base elevations.
+LoD2 building models: footprint and wall/roof surface extraction, triangulation,
+coordinate conversion and foundation adjustment. DOP20 orthophotos: 2m resampling
+and reduced roof-colour classification.
+https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2
+https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb
 
 This source distribution contains no geographic raw inputs, combined map files
 or map screenshots. Sources are downloaded separately for local map generation.

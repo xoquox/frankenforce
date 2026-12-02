@@ -35,6 +35,7 @@ typedef struct {
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
 enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP };
+#define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
   return style == ASPHALT || style == GRAVEL || style == PAVING;

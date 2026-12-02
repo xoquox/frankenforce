@@ -10,7 +10,7 @@ separat und erzeugen lokale Build-Verzeichnisse.
 | SDL_net 1.2.7 | UDP für Classic Mac OS, optional auch für Plattformtests | LGPL-2.1-or-later, https://www.libsdl.org/projects/SDL_net/release/SDL_net-1.2.7.tar.gz |
 | zlib | komprimierte Karten | zlib-Lizenz, https://zlib.net/zlib_license.html |
 | libc / libm | native C-Laufzeit | hängt von der jeweiligen Toolchain ab |
-| Python, numpy, rasterio, pyproj | Build-/Kartenimport-Werkzeuge | separat vom Paketmanager installiert; eigene und transitive Lizenzen |
+| Python, numpy, rasterio, pyproj | separater Mapbuilder auf dem Entwicklungsrechner | separat vom Paketmanager installiert; eigene und transitive Lizenzen |
 | GCC / Make / Nix / MinGW | Build-Werkzeuge | separat installiert; eigene Lizenzen |
 
 Der eigene Spielcode steht unter MIT. Die LGPL-Bibliotheken werden dadurch nicht
@@ -28,3 +28,6 @@ ersetzt keine Prüfung auf dem Zielsystem.
 
 Geodaten stehen getrennt unter den in [LICENSING.md](LICENSING.md) und
 [NOTICE](NOTICE) genannten Lizenzen. Sie sind nicht Teil des Quellcode-Pakets.
+
+Lokale Windows-Spielpakete enthalten SDL.dll und das unveränderte offizielle
+SDL-1.2.15-Quellarchiv. Mapbuilder und seine Bibliotheken sind nicht enthalten.

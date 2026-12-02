@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import pathlib,sys,unittest,gzip,struct,json
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/'tools'))
-from osm_land import rings,multipolygon,contains,land_code
+sys.path.insert(0,str(ROOT))
+from mapbuilder.osm_land import rings,multipolygon,contains,land_code
 class OSMTests(unittest.TestCase):
     def test_reversed_unordered_members_and_hole(self):
         nodes={str(i):{'lon':x,'lat':y} for i,(x,y) in enumerate([(0,0),(10,0),(10,10),(0,10),(2,2),(4,2),(4,4),(2,4),(20,0),(21,0),(21,1),(20,1)])}
