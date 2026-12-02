@@ -31,6 +31,6 @@ Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 https://creativecommons.org/licenses/by/4.0/
 
 [NOTICE](../NOTICE) beschreibt die Änderungen. [LICENSING.md](../LICENSING.md)
-erläutert, weshalb die verknüpfte Karte zunächst nicht Teil der öffentlichen
+erläutert, weshalb die verknüpfte Karte nicht Teil der öffentlichen
 Quellcode-Veröffentlichung ist. Messberichte sind eigene Dokumentation; sie
 enthalten keine vollständigen geografischen Eingabedatensätze.

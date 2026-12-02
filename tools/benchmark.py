@@ -2,12 +2,12 @@
 """One CPU core, fixed initial view; FPS and process peak RSS on Linux."""
 import argparse, json, os, pathlib, resource, subprocess, tempfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-p=argparse.ArgumentParser();p.add_argument('--binary',default=str(ROOT/'frankenforce'));p.add_argument('--map',default=str(ROOT/'data/stettfeld.dcm.gz'));p.add_argument('--resolution',default='1280x720');p.add_argument('--profile',default='balanced');p.add_argument('--frames',type=int,default=180);p.add_argument('--output');p.add_argument('--legacy-baseline',action='store_true');p.add_argument('--north-view',action='store_true');p.add_argument('--overview',action='store_true');p.add_argument('--mission',type=int,default=0);p.add_argument('--weapon',type=int,default=0);p.add_argument('--zoom',type=int,default=1);a=p.parse_args()
+p=argparse.ArgumentParser();p.add_argument('--binary',default=str(ROOT/'frankenforce'));p.add_argument('--map',default=str(ROOT/'data/stettfeld.dcm.gz'));p.add_argument('--resolution',default='1280x720');p.add_argument('--profile',default='balanced');p.add_argument('--frames',type=int,default=180);p.add_argument('--output');p.add_argument('--north-view',action='store_true');p.add_argument('--overview',action='store_true');p.add_argument('--mission',type=int,default=0);p.add_argument('--weapon',type=int,default=0);p.add_argument('--zoom',type=int,default=1);a=p.parse_args()
 allowed=sorted(os.sched_getaffinity(0));cpu=allowed[0]
-with tempfile.TemporaryDirectory(prefix='recon-bench-') as tmp:
+with tempfile.TemporaryDirectory(prefix='frankenforce-bench-') as tmp:
     report=pathlib.Path(tmp)/'frame.json'
     command=[a.binary,'--map',a.map,'--resolution',a.resolution,'--frames',str(a.frames),'--report',str(report)]
-    if not a.legacy_baseline:command+=['--profile',a.profile]
+    command+=['--profile',a.profile]
     if a.north_view:command+=['--north-view']
     if a.overview:command+=['--overview']
     if a.mission:command+=['--mission',str(a.mission)]

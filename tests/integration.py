@@ -15,7 +15,7 @@ def receive(sock,kind):
     raise AssertionError('No UDP response')
 
 def run():
-    with tempfile.TemporaryDirectory(prefix='delta-net-') as tmp:
+    with tempfile.TemporaryDirectory(prefix='frankenforce-net-') as tmp:
         tmp=pathlib.Path(tmp)
         sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);sock.bind(('127.0.0.1',0));port=sock.getsockname()[1];sock.close()
         processes=[]

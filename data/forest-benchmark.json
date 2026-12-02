@@ -236,5 +236,6 @@
     "native_sdl_2_0_3": "compiled and passed frontend with 128 MiB virtual address limit",
     "linux_2_6_boot_test": false
   },
-  "notes": "No GPU renderer or new runtime dependencies. Scope is local; FFN4 protocol unchanged. Map CRC changed; all multiplayer peers need the updated map. Tree positions and density are inferred from OSM woodland boundaries."
+  "notes": "CPU-only renderer with SDL2, zlib, libc and libm. Scope is local; network protocol FFN4. Multiplayer peers require identical map files. Tree positions and density are inferred from OSM woodland boundaries.",
+  "comparison_reason": "Bug fix: import missing OSM woodland multipolygon relations and preserve their inner rings."
 }

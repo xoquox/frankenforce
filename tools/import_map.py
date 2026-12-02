@@ -22,7 +22,7 @@ def fetch(url, path):
     if path.exists(): return path
     for attempt in range(3):
         try:
-            req = urllib.request.Request(url, headers={'User-Agent':'DeltaCraft/0.1 (local open-source terrain prototype)'})
+            req = urllib.request.Request(url, headers={'User-Agent':'Frankenforce/0.1 (geodata importer)'})
             with urllib.request.urlopen(req, timeout=180) as r:
                 content = r.read()
             temp = path.with_suffix(path.suffix+'.tmp')

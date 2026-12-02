@@ -1,10 +1,10 @@
 # Frankenforce
 
-Ein kleiner taktischer First-Person-Prototyp in C, dessen einzige gestalterische Vorlage das frühe **Delta Force** ist. Der Spieltitel ist **Frankenforce**. Code, HUD, Waffenzeichnung und Sprites sind eigene Arbeiten, keine Originaldateien von Delta Force.
+Frankenforce ist ein taktisches First-Person-Spiel in C für Linux. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte um Stettfeld.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 
-Die lokal erzeugte Karte enthält echte bayerische DGM1-Höhen und OSM-Daten um **96188 Stettfeld**, Mittelpunkt OSM-Ortsknoten 240088935 (49.9714011 N, 10.7234745 E). Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das öffentliche Repository enthält Quellcode und Importwerkzeuge, aber keine fertige Mischkarte, Rohdaten oder daraus erzeugte Screenshots. Nach dem einmaligen Kartenimport ist zum Spielen kein Internetabruf nötig. Die bereits vorhandene lokale Karte bleibt erhalten.
+Die lokal erzeugte Karte enthält echte bayerische DGM1-Höhen und OSM-Daten um **96188 Stettfeld**, Mittelpunkt OSM-Ortsknoten 240088935 (49.9714011 N, 10.7234745 E). Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das öffentliche Repository enthält Quellcode und Importwerkzeuge, aber keine fertige Mischkarte, Rohdaten oder daraus erzeugte Screenshots. Nach dem einmaligen Kartenimport ist zum Spielen kein Internetabruf nötig.
 
 ## Start
 
@@ -113,34 +113,31 @@ Die Simulation läuft mit 60 Hz, Zustände werden mit 20 Hz und Client-Eingaben 
 
 Das Gelände verwendet einen **CPU-Voxel-Space-Höhenfeldrenderer**. Tiefenreihen, vorab berechnete Abtastabstände, kompakte RGB565-Farben, Geländestufen für die Ferne und konservative Höhenobergrenzen reduzieren Speicherzugriffe und Rechenarbeit. Verdecktes Gelände hinter nahen Häusern wird übersprungen.
 
-Häuser verwenden die tatsächlichen OSM-Grundrisse mit zusammenhängenden Wand- und Dachflächen. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Die vorherigen dichten Gebäude-Voxelarrays und deren großes Suchraster entfallen. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
+Häuser verwenden die tatsächlichen OSM-Grundrisse mit zusammenhängenden Wand- und Dachflächen. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
 
-Bäume und Figuren bleiben Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine WindowSurface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
+Bäume und Figuren sind Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine WindowSurface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **29,7 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/forest-benchmark.json](data/forest-benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **29,7 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
-Gebäudehöhen ohne OSM-Angabe, Dachformen, Fenster, Türen und Bäume sind angenähert. Es gibt noch keine Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge oder Sound. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden noch nicht ausgewertet. Bäume haben zunächst keine Kollision; die KI bleibt einfach.
+Gebäudehöhen ohne OSM-Angabe, Dachformen, Fenster, Türen und Bäume sind angenähert. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Wach- und Angriffsabläufe.
 
-## Gemessener Vergleich
+## Leistungsmessungen
 
-Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180 Bilder, SDL-Dummy-Ausgabe ohne parallel laufende Compilerjobs. Der Vergleich vor/nach der Waldkorrektur verwendet dieselbe Startposition, Auflösung und Sichtweite. Die Geländehöhen sind bytegleich; die neue Karte enthält mehr Wald und rund 15-mal so viele Bäume.
+Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180 Bilder, SDL-Dummy-Ausgabe ohne parallel laufende Compilerjobs.
 
-| Ansicht / Stand | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
+| Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht vor der Waldkorrektur | 1280×720 | 52,1 | 54,3 MiB |
-| Ortsansicht mit korrigiertem Wald | 1280×720 | 47,4 | 56,3 MiB |
+| Ortsansicht | 1280×720 | 47,4 | 56,3 MiB |
 | Ortsansicht, niedriges Profil | 640×480 | 114,9 | 49,2 MiB |
 | Nördlicher Wald, erhöhte Testkamera | 1280×720 | 38,5 | 56,2 MiB |
 | Nördlicher Wald, erhöht, niedriges Profil | 640×480 | 88,1 | 49,2 MiB |
-| Zielfernrohr 32×, ursprüngliche Blickrichtung | 1280×720 | 54,2 | 56,3 MiB |
+| Zielfernrohr 32× | 1280×720 | 54,2 | 56,3 MiB |
 
-Der zusätzliche Wald kostet in der gleichen Ortsansicht etwa **9 % Bildrate und 2 MiB Spitzen-RAM**. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Die Zoom- und Übersichtsszenen sind eigene Lastproben, keine direkten Geschwindigkeitsvergleiche mit der normalen Perspektive. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m.
-
-Die ausführbare Datei ist in diesem Build **126,6 KiB**, die Karte **10,15 MiB** groß. Aktuelle Messwerte einschließlich Renderzeiten und Prüfungen: [data/forest-benchmark.json](data/forest-benchmark.json). Den historischen Vergleich des früheren Renderer-Umbaus mit der damaligen Karte bewahrt [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **130 KiB**, die Karte **10,15 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Ältere Linux-Systeme
 
-Ziel ist ein nativer Build für einen alten Einkern-Rechner, beispielsweise **Linux 2.6.32 mit maximal 1 GiB Gesamtspeicher**. Der Code bleibt C99, nutzt POSIX-Sockets und verwendet die SDL-2.0.0-API-Basis. Neuere Funktionen wie `SDL_GetTicks64` und `SDL_CreateRGBSurfaceWithFormatFrom` sind ersetzt. Der SDL-Millisekundenzähler wird für seinen Überlauf erweitert.
+Ziel ist ein nativer Build für einen alten Einkern-Rechner, beispielsweise **Linux 2.6.32 mit maximal 1 GiB Gesamtspeicher**. Der Code verwendet C99, POSIX-Sockets und die SDL-2.0.0-API-Basis. Der SDL-Millisekundenzähler wird für seinen Überlauf erweitert.
 
 Ein kleiner Build mit einer auf dem Zielsystem passenden SDL-Bibliothek:
 
@@ -155,7 +152,7 @@ make legacy SDL_CONFIG=/pfad/zur/nativen/sdl2-config
 
 **Noch nicht geprüft:** Boot und Spielbetrieb unter einem tatsächlichen Linux-2.6-Kernel, ein alter 32-Bit-Prozessor oder ein kompletter Rechner mit insgesamt 1 GiB RAM. Der derzeitige Nix-/glibc-Build ist keine dafür freigegebene Binärdatei. Eine moderne glibc oder `sdl2-compat`/SDL3 kann trotz portablem Spielcode einen neueren Kernel verlangen. Für das Alt-System eine passende native SDL2 und dessen C-Laufzeit verwenden; die auf einem modernen System gebaute Datei nicht einfach als kompatibel voraussetzen.
 
-Die offiziellen SDL-Unterlagen beschreiben Linux-2.6-Unterstützung für die damalige SDL2-Basis: [SDL2 Installation](https://wiki.libsdl.org/SDL2/Installation). Alte Quellen liegen im [SDL-Releasearchiv](https://www.libsdl.org/release/). Das ersetzt keinen Test des konkreten Zielsystems. Eine Bindung des Benchmarks an einen Kern emuliert auch nicht die Leistung eines Pentium-Prozessors.
+Die offiziellen SDL-Unterlagen beschreiben die Linux-Unterstützung von SDL2: [SDL2 Installation](https://wiki.libsdl.org/SDL2/Installation). Alte Quellen liegen im [SDL-Releasearchiv](https://www.libsdl.org/release/). Das ersetzt keinen Test des konkreten Zielsystems. Eine Bindung des Benchmarks an einen Kern emuliert auch nicht die Leistung eines Pentium-Prozessors.
 
 ## Prüfen und messen
 
@@ -178,7 +175,7 @@ Bilder ohne sichtbares Fenster:
 SDL_VIDEODRIVER=dummy ./frankenforce --resolution 1280x720 --frames 2 --screenshot /tmp/stettfeld.ppm
 ```
 
-`--quickstart` überspringt das Hauptmenü. Auch `--host`, `--connect`, `--server`, `--headless`, `--frames` und `--overview` starten wie bisher direkt, damit automatisierte Tests und Messungen reproduzierbar bleiben. `--menu --frames 2` zeigt dagegen gezielt das Hauptmenü. `--mission 0|1|2`, `--weapon 0|1|2` und `--kit 0|1|2` wählen Startwerte für direkte Starts.
+`--quickstart` überspringt das Hauptmenü. Auch `--host`, `--connect`, `--server`, `--headless`, `--frames` und `--overview` starten direkt, damit automatisierte Tests und Messungen reproduzierbar bleiben. `--menu --frames 2` zeigt dagegen gezielt das Hauptmenü. `--mission 0|1|2`, `--weapon 0|1|2` und `--kit 0|1|2` wählen Startwerte für direkte Starts.
 
 `--zoom 2|4|8|16|32` startet mit Zielfernrohr, zusammen mit `--weapon 1`. `--north-view` richtet die Testansicht nach Norden.
 
@@ -192,11 +189,11 @@ nix-shell --run 'make map'
 
 `tools/import_map.py` lädt die benötigten 25 DGM1-Kacheln und OSM-Kartenauszüge in `data/cache/`; vorhandene Dateien werden wiederverwendet. Mehrteilige Landflächen werden aus OSM-Relationen zusammengesetzt; fehlende Randstücke lädt der Import über die vollständige Relation nach. Innenringe bleiben ausgespart, separat kartierte Seen und bewaldete Inseln werden erhalten. Nicht geschlossene Grenzen führen zum Fehler, statt Waldflächen zu erfinden. `tools/geometry.py` erzeugt kompakte Gebäudeflächen aus den Grundrissen. Bei unvollständiger Höhenabdeckung bricht der Import ab. Der fertige Import kann anschließend auf den alten Spielrechner kopiert werden.
 
-Lokale Ausgabe: `data/stettfeld.dcm.gz` und `data/sources.json` mit Quellen, Ausdehnung und SHA-256-Prüfsummen. Echte Höhen werden auf 2 m resampelt; Gebäudesockel werden auf eine gemeinsame Höhe gesetzt. Bodenfarben werden aus OSM-Landnutzung abgeleitet, nicht aus Luftbildern. Die korrigierte Karte enthält rund **7,09 km² Wald**, davon **5,46 km² nördlich des Ortszentrums**, und etwa **77.400 Bäume**. Baumpositionen und Dichte sind angenähert; es handelt sich nicht um einzeln vermessene Bäume. Die DGM-Höhen sind gegenüber dem bisherigen Kartenstand bytegleich.
+Lokale Ausgabe: `data/stettfeld.dcm.gz` und `data/sources.json` mit Quellen, Ausdehnung und SHA-256-Prüfsummen. Echte Höhen werden auf 2 m resampelt; Gebäudesockel werden auf eine gemeinsame Höhe gesetzt. Bodenfarben werden aus OSM-Landnutzung abgeleitet, nicht aus Luftbildern. Die Karte enthält rund **7,09 km² Wald**, davon **5,46 km² nördlich des Ortszentrums**, und etwa **77.400 Bäume**. Baumpositionen und Dichte sind angenähert; es handelt sich nicht um einzeln vermessene Bäume.
 
 Spielcode und eigene prozedurale Grafikroutinen: **MIT**, siehe [LICENSE](LICENSE). Geodaten sind davon ausgenommen. Die Lizenzzuordnung, vollständigen Lizenztexte, Quellenvermerke, Änderungen und die Veröffentlichungsgrenze stehen in [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) und [data/README.md](data/README.md).
 
-Das öffentliche Quellcode-Repository liefert die zusammengeführte DCMAP-Karte und Kartenbilder zunächst nicht aus. Der Import kombiniert OSM- und DGM-Inhalte und passt Gebäudesockel anhand beider Quellen an. Eine pauschale MIT- oder ODbL-Lizenzierung des gesamten Ergebnisses wird nicht behauptet. Öffentliche Kartenpakete benötigen vorher eine geklärte Datentrennung oder eine passende Freigabe. Lokal vorhandene Daten werden nicht gelöscht.
+Das öffentliche Quellcode-Repository enthält Quellcode, Importwerkzeuge und Lizenzhinweise. Die zusammengeführte DCMAP-Karte und Kartenbilder sind lokale Importergebnisse und nicht Teil des Quellcode-Pakets. Der Import kombiniert OSM- und DGM-Inhalte und passt Gebäudesockel anhand beider Quellen an. Eine pauschale MIT- oder ODbL-Lizenzierung des gesamten Ergebnisses wird nicht behauptet. Öffentliche Kartenpakete benötigen eine geklärte Datentrennung oder eine passende Freigabe.
 
 ## Quellcode-Veröffentlichung
 

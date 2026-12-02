@@ -10,7 +10,7 @@ Stand der Quellenprüfung: 2. Dezember 2026.
 | Eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen | MIT als Teil des Codes |
 | Lokal heruntergeladene OpenStreetMap-Daten und ausschließlich daraus abgeleitete Datenbanken | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | Lokal heruntergeladene DGM1-Daten der Bayerischen Vermessungsverwaltung | CC BY 4.0; Bayerische Vermessungsverwaltung – www.geodaten.bayern.de |
-| Lokal erzeugte `data/stettfeld.dcm.gz` und Kartenbilder | Enthalten Inhalte beider Quellen; keine pauschale MIT-Lizenz, derzeit kein Bestandteil der öffentlichen Quellcode-Veröffentlichung |
+| Lokal erzeugte `data/stettfeld.dcm.gz` und Kartenbilder | Enthalten Inhalte beider Quellen; keine pauschale MIT-Lizenz, kein Bestandteil der öffentlichen Quellcode-Veröffentlichung |
 | SDL2, zlib und weitere System-/Import-Bibliotheken | Eigene Lizenzen, siehe `THIRD_PARTY.md`; werden nicht mitgeliefert |
 
 Die vollständigen Datenlizenztexte stehen in `LICENSES/ODbL-1.0.txt` und
@@ -57,8 +57,7 @@ berechnet. Das Ergebnis ist daher keine unveränderte Kopie der Ausgangsdaten.
 
 Dieses Repository veröffentlicht den eigenen MIT-Quellcode mit Importwerkzeugen,
 Quellenhinweisen und Messberichten. Es veröffentlicht keine geografischen
-Rohdaten, fertigen Mischkarten oder daraus erzeugten Screenshots. Vorhandene
-lokale Dateien werden durch diese Entscheidung nicht gelöscht.
+Rohdaten, fertigen Mischkarten oder daraus erzeugten Screenshots.
 
 ODbL und CC BY 4.0 sind unterschiedliche Datenlizenzen. Insbesondere weist die
 OSMF auf Bedingungen hin, die bei der Übernahme von CC-BY-4.0-Daten in eine
@@ -67,12 +66,12 @@ außerdem Kombinationen unabhängiger Datenbestände als „Collective Database�
 Das ist keine pauschale Freigabe für jede Form der Verschmelzung.
 
 Der derzeitige Import setzt DGM-Höhen und OSM-Geometrien zueinander in Beziehung
-und verändert Höhen an Gebäuden. Für das fertige Paket wird deshalb weder eine
+und verändert Höhen an Gebäuden. Für das fertige Paket wird weder eine
 geklärte Einordnung als unabhängige Datensammlung noch eine pauschale
 ODbL-Kompatibilität sämtlicher CC-BY-Inhalte behauptet. Das öffentliche
 Quellcode-Paket vermeidet diese ungeklärte Datenweitergabe.
 
-Für ein öffentliches Kartenpaket ist zunächst die Datentrennung bzw. die konkrete
+Für ein öffentliches Kartenpaket ist die Datentrennung bzw. die konkrete
 Lizenzierung der verknüpften Daten zu klären und gegebenenfalls eine Freigabe des
 Rechteinhabers einzuholen. Eine GPL-Lizenz statt MIT für den Spielcode würde diese
 Datenfrage nicht lösen. Auch ein lokal erzeugtes Paket erhält durch den Import
@@ -86,10 +85,8 @@ Geprüfte Primärquellen:
 - https://opendatacommons.org/licenses/odbl/1-0/
 - https://creativecommons.org/licenses/by/4.0/legalcode.en
 
-## Name und fremde Spielinhalte
+## Eigene Inhalte und Projektname
 
-Frankenforce enthält keine übernommenen Delta-Force-Dateien, Modelle, Sounds,
-Markenlogos oder Originalmissionen. Der Verweis auf frühes Delta Force beschreibt
-die gestalterische Vorlage und erteilt keine Rechte an fremden Marken/Inhalten.
-Eine gesonderte Markenrecherche für „Frankenforce“ ist nicht Bestandteil dieser
-Quellcode-Lizenzierung.
+Frankenforce verwendet eigene prozedurale Sprite-, Waffen- und Menügrafik-Routinen.
+Der Projektname ist Frankenforce. Eine gesonderte Markenrecherche ist nicht
+Bestandteil dieser Quellcode-Lizenzierung.

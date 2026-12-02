@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Direct OSM API fallback: small bounding boxes, deduplicated ways and complete land-use multipolygons."""
+"""OSM API importer: tiled bounds, deduplicated ways and complete land-use multipolygons."""
 from osm_land import land_code, multipolygon
 import concurrent.futures, json, pathlib, urllib.request, xml.etree.ElementTree as ET, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ def download_osm():
         if path.exists():return path
         for attempt in range(3):
             try:
-                request=urllib.request.Request(url,headers={'User-Agent':'Frankenforce/0.1 terrain prototype'})
+                request=urllib.request.Request(url,headers={'User-Agent':'Frankenforce/0.1 geodata importer'})
                 with urllib.request.urlopen(request,timeout=100) as r:data=r.read()
                 ET.fromstring(data)
                 path.write_bytes(data);print('OSM',path.name,len(data),flush=True);return path

@@ -1,5 +1,5 @@
-#ifndef DELTA_GAME_H
-#define DELTA_GAME_H
+#ifndef FRANKENFORCE_GAME_H
+#define FRANKENFORCE_GAME_H
 #include <SDL.h>
 #include <stdbool.h>
 #include <stddef.h>

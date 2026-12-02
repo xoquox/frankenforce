@@ -1,9 +1,13 @@
 # Project direction
 
 The sole visual and gameplay reference is early Delta Force (the CPU-rendered era).
-The game title is Frankenforce. "delta-craft" remains only a repository name and
-compatibility executable alias, not a Minecraft reference.
-Do not introduce a Minecraft appearance, cube world, crafting or building mechanics.
+The project and executable are named Frankenforce.
+
+Documentation and comments describe the current behavior and architecture.
+Historical explanations belong only in bug-fix explanations or release notes
+when they help explain a concrete change. Keep player-facing text focused on
+the game and its controls. Use the project name consistently throughout code,
+documentation, build scripts and tooling.
 
 Keep the landscape a CPU heightfield/voxel-space renderer. Buildings may use compact
 CPU-rasterized walls and roofs. Sprites suit vegetation and actors. No GPU 3D API.
