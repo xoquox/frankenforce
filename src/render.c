@@ -366,6 +366,66 @@ static uint32_t facade(const Building *b, float x, float y, float z,
     c = 0xff77766c;
   return mix(c, 0xff273b42, 1 - shade);
 }
+/* Textures are built once; no procedural facade work in the pixel loop. */
+static uint32_t rural_facade(int style, float x, float y) {
+  float u = fract(x / 11.2f) * 11.2f, v = fract(y / 6) * 6;
+  uint32_t c = 0xffc7c1af;
+  if (style == BARN) {
+    c = 0xff96816b;
+    if (u > 3.5f && u < 7.8f && v < 3.8f) {
+      c = 0xff65503a;
+      if (fract(u * 5) < .10f || fabsf(u - 5.65f) < .04f)
+        c = 0xff3d382f;
+      if (fabsf(v - 1) < .05f || fabsf(v - 2.8f) < .05f)
+        c = 0xff343b37;
+    } else if (v > 4.2f && v < 4.9f && u > 5 && u < 6.3f)
+      c = 0xff263a3e;
+    else if (fract(u / .6f + floorf(v / .23f) * .5f) < .025f || fract(v / .23f) < .04f)
+      c = 0xffb1a08a;
+  } else if (style == GARAGE) {
+    c = 0xffc4c0af;
+    float bay = fract(u / 3.73f) * 3.73f;
+    if (bay > .25f && bay < 3.45f && v < 2.35f) {
+      c = fract(v / .23f) < .12f ? 0xff717876 : 0xffa0a5a0;
+      if (fabsf(bay - 1.85f) < .18f && v > .9f && v < .96f)
+        c = 0xff343c3c;
+    }
+  } else if (style == CHURCH || style == TOWER) {
+    c = 0xffdfd5b6;
+    float bay = fract(u / 5.6f) * 5.6f;
+    float centre = bay - 2.8f;
+    if (v < .48f || bay < .24f)
+      c = 0xffb49b77;
+    float radius = style == CHURCH ? .85f : .45f;
+    bool opening = fabsf(centre) < radius && v > 1.5f &&
+                   (v < 4.4f || centre * centre + (v - 4.4f) * (v - 4.4f) < radius * radius);
+    if (opening) {
+      c = fabsf(centre) > radius - .14f || v < 1.64f ? 0xffb09772 : 0xff344447;
+      if (fabsf(centre) < .035f || fabsf(v - 2.8f) < .04f)
+        c = 0xffa9a69a;
+    }
+    if (style == TOWER && y >= 6) {
+      float dy = v - 3.2f, r = centre * centre + dy * dy;
+      if (r < 1.1f) {
+        c = r > .88f ? 0xffc8b787 : 0xff303c37;
+        if ((fabsf(centre) < .045f && dy > -.1f && dy < .7f) ||
+            (fabsf(dy - centre * .5f) < .045f && centre > -.65f && centre < 0))
+          c = 0xffe6dcaf;
+      }
+    }
+  } else if (style == WALL || style == PROP) {
+    float row = floorf(y / .24f);
+    c = style == PROP ? 0xff929291 : 0xff9f9887;
+    if (fract(x / .68f + row * .5f) < .035f || fract(y / .24f) < .065f)
+      c = 0xff6e726a;
+  } else if (style == TIMBER) {
+    c = 0xffd7d2c2;
+    if (fract(u / 2.8f) < .06f || fract(v / 3) < .055f ||
+        fabsf(fract(u / 2.8f) - fract(v / 3)) < .045f)
+      c = 0xff51473a;
+  }
+  return c;
+}
 static uint32_t roof_material(const Building *b, float x, float z) {
   float u = x * b->ux + z * b->uz, v = -x * b->uz + z * b->ux;
   float row = floorf(v / .32f);
@@ -377,7 +437,7 @@ static uint32_t roof_material(const Building *b, float x, float z) {
     c = mix(c, 0xffd2a27c, (1 - seam) * .11f);
   return c;
 }
-static uint32_t facade_texture[8][2][128][256];
+static uint32_t facade_texture[15][2][128][256];
 static uint32_t roof_texture[4][128][192];
 static bool materials_ready;
 static void make_materials(void) {
@@ -393,6 +453,14 @@ static void make_materials(void) {
               facade(&b, (x + .5f) * 11.2f / 256,
                      (y + .5f) * 3.f / 128 + floor * 3, 0, .92f);
   }
+  const int rural[] = {BARN, GARAGE, CHURCH, WALL, TIMBER, TOWER, PROP};
+  for (int style = 0; style < 7; style++)
+    for (int floor = 0; floor < 2; floor++)
+      for (int y = 0; y < 128; y++)
+        for (int x = 0; x < 256; x++)
+          facade_texture[8 + style][floor][y][x] = rural_facade(
+              rural[style], (x + .5f) * 11.2f / 256,
+              (y + .5f) * 6.f / 128 + floor * 6);
   const uint32_t colors[] = {0x9b6348, 0x76584b, 0x986a53, 0x646360};
   for (int style = 0; style < 4; style++) {
     Building b = {.ux = 1, .color = colors[style]};
@@ -587,9 +655,19 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   if (top >= bottom || c.y - a.y < .00001f)
     return;
   float long_dy = 1 / (c.y - a.y);
-  int shade = (int)(face->shade * 256), style = building->variant % 8;
+  unsigned profile = BUILDING_STYLE(building);
+  int style = building->variant % 8;
+  if (profile == BARN) style = 8;
+  else if (profile == GARAGE) style = 9;
+  else if (profile == CHURCH) style = 10;
+  else if (profile == WALL) style = 11;
+  else if (profile == TIMBER) style = 12;
+  else if (profile == TOWER) style = 13;
+  else if (profile == PROP) style = 14;
+  float repeat = style < 8 ? 3.f : 6.f;
+  int shade = (int)(face->shade * 256);
   uint32_t flat =
-      face->material == 1 ? building->color | 0xff000000u : 0xffc5c6ad;
+      (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -639,15 +717,22 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
         if (iz <= v->depth[pixel])
           continue;
         uint32_t color = flat;
-        if (face->material == 0) {
+        if (face->material == 0 || (face->material == 2 && style >= 8)) {
           int tx = ((int)(u * (256.f / 11.2f))) & 255,
-              ty = ((int)((w < 0 ? 0 : w) * (128.f / 3))) & 127;
-          color = facade_texture[style][w >= 3][ty][tx];
+              ty = ((int)((w < 0 ? 0 : w) * (128.f / repeat))) & 127;
+          color = facade_texture[style][w >= repeat][ty][tx];
         } else if (face->material == 1) {
           int tx = ((int)(u * 100)) % 192, ty = ((int)(w * 100)) & 127;
           if (tx < 0)
             tx += 192;
           color = roof_texture[building->variant % 4][ty][tx];
+          if (profile == CHURCH || profile == TOWER)
+            color = building->color | 0xff000000u;
+        } else if (face->material == 3) {
+          /* Restrained paving joints, using metre UVs with no extra geometry. */
+          if (profile == PAVING &&
+              ((((int)(u * 5)) & 15) == 0 || (((int)(w * 5)) & 15) == 0))
+            color = 0xff777b75;
         }
         v->pixels[pixel] = lit(color, shade, fog);
         v->depth[pixel] = iz;
@@ -711,6 +796,8 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
     const Building *b = &map.buildings[i];
     float dx = b->cx - cam->x, dz = b->cz - cam->z;
     float forward = dx * sy + dz * cy, right = -dx * cy + dz * sy;
+    if (ground_surface(BUILDING_STYLE(b)) && forward - b->radius > 350 * v->zoom)
+      continue;
     if (forward + b->radius < .2f || forward - b->radius > v->draw_distance ||
         fabsf(right) - b->radius >
             fmaxf(0, forward + b->radius) *

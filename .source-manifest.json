@@ -12,7 +12,7 @@
     },
     {
       "path": "NOTICE",
-      "sha256": "70b600f2ea61b494e3e041d66272a4c289a1962c4f2d5860a9f89953cd7a7c80"
+      "sha256": "fd260670039dde8052f077fb67d5985b5f225cc9cedd35284f5d091f229b0d00"
     },
     {
       "path": "THIRD_PARTY.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "fd2184eb191bcff6ab9dc3a67aaf96465f3587080565cab16c99cd9697a7ab99"
+      "sha256": "ca82b03f568c4446ad9f65541aa4e1955e96da659d01e62f326c3352729059ac"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "29c7e1b38acc99377f5a1f3540be80781f08ee6513f42a019b94a85024c5e38c"
+      "sha256": "3b407abf2296f37fdc3eb9d54e363c1ae4d74a57d71a61e5d1f0b2635779e33e"
     },
     {
       "path": "shell.nix",
@@ -52,11 +52,11 @@
     },
     {
       "path": "data/README.md",
-      "sha256": "1ca8f0f73e4e8259d504447911f7b0223f789d08be99406d3ec15014dfac160f"
+      "sha256": "d2bd6626e29381f91c2c54ba2078ef90f38abf702f58fda88e971a6355d0bfea"
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "a7ae451f0cd08ba601ba166b2f65a502e297d1e961e7b0a377909aa6c259bc28"
+      "sha256": "123c4347a89dbdbd8490ab40f9b2302fd5a9ff4259b4f0e9819a5df3c224a3c6"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -64,11 +64,11 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "5026e7933dfd12d75d0e393d5799bf5fe0eb5756aeef8b499cac438ceea2ceeb"
+      "sha256": "733c01de3a48612704abd84366fe80a07c133f4b768e575bc816865ef2638aba"
     },
     {
       "path": "src/main.c",
-      "sha256": "e5ceeb02bd2d827a152d6fc31fd5f1a0d11c97e96cbaa3288fc10092f6dfb201"
+      "sha256": "e6f2d41ec5664ccdc6011ab0129fd1625e6ad4c15979bc8c96359073bd5c33d1"
     },
     {
       "path": "src/menu.c",
@@ -92,7 +92,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "a7a0b0fc227dfcb9c6476a3743179400ed0026187e37ba3880b93909e2915914"
+      "sha256": "0c2209672afbdaa9aaad68dcc74e4dbc8bd8c2a64f55f548244b16ba2116cf5f"
     },
     {
       "path": "src/types.h",
@@ -116,7 +116,7 @@
     },
     {
       "path": "src/world.c",
-      "sha256": "8fcbe2c10c3e50a787c9bb2842c1c9777d4f421e44e84bdbb42955c2436344bf"
+      "sha256": "d7a503cc8fba4e0df127414b0d851de64d5c558201126300cf323a39d471877c"
     },
     {
       "path": "tools/benchmark.py",
@@ -124,7 +124,7 @@
     },
     {
       "path": "tools/fetch_osm.py",
-      "sha256": "c8ba98d20cf1e26117211e97dbfffc09ec2a67c8f4cb85cd3fb7ec01267944ed"
+      "sha256": "257e8287485ebd5d1dcb1e020fd153d9633b1ba5c1fd2e51b6e2473d4a77778e"
     },
     {
       "path": "tools/geometry.py",
@@ -132,11 +132,15 @@
     },
     {
       "path": "tools/import_map.py",
-      "sha256": "36977176c4d7c168d6d1b1fa12b7c0c27a29c69e4d1f1efa82a0b4382ab8cc5e"
+      "sha256": "cbd8a2207014e3fb699be29fae83d9f21d2a92d701feac2e721b6989b2ac137b"
     },
     {
       "path": "tools/osm_land.py",
       "sha256": "6065b957ba4ece7e6707360fb1943849fffbcae72427c382ef97c751bc9761a6"
+    },
+    {
+      "path": "tools/village.py",
+      "sha256": "1913c221e2cad17c553a6a49ab25de97d6e4b5f223c55ac08bee8eabe049d21a"
     },
     {
       "path": "tests/frontend.py",
@@ -157,6 +161,10 @@
     {
       "path": "tests/platform_test.c",
       "sha256": "3f2bd2ad12b57948270e61126e8e2f9b7684a912a2dc16b40072ea3b389a0ac3"
+    },
+    {
+      "path": "tests/village_test.py",
+      "sha256": "2fdcbae957375f24ed5f091bbcb596b3f639f93c5b91a78c0e56b27cf7b566e3"
     },
     {
       "path": "tests/wine_interop.py",
@@ -196,7 +204,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "ebcbf41ddb6fc91c02c29467337f7a42690bc8d9dd5fe0212d6347ba3a3aa150"
+      "sha256": "4ad701d2d785846e880bf2be07332a8dddb0ae5b51b920ca9f42d1cff723741b"
     }
   ]
 }

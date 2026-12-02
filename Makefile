@@ -36,6 +36,7 @@ map:
 test: $(TARGET)
 	./$(TARGET) --self-test
 	python3 tests/geometry_test.py
+	python3 tests/village_test.py
 	python3 tests/osm_test.py
 	python3 tests/integration.py
 	python3 tests/frontend.py

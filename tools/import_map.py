@@ -9,6 +9,8 @@ from rasterio.warp import reproject, Resampling
 from pyproj import Transformer
 from geometry import outline, surfaces
 from osm_land import land_code
+from village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
+from village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CACHE = ROOT / 'data/cache'
 LAT, LON = 49.9714011, 10.7234745  # OSM village node 240088935
@@ -42,7 +44,7 @@ def download():
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         for p in pool.map(lambda args: fetch(*args), tiles): print('DGM1',p.name,flush=True)
     osm=CACHE/'osm.json'
-    if not osm.exists() or json.loads(osm.read_text()).get('landuse_schema') != 3:
+    if not osm.exists() or json.loads(osm.read_text()).get('landuse_schema') != 4:
         from fetch_osm import download_osm
         download_osm()
     return [p for _,p in tiles]
@@ -58,7 +60,7 @@ def build(tiles):
         raise RuntimeError('Incomplete DGM coverage; refusing to invent elevation.')
     osm=json.loads((CACHE/'osm.json').read_text())
     if 'elements' not in osm or osm.get('remark'): raise RuntimeError('Incomplete OSM response')
-    land=[]; roads=[]; buildings=[]; spawn_roads=[]
+    land=[]; roads=[]; buildings=[]; spawn_roads=[]; street_geometry=[]; cemeteries=[]; barriers=[]; benches=[]
     for w in osm['elements']:
         tags=w.get('tags',{}); geom=w.get('geometry',[])
         code=land_code(tags)
@@ -66,14 +68,26 @@ def build(tiles):
             polygons=[[[TO_UTM.transform(*p) for p in ring] for ring in polygon] for polygon in w['area']['coordinates']]
             land.append(({'type':'MultiPolygon','coordinates':polygons},code))
             continue
+        if len(geom)==1 and tags.get('amenity')=='bench':
+            x,z=TO_UTM.transform(geom[0]['lon'],geom[0]['lat']);benches.append((x-WEST,NORTH-z))
         if len(geom)<2: continue
         coords=[TO_UTM.transform(p['lon'],p['lat']) for p in geom]
+        if tags.get('landuse')=='cemetery':cemeteries.append((coords,w['id']))
+        if tags.get('barrier') in ('wall','retaining_wall'):barriers.append((coords,tags))
         if 'building' in tags and tags['building']!='no' and len(coords)>3:
             buildings.append((coords,tags,w['id']))
         elif 'highway' in tags or 'railway' in tags or 'waterway' in tags:
             code=4 if 'waterway' in tags else 3
-            width=2 if tags.get('highway') in ('path','footway','track','cycleway') else 4
-            roads.append(({'type':'LineString','coordinates':coords},code,width))
+            profile=road_profile(tags)
+            if profile:
+                width,style=profile
+                local=[(x-WEST,NORTH-y) for x,y in coords]
+                street_geometry.append((local,tags,width,style,w['id']))
+                for a,b in zip(coords,coords[1:]):
+                    polygon=ribbon(a,b,width)
+                    if polygon:roads.append(({'type':'Polygon','coordinates':[polygon+[polygon[0]]]},3,0))
+            else:
+                roads.append(({'type':'LineString','coordinates':coords},code,0))
             if tags.get('highway') in ('residential','living_street','unclassified','tertiary','secondary','primary'):
                 spawn_roads.append(({'type':'LineString','coordinates':coords},1))
         elif code is not None and code not in w.get('area_member_codes',[]) and len(coords)>3 and coords[0]==coords[-1]:
@@ -81,18 +95,14 @@ def build(tiles):
     # Broad field boundaries must not erase separately mapped woodland/water.
     land.sort(key=lambda item: {0:0,2:1,1:2,4:3}[item[1]])
     kind=rasterize(land,out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
-    for width in (2,4):
-        shapes=[(g,c) for g,c,w in roads if w==width]
-        if not shapes:continue
-        rr=rasterize(shapes,out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
-        for dy in range(-width//2,width//2+1):
-            for dx in range(-width//2,width//2+1):
-                shifted=np.roll(rr,(dy,dx),(0,1));kind[shifted>0]=shifted[shifted>0]
+    if roads:
+        rr=rasterize([(g,c) for g,c,w in roads],out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
+        kind[rr>0]=rr[rr>0]
     rng=np.random.default_rng(42)
     noise=rng.integers(-10,11,(N,N),dtype=np.int16)
     yy,xx=np.indices((N,N))
     fields=((xx//90+yy//125)%4)
-    palette=np.array([[119,133,73],[52,83,47],[138,135,105],[142,137,123],[64,104,121]],dtype=np.int16)
+    palette=np.array([[119,133,73],[52,83,47],[138,135,105],[83,87,89],[64,104,121]],dtype=np.int16)
     rgb=palette[kind]+noise[:,:,None]
     rgb[kind==0] += (fields[kind==0,None]-1)*4
     gy,gx=np.gradient(height,CELL)
@@ -100,7 +110,12 @@ def build(tiles):
     rgb=np.clip(rgb*shade[:,:,None],0,255).astype(np.uint32)
     color=(rgb[:,:,0]<<16)|(rgb[:,:,1]<<8)|rgb[:,:,2]
     top=height.copy(); roof=height.copy(); count=0
-    detailed=[]
+    detailed=[]; profile_counts={}; inferred_count=0; road_count=0; wall_count=0; prop_count=0
+    def ground(x,z):
+        fx=max(0,min(N-1.001,x/CELL-.5));fz=max(0,min(N-1.001,z/CELL-.5))
+        ix=int(fx);iz=int(fz);u=fx-ix;v=fz-iz
+        return float((height[iz,ix]*(1-u)+height[iz,ix+1]*u)*(1-v)+(height[iz+1,ix]*(1-u)+height[iz+1,ix+1]*u)*v)
+
     for coords,tags,osm_id in buildings:
         px=[(x-WEST)/CELL for x,y in coords];py=[(NORTH-y)/CELL for x,y in coords]
         x0=max(0,int(min(px))); x1=min(N,int(max(px))+1)
@@ -110,9 +125,11 @@ def build(tiles):
                        transform=from_origin(WEST+x0*CELL,NORTH-y0*CELL,CELL,CELL),dtype='uint8').astype(bool)
         if not mask.any():continue
         base=float(np.median(height[y0:y1,x0:x1][mask]))
-        try: wall=float(tags.get('height',float(tags.get('building:levels','2'))*3))
-        except ValueError:wall=6
-        wall=max(3,min(24,wall))
+        local=outline([(x-WEST,NORTH-y) for x,y in coords])
+        area=abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(local,local[1:]+local[:1])))*.5
+        style,wall,inferred=building_profile(tags,area)
+        profile_counts[str(style)]=profile_counts.get(str(style),0)+1
+        inferred_count+=inferred
         sy,sx=np.indices(mask.shape)
         axis=sx if x1-x0<y1-y0 else sy
         size=x1-x0 if x1-x0<y1-y0 else y1-y0
@@ -130,17 +147,57 @@ def build(tiles):
         ux,uz=edge[0]/length,edge[1]/length
         across=[-x*uz+z*ux for x,z in local]
         middle=(min(across)+max(across))*.5;half=max(.1,(max(across)-min(across))*.5)
-        rise=0 if tags.get('roof:shape')=='flat' else min(3.2,half*.48)
+        rise=0 if tags.get('roof:shape')=='flat' or style==GARAGE else min(5 if style==CHURCH else 3.2,half*.65)
         try:faces=surfaces(local,base,base+wall,rise,ux,uz,middle,half)
         except ValueError:
             print('Skipping invalid OSM footprint',osm_id,flush=True);continue
-        roof_color=[0x9b6348,0x76584b,0x986a53,0x646360][osm_id%4]
-        header=struct.pack('<7f4I',base,base+wall,rise,ux,uz,middle,half,roof_color,osm_id%65536,len(local),len(faces))
-        geometry=bytearray(header)
-        for x,z in local:geometry+=struct.pack('<2f',x,z)
-        for material,a,b,c in faces:geometry+=struct.pack('<I15f',material,*(a+b+c))
-        detailed.append(geometry)
+        roof_color=0x646360 if style==CHURCH else [0x9b6348,0x76584b,0x986a53,0x646360][osm_id%4]
+        detailed.append(pack(local,base,base+wall,rise,ux,uz,middle,half,roof_color,(style<<16)|(osm_id%65536),faces))
         count+=1
+        # The tower footprint is the north-eastern projection of the mapped church.
+        if osm_id==104742308 and len(coords)==12:
+            tower=outline([(coords[i][0]-WEST,NORTH-coords[i][1]) for i in (0,10,9,8)])
+            detailed.append(solid(tower,base,18,TOWER,osm_id,roof_color=0x454b50))
+            detailed.append(spire(tower,base+18,13,osm_id))
+    # Sub-cell road surfaces in the village; distant roads remain in the heightfield.
+    for coords,tags,width,style,osm_id in street_geometry:
+        for p,q in segments(coords):
+            if math.hypot((p[0]+q[0])*.5-N,(p[1]+q[1])*.5-N)>720:continue
+            mesh=road_mesh(p,q,width,style,ground)
+            if mesh:detailed.append(mesh);road_count+=1
+            if mesh and style==ASPHALT and tags.get('highway') in ('residential','living_street','service'):
+                length=math.dist(p,q)
+                nx=-(q[1]-p[1])/length;nz=(q[0]-p[0])/length
+                for side in (-1,1):
+                    offset=side*(width*.5+.10)
+                    edge=road_mesh((p[0]+nx*offset,p[1]+nz*offset),(q[0]+nx*offset,q[1]+nz*offset),.20,PAVING,ground,0xaaa99e,lift=.12)
+                    if edge:detailed.append(edge);road_count+=1
+    for coords,tags in barriers:
+        local=[(x-WEST,NORTH-y) for x,y in coords]
+        if not any(0<x<N*CELL and 0<z<N*CELL for x,z in local):continue
+        parts=wall_segments(local,ground,gate=-1)
+        detailed.extend(parts);wall_count+=len(parts)
+    for coords,osm_id in cemeteries:
+        local=[(x-WEST,NORTH-y) for x,y in coords]
+        if not all(0<x<N*CELL and 0<z<N*CELL for x,z in local):continue
+        # Cemetery enclosure and sparse gravestones are inferred decoration.
+        parts=wall_segments(local,ground,gate=0)
+        detailed.extend(parts);wall_count+=len(parts)
+        from osm_land import contains
+        for z in range(int(min(p[1] for p in local))+3,int(max(p[1] for p in local))-2,5):
+            for x in range(int(min(p[0] for p in local))+3,int(max(p[0] for p in local))-2,4):
+                if not contains(local,(x,z)) or kind[min(N-1,int(z/CELL)),min(N-1,int(x/CELL))]==5:continue
+                if min(math.dist((x,z),p) for p in local)<2:continue
+                detailed.append(solid([(x-.32,z-.13),(x+.32,z-.13),(x+.32,z+.13),(x-.32,z+.13)],ground(x,z),.85,PROP))
+                prop_count+=1
+    for x,z in benches:
+        if not (2<x<N*CELL-2 and 2<z<N*CELL-2):continue
+        base=ground(x,z)
+        for dx in (-.6,.6):
+            detailed.append(solid([(x+dx-.09,z-.2),(x+dx+.09,z-.2),(x+dx+.09,z+.2),(x+dx-.09,z+.2)],base,.45,PROP))
+        detailed.append(solid([(x-.9,z-.25),(x+.9,z-.25),(x+.9,z+.25),(x-.9,z+.25)],base+.45,.1,PROP,roof_color=0x79614b))
+        detailed.append(solid([(x-.9,z+.2),(x+.9,z+.2),(x+.9,z+.29),(x-.9,z+.29)],base+.5,.4,PROP))
+        prop_count+=1
     # Deterministic forest sprites and occasional trees on open ground; no trees in roads/houses/water.
     trees=[]
     for y in range(3,N-3,4):
@@ -156,7 +213,7 @@ def build(tiles):
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP005',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP006',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -171,16 +228,16 @@ def build(tiles):
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP005','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
-      'cell_m':CELL,'building_representation':'OSM outlines, CPU wall and roof surfaces','elevation_range_m':[float(height.min()),float(height.max())],
-      'buildings':count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP006','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+      'cell_m':CELL,'building_representation':'OSM outlines, CPU wall and roof surfaces', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
+      'buildings':count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'trees':len(trees),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
       'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
-      'notes':'DGM1 resampled to 2m. Exact OSM outlines with compact CPU-rendered walls and oriented gabled roofs; no dense building voxel arrays. OSM roads/landuse. Roofs, heights without tags and vegetation are inferred. OSM multipolygon woodland and water include inner holes. Vegetation density inferred; tree positions are not surveyed.'}
+      'notes':'DGM1 resampled to 2m. Exact OSM outlines with compact CPU-rendered walls and oriented gabled roofs; no dense building voxel arrays. OSM roads/landuse with precise CPU road strips within 720m of the centre. Building uses without explicit tags, heights without tags, roofs, church tower heights, cemetery walls/gravestones, bench dimensions and vegetation are inferred; no facade photograph textures. OSM multipolygon woodland and water include inner holes. Vegetation density inferred; tree positions are not surveyed.'}
     manifest_tmp=ROOT/'data/sources.json.tmp'
     manifest_tmp.write_text(json.dumps(manifest,indent=2)+'\n')
     manifest_tmp.replace(ROOT/'data/sources.json')

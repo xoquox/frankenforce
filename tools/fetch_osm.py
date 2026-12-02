@@ -26,10 +26,13 @@ def download_osm():
                 if attempt==2:raise
                 time.sleep(3)
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:paths=list(pool.map(fetch,cells))
-    nodes={};ways={};relations={}
+    nodes={};ways={};relations={};points={}
     for path in paths:
         tree=ET.parse(path)
-        for e in tree.findall('node'):nodes[e.attrib['id']]={'lat':float(e.attrib['lat']),'lon':float(e.attrib['lon'])}
+        for e in tree.findall('node'):
+            nodes[e.attrib['id']]={'lat':float(e.attrib['lat']),'lon':float(e.attrib['lon'])}
+            tags={t.attrib['k']:t.attrib['v'] for t in e.findall('tag')}
+            if tags.get('amenity')=='bench':points[e.attrib['id']]=tags
         for w in tree.findall('way'):ways[w.attrib['id']]=w
         for r in tree.findall('relation'):relations[r.attrib['id']]=r
     selected=[]
@@ -58,11 +61,13 @@ def download_osm():
 
     for wid,w in sorted(ways.items(),key=lambda x:int(x[0])):
         tags={t.attrib['k']:t.attrib['v'] for t in w.findall('tag')}
-        if not any(k in tags for k in ('building','highway','railway','waterway','landuse','natural','water')):continue
+        if not any(k in tags for k in ('building','highway','railway','waterway','landuse','natural','water','barrier')):continue
         refs=[n.attrib['ref'] for n in w.findall('nd')]
         if any(n not in nodes for n in refs):continue
         elements.append({'type':'way','id':int(wid),'tags':tags,'geometry':[nodes[n] for n in refs],'area_member_codes':sorted(consumed.get(wid,set()))})
-    out=CACHE/'osm.json';temporary=out.with_suffix('.json.tmp');temporary.write_text(json.dumps({'landuse_schema':3,'version':.6,'generator':'OSM API 0.6 / Frankenforce converter','sources':[u for u,p in cells]+extra,'elements':elements},separators=(',',':')))
+    for nid,tags in sorted(points.items(),key=lambda x:int(x[0])):
+        elements.append({'type':'node','id':int(nid),'tags':tags,'geometry':[nodes[nid]]})
+    out=CACHE/'osm.json';temporary=out.with_suffix('.json.tmp');temporary.write_text(json.dumps({'landuse_schema':4,'version':.6,'generator':'OSM API 0.6 / Frankenforce converter','sources':[u for u,p in cells]+extra,'elements':elements},separators=(',',':')))
     temporary.replace(out)
     print('OSM COMPLETE',len(elements),'features,',len(selected),'land-use relations',flush=True)
     return out

@@ -197,6 +197,12 @@ static int self_test(void) {
   CHECK(building_at(2056.10f, 2018, &height) == NULL);
   CHECK(building_at(2056.20f, 2018, &height) == house);
   CHECK(height == 10);
+  house->variant = ASPHALT << 16;
+  CHECK(building_at(2056.20f, 2018, &height) == NULL);
+  CHECK(top_at(2056.20f, 2018) == ground_at(2056.20f, 2018));
+  house->variant = WALL << 16;
+  CHECK(building_at(2056.20f, 2018, &height) == house);
+  house->variant = 0;
   game.actors[0] =
       (Actor){.x = 2048, .z = 2048, .y = 2, .active = 1, .hp = 100};
   CHECK(view_init(&view, 640, 360));

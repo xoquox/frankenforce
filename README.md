@@ -105,7 +105,7 @@ Das HUD ist zurückhaltend; Hilfe und Übersichtskarte erscheinen auf Tastendruc
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN4** und dieselbe **DCMAP005-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN4** und dieselbe **DCMAP006-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
 Die Simulation läuft mit 60 Hz, Zustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
@@ -115,11 +115,15 @@ Das Gelände verwendet einen **CPU-Voxel-Space-Höhenfeldrenderer**. Tiefenreihe
 
 Häuser verwenden die tatsächlichen OSM-Grundrisse mit zusammenhängenden Wand- und Dachflächen. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
 
+Straßen im Umkreis von 720 m um das Ortszentrum erhalten scharf begrenzte, dem Gelände folgende CPU-Flächen mit OSM-Breiten oder Breiten nach Straßenklasse. Asphalt, Schotter und Pflaster sind unterscheidbar; Wohn- und Zufahrtsstraßen besitzen schmale Randsteine. Sichtweite und Zoom begrenzen die Detailflächen; entfernte Straßen bleiben Teil des Höhenfelds. Straßenflächen blockieren die Bewegung nicht.
+
+Gebäudetags unterscheiden Wohnhäuser, Scheunen, Garagen und Kirchen durch Höhen, Tore, Fenster und Dachfarben. Bei unklassifizierten Grundrissen ohne Adresse werden sehr kleine Gebäude als Garagen und große als Wirtschaftsgebäude angenähert; mittlere Grundrisse erhalten Wohnhausfassaden. Das ist keine gesicherte Nutzungszuordnung. Mariä Himmelfahrt besitzt einen vereinfachten hellen Kirchenbau mit dunklem Turm und Turmuhr. Der [öffentliche Kirchenfotobeleg](https://www.kirchbau.de/300_datenblatt.php?id=10337) dient als Form- und Farbreferenz; Bildpixel werden nicht als Spieltexturen verwendet. Kartierte Mauern und Bänke sowie angenäherte Friedhofseinfassungen mit Zugängen und Grabsteinen ergänzen den Ort. Mauern und massive Dekoration haben Kollision.
+
 Bäume und Figuren sind Sprites; Figuren verwenden acht Richtungen. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die Waffenansicht wird als eigene Gewehrzeichnung auf der CPU erzeugt. SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **29,7 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **33,8 MiB allozierten Speicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
-Gebäudehöhen ohne OSM-Angabe, Dachformen, Fenster, Türen und Bäume sind angenähert. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Wach- und Angriffsabläufe.
+Gebäudehöhen ohne OSM-Angabe, unklassifizierte Gebäudenutzungen, Dachformen, Fassaden, Turmproportionen, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Wach- und Angriffsabläufe.
 
 ## Leistungsmessungen
 
@@ -127,13 +131,12 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht | 1280×720 | 52,0 | 46,9 MiB |
-| Ortsansicht, niedriges Profil | 640×480 | 118,4 | 40,0 MiB |
-| Nördlicher Wald, erhöhte Testkamera | 1280×720 | 36,1 | 47,1 MiB |
-| Nördlicher Wald, erhöht, niedriges Profil | 640×480 | 92,3 | 39,8 MiB |
-| Zielfernrohr 32× | 1280×720 | 58,0 | 46,9 MiB |
+| Ortsansicht, feste Nordrichtung | 1280×720 | 41,5 | 52,9 MiB |
+| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 103,6 | 45,9 MiB |
+| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 68,1 | 45,9 MiB |
+| Zielfernrohr 32×, Nordrichtung | 1280×720 | 54,7 | 52,8 MiB |
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **136 KiB**, die Karte **10,15 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **140 KiB**, die Karte **10,87 MiB** Speicherplatz. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Plattformen
 
@@ -184,9 +187,9 @@ SDL_VIDEODRIVER=dummy ./frankenforce --resolution 1280x720 --frames 2 --screensh
 nix-shell --run 'make map'
 ```
 
-`tools/import_map.py` lädt die benötigten 25 DGM1-Kacheln und OSM-Kartenauszüge in `data/cache/`; vorhandene Dateien werden wiederverwendet. Mehrteilige Landflächen werden aus OSM-Relationen zusammengesetzt; fehlende Randstücke lädt der Import über die vollständige Relation nach. Innenringe bleiben ausgespart, separat kartierte Seen und bewaldete Inseln werden erhalten. Nicht geschlossene Grenzen führen zum Fehler, statt Waldflächen zu erfinden. `tools/geometry.py` erzeugt kompakte Gebäudeflächen aus den Grundrissen. Bei unvollständiger Höhenabdeckung bricht der Import ab. Der fertige Import kann anschließend auf den alten Spielrechner kopiert werden.
+`tools/import_map.py` lädt die benötigten 25 DGM1-Kacheln und OSM-Kartenauszüge in `data/cache/`; vorhandene Dateien werden wiederverwendet. Mehrteilige Landflächen werden aus OSM-Relationen zusammengesetzt; fehlende Randstücke lädt der Import über die vollständige Relation nach. Innenringe bleiben ausgespart, separat kartierte Seen und bewaldete Inseln werden erhalten. Nicht geschlossene Grenzen führen zum Fehler, statt Waldflächen zu erfinden. `tools/geometry.py` erzeugt kompakte Gebäudeflächen aus den Grundrissen; `tools/village.py` ergänzt Straßenstreifen, Nutzungsprofile, Mauern und Dorfdetails. Das Laufzeitformat ist DCMAP006; DCMAP005 bleibt lesbar. Bei unvollständiger Höhenabdeckung bricht der Import ab. Der fertige Import kann anschließend auf den alten Spielrechner kopiert werden.
 
-Lokale Ausgabe: `data/stettfeld.dcm.gz` und `data/sources.json` mit Quellen, Ausdehnung und SHA-256-Prüfsummen. Echte Höhen werden auf 2 m resampelt; Gebäudesockel werden auf eine gemeinsame Höhe gesetzt. Bodenfarben werden aus OSM-Landnutzung abgeleitet, nicht aus Luftbildern. Die Karte enthält rund **7,09 km² Wald**, davon **5,46 km² nördlich des Ortszentrums**, und etwa **77.400 Bäume**. Baumpositionen und Dichte sind angenähert; es handelt sich nicht um einzeln vermessene Bäume.
+Lokale Ausgabe: `data/stettfeld.dcm.gz` und `data/sources.json` mit Quellen, Ausdehnung und SHA-256-Prüfsummen. Echte Höhen werden auf 2 m resampelt; Gebäudesockel werden auf eine gemeinsame Höhe gesetzt. Bodenfarben werden aus OSM-Landnutzung abgeleitet, nicht aus Luftbildern. Die Karte enthält rund **7,09 km² Wald**, davon **5,46 km² nördlich des Ortszentrums**, und etwa **79.900 Bäume**. Baumpositionen und Dichte sind angenähert; es handelt sich nicht um einzeln vermessene Bäume.
 
 Spielcode und eigene prozedurale Grafikroutinen: **MIT**, siehe [LICENSE](LICENSE). Geodaten sind davon ausgenommen. Die Lizenzzuordnung, vollständigen Lizenztexte, Quellenvermerke, Änderungen und die Veröffentlichungsgrenze stehen in [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) und [data/README.md](data/README.md).
 

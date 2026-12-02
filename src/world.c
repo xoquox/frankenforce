@@ -233,8 +233,8 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || memcmp(h, "DCMAP005", 8)) {
-    fprintf(stderr, "Karte benoetigt DCMAP005 (make map).\n");
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8))) {
+    fprintf(stderr, "Karte benoetigt DCMAP005/006 (make map).\n");
     gzclose(f);
     return false;
   }
@@ -310,6 +310,7 @@ bool map_load(const char *path) {
     b->half = le_float(header + 24);
     b->color = le32(header + 28);
     b->variant = le32(header + 32);
+    if (BUILDING_STYLE(b) > PROP) { ok = false; break; }
     b->point_count = le32(header + 36);
     b->face_count = le32(header + 40);
     if (!isfinite(b->base) || !isfinite(b->eaves) || !isfinite(b->rise) ||
@@ -364,7 +365,7 @@ bool map_load(const char *path) {
       }
       Face *face = &b->faces[j];
       face->material = le32(data);
-      if (face->material > 2) {
+      if (face->material > 3) {
         ok = false;
         break;
       }
@@ -397,7 +398,7 @@ bool map_load(const char *path) {
     map_free();
     return false;
   }
-  printf("Stettfeld: %dx%d, %u Haeuser, %u Baeume, Karte %08x, Speicher %.2f "
+  printf("Stettfeld: %dx%d, %u Objekte, %u Baeume, Karte %08x, Speicher %.2f "
          "MiB\n",
          map.n, map.n, map.building_count, map.tree_count, map.hash,
          map.memory_bytes / 1048576.0);
@@ -451,6 +452,8 @@ const Building *building_at(float x, float z, float *height) {
   for (int32_t ref = map.building_heads[block]; ref >= 0;
        ref = map.building_refs[ref].next) {
     const Building *b = &map.buildings[map.building_refs[ref].building];
+    if (ground_surface(BUILDING_STYLE(b)))
+      continue;
     if (x < b->xmin || x > b->xmax || z < b->zmin || z > b->zmax)
       continue;
     bool inside = false;

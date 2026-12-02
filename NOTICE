@@ -9,7 +9,8 @@ https://www.openstreetmap.org/copyright
 Open Data Commons Open Database License (ODbL) 1.0
 https://opendatacommons.org/licenses/odbl/1-0/
 Modified: regional extraction, coordinate conversion, multipolygon assembly,
-land-cover/road rasterization, building geometry and inferred vegetation.
+land-cover/road rasterization, CPU road strips, building geometry and usage
+profiles, mapped walls and benches, inferred cemetery decoration and vegetation.
 
 Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 (Daten verändert), Lizenz: CC BY 4.0.

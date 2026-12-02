@@ -33,6 +33,12 @@ typedef struct {
   uint32_t material;
   float nx, ny, nz, plane, shade;
 } Face;
+/* Semantic profiles stored in the upper 16 bits of the map variant. */
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP };
+#define BUILDING_STYLE(b) ((b)->variant >> 16)
+static inline bool ground_surface(unsigned style) {
+  return style == ASPHALT || style == GRAVEL || style == PAVING;
+}
 typedef struct {
   float base, eaves, rise, ux, uz, middle, half;
   uint32_t color, variant, point_count, face_count;

@@ -20,6 +20,7 @@ jobs:
       - name: Geometry and OSM topology tests
         run: |
           python3 tests/geometry_test.py
+          python3 tests/village_test.py
           python3 tests/osm_test.py
   windows-cross:
     runs-on: ubuntu-24.04

@@ -5,7 +5,7 @@ Messberichte. Die folgenden Dateien entstehen lokal und sind von Git und dem
 Quellcode-Export ausgeschlossen:
 
 - `cache/`: DGM1-GeoTIFFs, OSM-XML und normalisierte OSM-Daten.
-- `stettfeld.dcm.gz`: daraus erzeugtes, zusammengeführtes Laufzeitformat.
+- `stettfeld.dcm.gz`: daraus erzeugtes, zusammengeführtes Laufzeitformat DCMAP006.
 - `sources.json`: beim Import erzeugte Herkunfts-/SHA-256-Dokumentation.
 - `*.png`: lokal erzeugte Karten- und Spielaufnahmen.
 
