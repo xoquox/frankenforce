@@ -724,6 +724,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
+  if (profile == VEHICLE) flat = 0xff000000u | (face->material & 0xffffffu);
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -854,9 +855,9 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
   size_t count_order = 0;
   for (uint32_t i = 0; i < map.building_count; i++) {
     const Building *b = &map.buildings[i];
-    if (BUILDING_STYLE(b) == VEHICLE) continue;
     float dx = b->cx - cam->x, dz = b->cz - cam->z;
     float forward = dx * sy + dz * cy, right = -dx * cy + dz * sy;
+    if (BUILDING_STYLE(b) == VEHICLE && forward-b->radius > 600*v->zoom) continue;
     if (ground_surface(BUILDING_STYLE(b)) && forward - b->radius > 350 * v->zoom)
       continue;
     if (forward + b->radius < .2f || forward - b->radius > v->draw_distance ||
@@ -981,8 +982,8 @@ static void weapon(View *v, Actor *a) {
     }
   }
   if (a->flash > 0) {
-    static const float muzzle_x[3] = {.428f,.433f,.471f};
-    static const float muzzle_y[3] = {.250f,.338f,.338f};
+    static const float muzzle_x[3] = {.453f,.425f,.465f};
+    static const float muzzle_y[3] = {.349f,.362f,.396f};
     unsigned type = (unsigned)a->weapon % 3;
     int x = x0 + (int)(size * muzzle_x[type]);
     int y = y0 + (int)(size * muzzle_y[type]);
@@ -1065,27 +1066,16 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
                t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch);
       }
     }
-  for (uint32_t i = 0; i < map.building_count; i++) {
-    const Building *b = &map.buildings[i];
-    if (BUILDING_STYLE(b) != VEHICLE) continue;
-    float dx = cam.x - b->cx, dz = cam.z - b->cz;
-    if (dx*dx + dz*dz > 600*600*v->zoom*v->zoom) continue;
-    float facing = atan2f(dx,dz) - atan2f(b->ux,b->uz);
-    int dir = ((int)floorf(facing / (PI/8) + .5f) + 32) % 16;
-    const Visual *image = visual_vehicle(b->variant & 65535u,(unsigned)dir);
-    sprite(v,image->pixels,image->w,image->h,NULL,b->cx,b->base-.6333f,
-           b->cz,7.6f,7.6f*2/3,&cam,yaw,pitch);
-  }
   for (int i = 0; i < ACTORS; i++) {
     Actor *b = &game.actors[i];
     if (i == player || !b->active || b->hp <= 0)
       continue;
     float facing = atan2f(cam.x - b->x, cam.z - b->z) - b->yaw;
     int dir = ((int)floorf(facing / (PI / 4) + .5f) + 16) % 8;
-    unsigned frame = b->speed > .15f ? (unsigned)(game.time * 5 + i * .73f) % 4 : 0;
+    unsigned frame = actor_visual_frame(b);
     const Visual *image = visual_soldier((unsigned)dir, frame);
     sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
-           b->z, 1.27f, 1.9f, &cam, yaw, pitch);
+           b->z, 2.08f*100/112, 2.08f, &cam, yaw, pitch);
   }
   uint32_t flag[16 * 48];
   for (int k = 0; k < OBJECTIVES; k++) {

@@ -146,7 +146,11 @@ static void pack_snapshot(uint8_t *p) {
                     ((a->flash > 0u ? 1u : 0u) << 9) |
                     ((a->hit > 0 ? 1u : 0u) << 10) |
                     ((uint32_t)a->weapon << 11) | ((uint32_t)a->kit << 13) |
-                    ((a->speed > .15f ? 1u : 0u) << 15));
+                    ((a->speed > .15f ? 1u : 0u) << 15) |
+                    ((a->aiming ? 1u : 0u) << 16) |
+                    ((a->shot_anim > 0 ? 1u : 0u) << 17) |
+                    ((uint32_t)(clampf(a->aim,0,1)*63) << 18) |
+                    ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
     put(p + 28, (uint32_t)a->kills);
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
                     ((uint32_t)(clampf(a->respawn, 0, 60) * 1000) << 16));
@@ -170,6 +174,10 @@ static void unpack_snapshot(const uint8_t *p) {
     a->hp = unfixed(p + 20, 100);
     uint32_t b = get(p + 24);
     a->speed = (b & (1u << 15)) ? 1.6f : 0;
+    a->aiming = (b & (1u << 16)) != 0;
+    a->aim = ((b >> 18) & 63) / 63.f;
+    a->stride = (b >> 24) / 255.f;
+    if (b & (1u << 17)) a->shot_anim = fmaxf(a->shot_anim,.14f);
     a->ammo = (int)(b & 255);
     a->active = (b >> 8) & 1;
     a->weapon = (b >> 11) & 3;
@@ -381,6 +389,10 @@ int net_self_test(void) {
     return 1;
   Game before = game;
   game.actors[PLAYERS].speed = 1.6f;
+  game.actors[PLAYERS].aiming = true;
+  game.actors[PLAYERS].aim = .75f;
+  game.actors[PLAYERS].stride = .43f;
+  game.actors[PLAYERS].shot_anim = .2f;
   game.actors[PLAYERS + 1].speed = 0;
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
@@ -390,7 +402,10 @@ int net_self_test(void) {
              game.actors[PLAYERS].weapon != before.actors[PLAYERS].weapon ||
              game.actors[PLAYERS].kit != before.actors[PLAYERS].kit ||
              game.actors[PLAYERS].speed < .15f ||
-             game.actors[PLAYERS + 1].speed != 0;
+             game.actors[PLAYERS + 1].speed != 0 ||
+             !game.actors[PLAYERS].aiming || game.actors[PLAYERS].shot_anim <= 0 ||
+             fabsf(game.actors[PLAYERS].aim-.75f) > .02f ||
+             fabsf(game.actors[PLAYERS].stride-.43f) > .01f;
   game = before;
   return fail;
 }

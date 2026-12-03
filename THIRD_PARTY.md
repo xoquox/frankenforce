@@ -32,4 +32,4 @@ Geodaten stehen getrennt unter den in [LICENSING.md](LICENSING.md) und
 Lokale Windows-Spielpakete enthalten SDL.dll und das unveränderte offizielle
 SDL-1.2.15-Quellarchiv. Mapbuilder und seine Bibliotheken sind nicht enthalten.
 
-Die eigenen Waffen- und Soldatenbilder wurden mit dem eingebauten OpenAI-Bildwerkzeug erzeugt. Herkunft und Prompt-Satz stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md); sie enthalten keine übernommenen Spielgrafiken. Pillow wird ausschließlich im Entwicklungswerkzeug für die Sprite-Aufbereitung benötigt und nicht ausgeliefert.
+Die eigenen Waffenbilder wurden mit dem eingebauten OpenAI-Bildwerkzeug erzeugt. Herkunft und Prompt-Satz stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md); sie enthalten keine übernommenen Spielgrafiken. Soldatensprites werden aus einem eigenen beweglichen Modell vorab berechnet. Pillow und numpy werden ausschließlich im Entwicklungswerkzeug für die Sprite-Aufbereitung benötigt und nicht ausgeliefert.

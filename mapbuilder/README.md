@@ -51,24 +51,36 @@ Implementierung; er übernimmt keinen Programmcode oder Grafikassets dieser Proj
 Kartenpakete unterliegen den Datenlizenzen, siehe [LICENSING.md](../LICENSING.md).
 Rohdaten und Entwicklungswerkzeuge gehören nicht ins Spielpaket.
 
-## Prepared sprite graphics
+## Prepared artwork
 
-Own weapon and soldier artwork is documented in
+Own weapon artwork and the articulated soldier generator are documented in
 [assets/art/PROMPTS.md](../assets/art/PROMPTS.md). Prepare the runtime atlas offline:
 
 ```sh
 nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
 ```
 
-This requires Pillow only on the development machine. It writes
-`assets/visuals.ffz`: three 512×512 first-person weapon images, eight soldier
-views with a four-frame gait at 96×144, and sixteen views of each of three
-vehicle types in three colours at 144×96. Vehicle views are baked from original
-small meshes by the development tool. No meshes are rendered for vehicles at
-runtime. Normal C builds and game launchers do not invoke preparation.
+Pillow and numpy are development dependencies. The tool writes `assets/visuals.ffz`:
+three 384×384 illustrated weapon views and 23 poses in eight directions for the
+100×112 soldier sprites. The same articulated model supplies every soldier pose.
+The eight-frame walk cycles have consistent body scale and foot placement;
+raising, aiming and firing move the arms and rifle. No model is animated or
+rasterized for actors at runtime. GIFs and a pose sheet under `assets/art/` show
+prepared animation examples. Normal C builds and game launchers do not run this tool.
 
 `parking.py` prepares sparse parked vehicles near houses and residential/service
 roads, excludes road cells, buildings, water, woodland, garden plants and steep
-ground, and stores solid oriented collision footprints in DCMAP010. Vehicle
-locations, colours and types are inferred decoration. They are not a survey of
-actual parked vehicles. The game loads these records directly.
+ground. `vehicles.py` supplies fixed world-space coloured surfaces and solid
+oriented footprints in DCMAP011. The game rasterizes these compact surfaces on
+the CPU with the building renderer. Vehicles are inferred decoration, not a survey
+of actual traffic. Their body orientation is fixed in the map.
+
+To rebake only vehicle surfaces from existing prepared parking records, without
+raw geodata or GIS libraries:
+
+```sh
+python3 -m mapbuilder.vehicles
+```
+
+This explicit development command updates the prepared map and provenance hash.
+Neither the game nor the C build calls it.

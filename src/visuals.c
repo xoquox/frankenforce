@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <zlib.h>
 
-#define VISUAL_COUNT 179
+#define VISUAL_COUNT (3 + 8 * 23)
 static Visual images[VISUAL_COUNT];
 static size_t memory;
 static bool ready;
@@ -31,7 +31,7 @@ bool visuals_load(void) {
   }
   unsigned char header[12];
   bool ok = gzread(f, header, 12) == 12;
-  const unsigned char magic[8] = {'F','F','A','R','T','0','0','1'};
+  const unsigned char magic[8] = {'F','F','A','R','T','0','0','2'};
   for (unsigned i = 0; i < 8 && ok; i++) ok = header[i] == magic[i];
   ok = ok && little16(header + 8) == VISUAL_COUNT && !header[10] && !header[11];
   for (unsigned i = 0; i < VISUAL_COUNT && ok; i++) {
@@ -39,8 +39,8 @@ bool visuals_load(void) {
     if (gzread(f, wh, 4) != 4) { ok = false; break; }
     Visual *v = &images[i];
     v->w = little16(wh); v->h = little16(wh + 2);
-    unsigned expected_w = i < 3 ? 512 : i < 35 ? 96 : 144;
-    unsigned expected_h = i < 3 ? 512 : i < 35 ? 144 : 96;
+    unsigned expected_w = i < 3 ? 384 : 100;
+    unsigned expected_h = i < 3 ? 384 : 112;
     if (v->w != expected_w || v->h != expected_h) { ok = false; break; }
     size_t bytes = (size_t)v->w * v->h * 4;
     v->pixels = malloc(bytes);
@@ -70,8 +70,5 @@ bool visuals_load(void) {
 size_t visuals_bytes(void) { return memory; }
 const Visual *visual_weapon(unsigned weapon) { return &images[weapon % 3]; }
 const Visual *visual_soldier(unsigned direction, unsigned frame) {
-  return &images[3 + (frame % 4) * 8 + direction % 8];
-}
-const Visual *visual_vehicle(unsigned variant, unsigned direction) {
-  return &images[35 + (variant % 9) * 16 + direction % 16];
+  return &images[3 + (frame % 23) * 8 + direction % 8];
 }

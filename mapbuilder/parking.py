@@ -2,7 +2,8 @@
 import math
 import random
 import struct
-from .village import pack, ASPHALT, GRAVEL, PAVING
+from .village import ASPHALT, GRAVEL, PAVING
+from .vehicles import geometry as vehicle_geometry
 
 VEHICLE = 11
 DIMENSIONS = ((1.78,4.25,1.48),(1.95,4.9,2.15),(2.12,5.8,2.8))
@@ -80,7 +81,6 @@ def layout(streets,houses,geometry,plants,kind,cell,ground):
             if not good:break
         if not good or max(levels)-min(levels)>.42:continue
         base=sum(levels)/len(levels)
-        variant=(VEHICLE<<16)|vehicle*3+rng.randrange(3)
-        records.append(pack(points,base,base+height,0,sa,ca,0,w/2,0,variant,[]))
+        records.append(vehicle_geometry(vehicle,rng.randrange(3),x,z,base,yaw,points))
         placed.append(points)
     return records

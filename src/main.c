@@ -250,7 +250,7 @@ static int self_test(void) {
       .v = {{2056.125f,4,2016.125f,0,0},{2062.125f,8,2022.125f,0,0},{2056.125f,4,2022.125f,0,0}},
       .material = 1, .nx = -2.f/3, .ny = 1, .plane = 4 - 2056.125f*2.f/3};
   CHECK(fabsf(top_at(2059.125f, 2019.125f) - 6) < .001f);
-  /* Sprite vehicles retain a solid footprint without triangle surfaces. */
+  /* Vehicle collision follows its footprint, independently of decoration. */
   house->variant = VEHICLE << 16;
   house->face_count = 0;
   house->eaves = 1.48f;
@@ -270,6 +270,36 @@ static int self_test(void) {
   for (int step=0;step<60;step++) game_step(STEP);
   CHECK(game.actors[PLAYERS].x > 2036);
   CHECK(game.actors[PLAYERS].speed > 1);
+  Actor moving = game.actors[PLAYERS];
+  CHECK(moving.stride > .01f);
+  unsigned poses = 0;
+  for (int step=0;step<120;step++) {
+    game_step(STEP);
+    unsigned frame=actor_visual_frame(&game.actors[PLAYERS]);
+    CHECK(frame>=POSE_WALK && frame<POSE_AIM_WALK);
+    poses |= 1u << (frame-POSE_WALK);
+  }
+  CHECK(poses == 255);
+  Actor aiming = {.active=1,.hp=100,.aiming=true};
+  game.actors[PLAYERS] = aiming;
+  game_animate(.10f);
+  CHECK(actor_visual_frame(&game.actors[PLAYERS]) >= POSE_RAISE);
+  game_animate(.25f);
+  CHECK(actor_visual_frame(&game.actors[PLAYERS]) == POSE_AIM);
+  game.actors[PLAYERS].shot_anim=.2f;
+  CHECK(actor_visual_frame(&game.actors[PLAYERS]) == POSE_FIRE);
+  game_animate(.12f);
+  CHECK(actor_visual_frame(&game.actors[PLAYERS]) == POSE_FIRE+1);
+  game_animate(.12f);
+  CHECK(actor_visual_frame(&game.actors[PLAYERS]) == POSE_AIM);
+  /* Visible targets at street distance still allow combat movement. */
+  game.time=0;
+  game.actors[0]=(Actor){.x=2040,.z=2040,.y=1.75f,.hp=100,.active=1};
+  game.actors[PLAYERS]=(Actor){.x=2040,.z=2020,.y=1.75f,.hp=100,
+                             .active=1,.cooldown=10};
+  for (int step=0;step<120;step++) game_step(STEP);
+  CHECK(hypotf(game.actors[PLAYERS].x-2040,game.actors[PLAYERS].z-2020)>1.5f);
+  CHECK(game.actors[PLAYERS].aim>.95f);
   view_free(&view);
   map_free();
   map = real_map;
@@ -1044,8 +1074,10 @@ int main(int argc, char **argv) {
         if (app.mode != MODE_JOIN) {
           game_step(STEP);
           net_tick(app.net, STEP);
-        } else
+        } else {
           game.time += STEP;
+          game_animate(STEP);
+        }
         accumulator -= STEP;
       }
     } else

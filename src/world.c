@@ -234,12 +234,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8))) {
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8))) {
     fprintf(stderr, "Ungueltige Karte. Ein passendes vorgefertigtes Kartenpaket wird benoetigt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -368,7 +368,8 @@ bool map_load(const char *path) {
       }
       Face *face = &b->faces[j];
       face->material = le32(data);
-      if (face->material > 5) {
+      if (face->material > 5 &&
+          !(BUILDING_STYLE(b) == VEHICLE && (face->material & 0xff000000u) == 0x01000000u)) {
         ok = false;
         break;
       }
@@ -620,6 +621,7 @@ static void shoot(int id) {
   a->ammo--;
   a->cooldown = weapons[a->weapon].interval;
   a->flash = .075f;
+  a->shot_anim = .22f;
   float best = weapons[a->weapon].range;
   int target = -1;
   float dx = sinf(a->yaw) * cosf(a->pitch), dz = cosf(a->yaw) * cosf(a->pitch),
@@ -668,6 +670,24 @@ static void movement(Actor *a, float dt) {
     a->vy = 0;
   }
 }
+unsigned actor_visual_frame(const Actor *a) {
+  if (a->shot_anim > 0) return POSE_FIRE + (a->shot_anim < .11f);
+  if (a->speed > .15f)
+    return (a->aim > .5f ? POSE_AIM_WALK : POSE_WALK) +
+           (unsigned)(clampf(a->stride,0,.9999f)*8);
+  if (a->aim > .99f) return POSE_AIM;
+  if (a->aim > .02f) return POSE_RAISE + (unsigned)(a->aim*2.99f);
+  return POSE_IDLE;
+}
+void game_animate(float dt) {
+  for (int i=0;i<ACTORS;i++) {
+    Actor *a=&game.actors[i];
+    if (!a->active || a->hp <= 0) continue;
+    a->stride = fmodf(a->stride + a->speed * dt * .65f,1);
+    a->aim = clampf(a->aim + (a->aiming ? 3.5f : -2.5f)*dt,0,1);
+    a->shot_anim = fmaxf(0,a->shot_anim-dt);
+  }
+}
 void game_step(float dt) {
   game.time += dt;
   game.tick++;
@@ -703,13 +723,18 @@ void game_step(float dt) {
         }
       }
       a->input = (Input){0};
+      a->aiming = nearest >= 0 && dist < 75;
       if (nearest >= 0) {
         Actor *p = &game.actors[nearest];
         a->yaw = atan2f(p->x - a->x, p->z - a->z);
         a->pitch = atan2f(p->y - .7f - a->y, dist);
-        if (dist > 35)
-          a->input.forward = .45f;
-        if (a->cooldown <= 0) {
+        float maneuver = fmodf(game.time + i * .47f, 3.8f);
+        if (dist > 12 && maneuver < 2.2f) {
+          a->input.forward = dist > 18 ? .32f : 0;
+          a->input.strafe = (i%2 ? 1 : -1) * .22f;
+        }
+        if (a->cooldown <= 0 && a->aim > .95f &&
+            (maneuver >= 1.8f || dist < 12)) {
           a->ammo = 30;
           shoot(i);
           a->cooldown = 1.5f + (i % 3) * .35f;
@@ -738,6 +763,7 @@ void game_step(float dt) {
     } else {
       a->yaw = a->input.yaw;
       a->pitch = a->input.pitch;
+      a->aiming = (a->input.buttons & FIRE) || a->cooldown > 0;
     }
     if (a->reload > 0) {
       a->reload -= dt;
@@ -753,6 +779,7 @@ void game_step(float dt) {
     if (i < PLAYERS && a->recover == 0)
       a->hp = fminf(kits[a->kit].health, a->hp + dt * kits[a->kit].regen);
   }
+  game_animate(dt);
   int complete = 0;
   for (int k = 0; k < OBJECTIVES; k++) {
     Objective *o = &game.objectives[k];

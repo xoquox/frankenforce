@@ -108,11 +108,17 @@ enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16 };
 typedef struct {
   float x, z, y, yaw, pitch, vy, hp, cooldown, reload, respawn, flash, hit;
   float speed, goal_x, goal_z, patrol_wait;
+  float stride, aim, shot_anim;
+  bool aiming;
   unsigned patrol_point;
   int active, ammo, kills, weapon, kit;
   float recover;
   Input input;
 } Actor;
+enum { POSE_IDLE, POSE_WALK, POSE_AIM_WALK=9, POSE_RAISE=17,
+       POSE_AIM=20, POSE_FIRE=21, SOLDIER_FRAMES=23 };
+unsigned actor_visual_frame(const Actor *a);
+void game_animate(float dt);
 typedef struct {
   float x, z, progress;
   int done;

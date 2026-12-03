@@ -8,19 +8,19 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "7025e1696974607615afb1012560da0d48f3d7413134f0d6d895aa50d340b349"
+      "sha256": "5d8d1a9a9d22a804a2f0e0ab798cc6d8ec8ad27037f07cab33df829b9419f403"
     },
     {
       "path": "NOTICE",
-      "sha256": "61253fa8649c16e0833f9a18770255f72e443005cd0a3a9fdaeb292c26c09fb2"
+      "sha256": "e2c47e46cd7439fc01f5f13626e1498f68b1f4017321589f08e0ce553e3e6ad5"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "1081f66ca394b302a05e1a0b6fa98beb9deab11b4ca9e959045055e83a34b0fb"
+      "sha256": "8d5cad5a599a7d73b532ce2391955fae702845f5acaca141aa16aba9dd8f7b9b"
     },
     {
       "path": "README.md",
-      "sha256": "b7cc106d812b139da22b62094e270784c669c464bb4ccb5ac8c9b504364df8e4"
+      "sha256": "2c9af885b62d3b3c028a58fb41ba737b19fab8ea4d53e090d9207a63ffcab583"
     },
     {
       "path": "AGENTS.md",
@@ -48,7 +48,7 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "bd78198cbaeea44d2ce32248201d06d0f975ccb08077b1ebedf3cfa26509ed2b"
+      "sha256": "f00077914d95e43f9e2a4c6be135342e32d20229d2ff267dfe8554165356f9dd"
     },
     {
       "path": "data/README.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "ba8ebf37e5db87276a30e41f5f95eaca240a07f1549b04de7dfa4d14a13b3124"
+      "sha256": "808888870d69362c184e30fed477d176cf3f3c7e86d9a488655e48db315f8493"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -64,47 +64,59 @@
     },
     {
       "path": "assets/visuals.ffz",
-      "sha256": "0fcc4f8b1caed84a80c7a4876f15efc9b0f7c72eadcf0a4ddceb4edd07aff6c1"
+      "sha256": "b3a18b8f2317ae07175467b9e85b309014b627d00fb8b3d7654a703a43a93e76"
     },
     {
       "path": "assets/art/PROMPTS.md",
-      "sha256": "f053b698b97d2dcde6521108ffd5c4a3a4fdd459d32229fb71b82cf414c45609"
+      "sha256": "64bf122d5ed86de96ee81978c792196ee06ad9560b94ee52251f6c42e540b107"
     },
     {
-      "path": "assets/art/soldier-idle.png",
-      "sha256": "34f5e6d397917cc39703395a8830fb3bdb410d129630fa09c803db23d6a6b119"
+      "path": "assets/art/aim-walk-0.gif",
+      "sha256": "d1510b43468c6954e2f14d1325dcd9b6d45b84d68b4561651a3a0186bc74a558"
     },
     {
-      "path": "assets/art/soldier-walk-left.png",
-      "sha256": "d80e12917913f9f8cab6c86810d82a3ebf3297f19d86b4ac565d96e8b4808948"
+      "path": "assets/art/aim-walk-1.gif",
+      "sha256": "a8c93135560f6d6df02e51bf896e77c339b9cc68359af84d44648e003999371a"
     },
     {
-      "path": "assets/art/soldier-walk-right.png",
-      "sha256": "65a847a468dc746610ec3f79bb0fb750b7cfbe5c27728d5cedd3910c74e1441e"
+      "path": "assets/art/aim-walk-2.gif",
+      "sha256": "a5de8dbedc0b554b73b0d191fb86b972f20bd92bd87247f58319ee344046c767"
     },
     {
-      "path": "assets/art/vehicles-preview.png",
-      "sha256": "3aa9dc0d194e376a220783860de07e4e74a8576dfecbefa5e7718f2d893dbfc7"
+      "path": "assets/art/soldier-poses.png",
+      "sha256": "050109c05431b9d7418ee0f4d6416c3e3e856a87772c791e68870d6dbb900326"
+    },
+    {
+      "path": "assets/art/walk-0.gif",
+      "sha256": "084ee6b8f1a84eb0585e3eadc4ec10978a261014532c1dc465696ef4170e1636"
+    },
+    {
+      "path": "assets/art/walk-1.gif",
+      "sha256": "dc44f8e7829f13c28120cc13fb45b2110a891256cd6171d0c654f796070d2762"
+    },
+    {
+      "path": "assets/art/walk-2.gif",
+      "sha256": "cf4b21f9d7905231a134123e951b28aa95b08e81e32e03a06ae871e48dddaaac"
     },
     {
       "path": "assets/art/weapon-assault.png",
-      "sha256": "81a8e33d953c23b1258224bc44bd5a147b6f4140c3307c77483deff21e4bc8ce"
+      "sha256": "1853426ef233656f1443226ad5eaecde3720b434dd05170fe9508d8360662c3d"
     },
     {
       "path": "assets/art/weapon-smg.png",
-      "sha256": "c9355744ef3b71a6ac977c56bc804f69f91cf39fb70ffab329a74ebd599a1ff3"
+      "sha256": "139b7ec442e5946e1ed0bd242e5daad0ed61cc65c51021d68a0f891437dce0b8"
     },
     {
       "path": "assets/art/weapon-sniper.png",
-      "sha256": "b868eed12eabe9b285b993bc9f784c824ea9595912cac32c3745b90ab5e550ba"
+      "sha256": "2bd163337f5d96b9b9990e7e5d7beb71c7ebccc60fdffbbfe7f48418235c090e"
     },
     {
       "path": "src/game.h",
-      "sha256": "abc9d6ba9b2cbc8f953cdc66e167cf00b62081ef24d9e9d8edc78650229675b2"
+      "sha256": "00f4c22252f2b6d9c6ae78893d65438046d41f3430589f00360a584aadd0c2a2"
     },
     {
       "path": "src/main.c",
-      "sha256": "2b6aafc3d3e1e96b42e489825fb2f22a10cb76676342b10909f23259b40a5da2"
+      "sha256": "c53358b4710bd808c7bb0376a8d46e4a572c9e2c62af0208cbab3831bb98eadc"
     },
     {
       "path": "src/menu.c",
@@ -116,7 +128,7 @@
     },
     {
       "path": "src/net.c",
-      "sha256": "e89467d2ffc51b97d0b8a72638ac17fd8eea63fc8b97162327bb8ab2a5e1a3e0"
+      "sha256": "9d9eaeead117e0f37fa865266f36c5cd5c5c5f5cd294b11a0d70773a4e6d2595"
     },
     {
       "path": "src/platform.c",
@@ -128,7 +140,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "bc41bdddfa42e1f7da88295d558af2fba2d01189435ab3099df7c67c7c14e1f1"
+      "sha256": "fc457619ca0e0afa7e85240c701abf9372f94ffc07d2e10b68e1e7e6324dfc92"
     },
     {
       "path": "src/types.h",
@@ -152,19 +164,19 @@
     },
     {
       "path": "src/visuals.c",
-      "sha256": "38b8905159d797c9a6135e5c68a0411e2c4d155ef47975fe7cd6e760363a0fc6"
+      "sha256": "9ed87f41da5ec9db0ed688cf5bf06f5c5833baa32d423971d1b029fce6b929fe"
     },
     {
       "path": "src/visuals.h",
-      "sha256": "1a389ba52906e9d989b5ca09b4a8197cc1c62f1ffbbb9fce4132649fe94e2582"
+      "sha256": "c928485c182ec0b4b19321d3745479d44bd27d8d2635bd180fc9f9fd77001511"
     },
     {
       "path": "src/world.c",
-      "sha256": "7161a6dceadd01f86c9447601cf573ac5c51c1923ca61de8fb5cecc387e39192"
+      "sha256": "2aade17cd0d963ad9ec5d56df82c32a6279447c5c75a66f2d81529316920f689"
     },
     {
       "path": "tools/benchmark.py",
-      "sha256": "063d1ae97673e0ac6aea1299c8f2300045dee2be116c58dc29b49eba5b7e17ad"
+      "sha256": "fc666925b2a6e541a7ffb8807a34e081121b65d5673d20ac03b0e5df3373cfff"
     },
     {
       "path": "tests/frontend.py",
@@ -188,7 +200,7 @@
     },
     {
       "path": "tests/parking_test.py",
-      "sha256": "ade8d13ed165a7a1ce492a7be55feac6654f66636fe8a36e31cf5037821b1fd1"
+      "sha256": "20bd6009f715fecd6cfd9d8367274225af864fab0fb36aad4ffbf8082596825a"
     },
     {
       "path": "tests/platform_test.c",
@@ -224,11 +236,11 @@
     },
     {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "b22967b6034a116a2274d1b354ebb4d667994fa8302a47bf2033581e3f6a620c"
+      "sha256": "bdb0595b3c6eecafa69774ea6fee1c06bd61b70c2623461e8d1b5ffb08d71cbe"
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "f2d3c4c6f93d30da6c5daa84bb12424e08ceb310bce57c36bd8a05d719b5df9c"
+      "sha256": "95b2346441df7b63a502d41c0e732e144280d5960353e8a989867ae31bc15340"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -239,8 +251,12 @@
       "sha256": "56f18f280edb1e4f55708c0b4e489fedb76268c267419243094044a0036b1568"
     },
     {
+      "path": "mapbuilder/actors.py",
+      "sha256": "bd0fee56a8199b16ff766ed74042c78e765c961f5468d6000584c77585bb4ce8"
+    },
+    {
       "path": "mapbuilder/compiler.py",
-      "sha256": "027825bb7a0dedf156dabb8603977e680bafd0a7695ac212a3ba94d7ba22565e"
+      "sha256": "3dca080d5344b28252e6ef4f5a93e2c07eb11e78e515966689e9800bd2db30c6"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
@@ -260,7 +276,7 @@
     },
     {
       "path": "mapbuilder/parking.py",
-      "sha256": "addafd9953a1ddda58bdbe2f7ac2ad2cb9462b5cf581a61e634f91c7bd7137bf"
+      "sha256": "4d2aea08d21769446d246fe5fb96b4575738d394e68cfd69f03bcdcf732a266e"
     },
     {
       "path": "mapbuilder/shell.nix",
@@ -271,12 +287,16 @@
       "sha256": "0c664d7c5df466d4cfbbb000505b1128dd2b04ee46a4a7f3b8dc1ce1c3ca236e"
     },
     {
+      "path": "mapbuilder/vehicles.py",
+      "sha256": "17fcd90ace28b1f851101ec4a58ded180f92073b07a7f7a0b3d33dc5eaba3868"
+    },
+    {
       "path": "mapbuilder/village.py",
       "sha256": "0ade05347c0e3f377196dc1a1a779b991ae356ccebc7a130b57220b5bd1ced06"
     },
     {
       "path": "mapbuilder/visuals.py",
-      "sha256": "f3694903fc285de6e9a2a79f7dc59be995bbaa7dc893122288f1ee214232d529"
+      "sha256": "4336355af8c93acb150459937d588dcc90262996a44be8354ebcbcb73d3010d8"
     },
     {
       "path": "LICENSES/CC-BY-4.0.txt",
