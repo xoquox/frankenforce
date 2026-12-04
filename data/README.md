@@ -4,8 +4,8 @@ Im öffentlichen Quellcode-Repository liegen hier nur diese Beschreibung und
 Messberichte. Die folgenden Dateien entstehen lokal und sind von Git und dem
 Quellcode-Export ausgeschlossen:
 
-- `cache/`: DGM1-GeoTIFFs, OSM-XML und normalisierte OSM-Daten.
-- `stettfeld.dcm.gz`: daraus erzeugtes, zusammengeführtes Laufzeitformat DCMAP009.
+- `cache/`: DGM1-GeoTIFFs, OSM-XML und normalisierte OSM-Daten sowie Rohaufnahmen für die getrennte Sprachvorbereitung.
+- `stettfeld.dcm.gz`: daraus erzeugtes, zusammengeführtes Laufzeitformat DCMAP011.
 - `sources.json`: beim Import erzeugte Herkunfts-/SHA-256-Dokumentation.
 - `*.png`: lokal erzeugte Karten- und Spielaufnahmen.
 

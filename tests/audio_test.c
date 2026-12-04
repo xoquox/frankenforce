@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 Game game;
+bool visible(float x,float y,float z,float tx,float ty,float tz) { (void)x;(void)y;(void)z;(void)tx;(void)ty;(void)tz;return true; }
 static bool available=true,failed;
 static unsigned notes,programs,stops,controls;
 bool ff_midi_open(void) { return available; }
@@ -20,19 +21,19 @@ int main(void) {
   CHECK(SDL_Init(SDL_INIT_TIMER)==0);
   CHECK(audio_self_test()==0);
   CHECK(audio_init());
-  CHECK(audio_bytes()>1000000 && audio_bytes()<2500000);
-  audio_configure(70,40,1);
+  CHECK(audio_bytes()>1000000 && audio_bytes()<3000000);
+  audio_configure(70,40,45,1);
   CHECK(!strcmp(audio_backend(),"hardware MIDI"));
   audio_tick(0,false,1,0,.016f);
   CHECK(notes>0 && programs==3 && controls>=3);
   unsigned stopped=stops;audio_tick(0,true,0,0,.016f);CHECK(stops>stopped);
   unsigned played=notes;audio_tick(0,false,1,0,.016f);CHECK(notes>played);
-  failed=true;audio_configure(70,50,1);audio_tick(0,false,1,0,.016f);
+  failed=true;audio_configure(70,50,45,1);audio_tick(0,false,1,0,.016f);
   CHECK(!strcmp(audio_backend(),"SDL / internal MIDI"));
-  audio_configure(70,0,0);audio_configure(70,40,1);
+  audio_configure(70,0,45,0);audio_configure(70,40,45,1);
   CHECK(!strcmp(audio_backend(),"hardware MIDI"));
   audio_close();CHECK(audio_bytes()==0);
-  available=false;failed=false;CHECK(audio_init());audio_configure(70,40,1);
+  available=false;failed=false;CHECK(audio_init());audio_configure(70,40,45,1);
   CHECK(!strcmp(audio_backend(),"SDL / internal MIDI"));
   audio_close();SDL_Quit();
   puts("AUDIO PASS: MIDI synthesis, stereo effects, mute, title/game transitions, output messages, device failure and internal fallback");return 0;

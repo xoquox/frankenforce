@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define HEADER 24
-#define SNAP (HEADER + ACTORS * 36 + OBJECTIVES * 16)
+#define SNAP (HEADER + ACTORS * 40 + OBJECTIVES * 16)
 enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5 };
 typedef struct {
   FFAddress addr;
@@ -47,7 +47,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN4", 4);
+  memcpy(p, "FFN5", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -134,7 +134,7 @@ const char *net_status(Net *n) {
   return n ? n->status : "OFFLINE / LOKALE MISSION";
 }
 static void pack_snapshot(uint8_t *p) {
-  for (int i = 0; i < ACTORS; i++, p += 36) {
+  for (int i = 0; i < ACTORS; i++, p += 40) {
     Actor *a = &game.actors[i];
     fixed(p, a->x, 100);
     fixed(p + 4, a->z, 100);
@@ -152,6 +152,7 @@ static void pack_snapshot(uint8_t *p) {
                     ((uint32_t)(clampf(a->aim,0,1)*63) << 18) |
                     ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
     put(p + 28, (uint32_t)a->kills);
+    put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19));
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
                     ((uint32_t)(clampf(a->respawn, 0, 60) * 1000) << 16));
   }
@@ -164,7 +165,7 @@ static void pack_snapshot(uint8_t *p) {
   }
 }
 static void unpack_snapshot(const uint8_t *p) {
-  for (int i = 0; i < ACTORS; i++, p += 36) {
+  for (int i = 0; i < ACTORS; i++, p += 40) {
     Actor *a = &game.actors[i];
     a->x = unfixed(p, 100);
     a->z = unfixed(p + 4, 100);
@@ -188,6 +189,8 @@ static void unpack_snapshot(const uint8_t *p) {
       a->kit = 0;
     a->flash = (b & (1 << 9)) ? .06f : 0;
     a->hit = (b & (1 << 10)) ? .2f : 0;
+    uint32_t speech=get(p+36);
+    a->voice=speech&7;a->voice_serial=(speech>>3)&65535u;a->alert_state=(speech>>19)&3;
     a->kills = (int)get(p + 28);
     b = get(p + 32);
     a->reload = (b & 65535) * .001f;
@@ -215,7 +218,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN4", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FFN5", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -388,6 +391,8 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
+  game.actors[PLAYERS].voice=7;game.actors[PLAYERS].voice_serial=65535;
+  game.actors[PLAYERS].alert_state=SEARCHING;
   game.actors[PLAYERS].speed = 1.6f;
   game.actors[PLAYERS].aiming = true;
   game.actors[PLAYERS].aim = .75f;
@@ -397,7 +402,9 @@ int net_self_test(void) {
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
-  int fail = fabsf(game.actors[PLAYERS].x - before.actors[PLAYERS].x) > .011f ||
+  int fail = game.actors[PLAYERS].voice!=7 ||
+             game.actors[PLAYERS].voice_serial!=65535 ||
+             game.actors[PLAYERS].alert_state!=SEARCHING || fabsf(game.actors[PLAYERS].x - before.actors[PLAYERS].x) > .011f ||
              game.actors[PLAYERS].ammo != before.actors[PLAYERS].ammo ||
              game.actors[PLAYERS].weapon != before.actors[PLAYERS].weapon ||
              game.actors[PLAYERS].kit != before.actors[PLAYERS].kit ||

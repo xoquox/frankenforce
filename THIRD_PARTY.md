@@ -41,3 +41,11 @@ SDL-Audioausgabe ALSA/libasound und gegebenenfalls libpulse, jeweils unter den
 Lizenzbedingungen ihrer Bibliotheksdistribution; diese Systembibliotheken liegen
 nicht im lokalen Spiel-ZIP. WinMM ist Bestandteil von Windows. Die optionale
 ALSA-Sequencer-Anbindung verwendet libasound (LGPL-2.1-or-later).
+
+Soldatenstimmen: **„Soldier Voice Acting“ von kurt**, [OpenGameArt](https://opengameart.org/content/soldier-voice-acting),
+**CC BY 3.0**, [Lizenztext](LICENSES/CC-BY-3.0.txt). Acht zusammenhängende
+englische Sprachfragmente sind gekürzt, auf Mono/22050 Hz umgerechnet, gefiltert,
+ein-/ausgeblendet und normalisiert. Einzelquellen und Prüfsummen:
+[assets/audio/voices.json](assets/audio/voices.json). FFmpeg wird nur zur
+expliziten Vorbereitung auf dem Entwicklungsrechner verwendet und nicht
+mit dem Spiel ausgeliefert.

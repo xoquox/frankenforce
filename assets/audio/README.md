@@ -6,10 +6,34 @@ MIDI file, 96 ticks per quarter note, approximately 108 BPM. It loops in the
 front end and fades out when an operation starts. In-game menus keep the
 simulation and effects running and do not start title music.
 
-The WAV files are original synthesized effects: rifle, precision rifle, SMG,
+The eight named effect WAV files are original synthesized effects: rifle, precision rifle, SMG,
 footstep, impact, reload, objective completion and menu selection. Sources and
 composition are in `mapbuilder/audio.py`, under MIT, like these original assets.
-No sampled recordings, external soundtrack or SoundFont is included.
+The eight `voice-0.wav` through `voice-7.wav` recordings are human English
+soldier acknowledgements from **Soldier Voice Acting**, by **kurt**, under
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+[Original recording page](https://opengameart.org/content/soldier-voice-acting).
+They are intact excerpts, trimmed, resampled, band-limited, faded and normalized.
+They retain real speech, with quiet, muffled delivery through distance and cover.
+`voices.json` records sources, excerpt times, changes and hashes. The license text
+is in `LICENSES/CC-BY-3.0.txt`; these recordings are separate from MIT assets.
+No external soundtrack or SoundFont is included.
+
+Enemy voices occur occasionally during patrol and when alertness changes, within
+35 metres. Distance, stereo placement and intervening cover attenuate playback.
+**Settings → Sound and MIDI music → Voices** controls their volume independently
+from effects and music; zero mutes them. Servers synchronize speech events.
+
+To prepare the licensed speech on a development machine, explicitly:
+
+```sh
+python3 -m mapbuilder.voices fetch
+python3 -m mapbuilder.voices build
+```
+
+The second command requires FFmpeg as a development tool. Source Ogg files stay
+under `data/cache/voices`; only prepared WAVs, provenance and licenses ship.
+The game neither downloads recordings nor requires FFmpeg or an Ogg decoder.
 
 Prepare these assets offline on a development machine:
 

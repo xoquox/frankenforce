@@ -4,7 +4,7 @@
 typedef struct {
   int profile, width, height, fullscreen, invert;
   float sensitivity;
-  int sound_volume, music_volume, midi_output;
+  int sound_volume, music_volume, voice_volume, midi_output;
 } Settings;
 typedef enum {
   UI_CLOSED,

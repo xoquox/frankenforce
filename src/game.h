@@ -11,7 +11,7 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 4
+#define PROTOCOL 5
 #define MISSION_COUNT 3
 #define WEAPON_COUNT 3
 #define KIT_COUNT 3
@@ -111,12 +111,19 @@ typedef struct {
   float stride, aim, shot_anim;
   bool aiming;
   unsigned patrol_point;
+  float awareness, memory, known_x, known_z, known_y, sense_wait, noise;
+  float voice_wait, investigate_delay;
+  int target, alert_state, voice;
+  unsigned voice_serial;
+  bool enemy_visible;
   int active, ammo, kills, weapon, kit;
   float recover;
   Input input;
 } Actor;
 enum { POSE_IDLE, POSE_WALK, POSE_AIM_WALK=9, POSE_RAISE=17,
        POSE_AIM=20, POSE_FIRE=21, SOLDIER_FRAMES=23 };
+enum { GUARD, SUSPICIOUS, SEARCHING, ENGAGED };
+unsigned actor_view_direction(const Actor *a,float x,float z);
 unsigned actor_visual_frame(const Actor *a);
 void game_animate(float dt);
 typedef struct {

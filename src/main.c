@@ -269,7 +269,7 @@ static int self_test(void) {
   game.actors[0].active = 0;
   game.objectives[0] = (Objective){.x=2040,.z=2040};
   game.actors[PLAYERS] = (Actor){.x=2035,.z=2040,.y=1.75f,.hp=100,.active=1,
-                               .goal_x=2045,.goal_z=2040,.patrol_wait=10};
+                               .goal_x=2045,.goal_z=2040,.patrol_wait=10,.yaw=PI/2};
   for (int step=0;step<60;step++) game_step(STEP);
   CHECK(game.actors[PLAYERS].x > 2036);
   CHECK(game.actors[PLAYERS].speed > 1);
@@ -303,6 +303,57 @@ static int self_test(void) {
   for (int step=0;step<120;step++) game_step(STEP);
   CHECK(hypotf(game.actors[PLAYERS].x-2040,game.actors[PLAYERS].z-2020)>1.5f);
   CHECK(game.actors[PLAYERS].aim>.95f);
+  /* A quiet player behind a guard is neither seen nor pursued. */
+  Actor *guard=&game.actors[PLAYERS], *player=&game.actors[0];
+  *player=(Actor){.x=2030,.z=2010,.y=1.75f,.hp=100,.active=1};
+  *guard=(Actor){.x=2030,.z=2030,.y=1.75f,.hp=100,.active=1,
+                 .goal_x=2030,.goal_z=2090,.patrol_wait=20,.cooldown=100};
+  CHECK(actor_view_direction(guard,2030,2040)==0);
+  CHECK(actor_view_direction(guard,2040,2030)==2);
+  CHECK(actor_view_direction(guard,2030,2020)==4);
+  CHECK(actor_view_direction(guard,2020,2030)==6);
+  for(int n=0;n<60;n++)game_step(STEP);
+  CHECK(guard->alert_state==GUARD && guard->memory==0 && player->hp==100);
+  /* A gunshot behind the guard prompts investigation, then sight contact. */
+  player->noise=.4f;
+  game_step(STEP);
+  CHECK(guard->alert_state==SUSPICIOUS && !guard->enemy_visible);
+  CHECK(fabsf(guard->known_z-player->z)<.01f);
+  for(int n=0;n<100;n++)game_step(STEP);
+  CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
+  CHECK(guard->voice_serial>0);
+  /* With no further contact, only the last known position remains. */
+  player->active=0;float remembered=guard->known_z;
+  player->z=1900;
+  for(int n=0;n<30;n++)game_step(STEP);
+  CHECK(guard->alert_state==SEARCHING && !guard->enemy_visible);
+  CHECK(guard->known_z==remembered);
+  for(int n=0;n<780;n++)game_step(STEP);
+  CHECK(guard->alert_state==GUARD && guard->target==-1);
+  /* Nearby footsteps and sprinting can be heard outside the field of view. */
+  for(int sprint=0;sprint<2;sprint++) {
+    *guard=(Actor){.x=2030,.z=2030,.y=1.75f,.hp=100,.active=1,
+                   .goal_x=2030,.goal_z=2090,.patrol_wait=20,.cooldown=100};
+    *player=(Actor){.x=2030,.z=sprint?2015:2024,.y=1.75f,.hp=100,.active=1,
+                   .input={.forward=-1,.buttons=sprint?SPRINT:0}};
+    game_step(STEP);
+    CHECK(guard->alert_state==SUSPICIOUS && !guard->enemy_visible);
+    CHECK(guard->awareness==0);
+  }
+  /* Front vision has a reaction delay; buildings prevent detection. */
+  *player=(Actor){.x=2068,.z=2019,.y=1.75f,.hp=100,.active=1};
+  *guard=(Actor){.x=2050,.z=2019,.y=1.75f,.hp=100,.active=1,.yaw=PI/2,
+                 .goal_x=2050,.goal_z=2019,.patrol_wait=20,.cooldown=100};
+  house->eaves=4;
+  for(int n=0;n<12;n++)game_step(STEP);
+  CHECK(guard->alert_state==GUARD && guard->awareness==0);
+  house->eaves=1.48f;
+  *guard=(Actor){.x=2030,.z=2030,.y=1.75f,.hp=100,.active=1,
+                 .goal_x=2030,.goal_z=2090,.patrol_wait=20,.cooldown=100};
+  *player=(Actor){.x=2030,.z=2050,.y=1.75f,.hp=100,.active=1};
+  game_step(STEP);CHECK(guard->alert_state==GUARD);
+  for(int n=0;n<35;n++)game_step(STEP);
+  CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
   view_free(&view);
   map_free();
   map = real_map;
@@ -928,7 +979,7 @@ int main(int argc, char **argv) {
     return 1;
   }
   if (!headless && !no_audio) {
-    audio_init();audio_configure(settings.sound_volume,settings.music_volume,settings.midi_output);
+    audio_init();audio_configure(settings.sound_volume,settings.music_volume,settings.voice_volume,settings.midi_output);
   }
   App app;
   memset(&app, 0, sizeof app);
@@ -1094,7 +1145,7 @@ int main(int argc, char **argv) {
       accumulator = 0;
     if (!headless && !no_audio) {
       const Settings *sound=(app.menu.page==UI_SETTINGS || app.menu.page==UI_AUDIO)?&app.menu.settings:&app.settings;
-      audio_configure(sound->sound_volume,sound->music_volume,sound->midi_output);
+      audio_configure(sound->sound_volume,sound->music_volume,sound->voice_volume,sound->midi_output);
       int listener=net_id(app.net);if (listener<0) listener=0;
       audio_tick(listener,app.active,app.menu.page,app.menu.selected,(float)dt);
     }

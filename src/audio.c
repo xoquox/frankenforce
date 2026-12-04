@@ -7,24 +7,26 @@
 #define RATE 22050
 #define EFFECTS 8
 #define VOICES 12
+#define SPEECH 8
+#define SAMPLES (EFFECTS+SPEECH)
 #define EVENTS 4096
 #define MAX_FRAMES (RATE*90u)
 enum { RIFLE, SNIPER, SMG, STEP_SOUND, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND };
 typedef struct { int16_t *pcm; unsigned count; } Sample;
 typedef struct { Sample *sample; unsigned pos; int left,right,priority; } Voice;
 typedef struct { uint32_t frame; unsigned char status,a,b; } Event;
-static Sample samples[EFFECTS],theme;
+static Sample samples[SAMPLES],theme;
 static Voice voices[VOICES];
 static Event events[EVENTS];
 static unsigned event_count,theme_pos,event_pos;
 static int16_t sine[1024];
 static bool opened,hardware,ready,title=true,hw_running,started;
-static int sound_volume=70,music_volume=40,midi_mode=-1,music_gain,hw_volume=-1;
+static int sound_volume=70,music_volume=40,voice_volume=45,midi_mode=-1,music_gain,hw_volume=-1;
 static uint64_t hw_start;
 static unsigned channel_volume[16];
 static size_t memory;
 static Actor previous[ACTORS];
-static float steps[ACTORS];
+static float steps[ACTORS],speech_gap;
 static bool was_active,tracked;
 static int last_page=-1,last_selection=-1,last_objectives;
 static unsigned be32(const unsigned char *p) { return ((unsigned)p[0]<<24)|((unsigned)p[1]<<16)|((unsigned)p[2]<<8)|p[3]; }
@@ -130,7 +132,7 @@ static bool load_effect(unsigned i,const char *name) {
   ff_native_path(path,sizeof path,portable);
   SDL_AudioSpec spec;Uint8 *data;Uint32 length;
   if (!SDL_LoadWAV(path,&spec,&data,&length)) return false;
-  if (spec.freq!=RATE || spec.channels!=1 || length>RATE*4u) { SDL_FreeWAV(data);return false; }
+  if (spec.freq!=RATE || spec.channels!=1 || length>RATE*8u) { SDL_FreeWAV(data);return false; }
   SDL_AudioCVT cvt;
   if (SDL_BuildAudioCVT(&cvt,spec.format,1,RATE,AUDIO_S16SYS,1,RATE)<0) { SDL_FreeWAV(data);return false; }
   cvt.len=(int)length;cvt.buf=malloc((size_t)length*cvt.len_mult);
@@ -154,7 +156,8 @@ static void mix(void *unused,Uint8 *stream,int bytes) {
     for (int v=0;v<VOICES;v++) {
       Voice *s=&voices[v];if (!s->sample) continue;
       int value=s->sample->pcm[s->pos++];
-      l+=value*s->left/128*sound_volume/100;r+=value*s->right/128*sound_volume/100;
+      int volume=s->sample>=samples+EFFECTS ? voice_volume : sound_volume;
+      l+=value*s->left/128*volume/100;r+=value*s->right/128*volume/100;
       if (s->pos>=s->sample->count) s->sample=NULL;
     }
     out[i*2]=(int16_t)(l>32767?32767:l< -32768?-32768:l);
@@ -166,7 +169,8 @@ static void mix(void *unused,Uint8 *stream,int bytes) {
 static void lock(void) { if (opened) SDL_LockAudio(); }
 static void unlock(void) { if (opened) SDL_UnlockAudio(); }
 static void play(unsigned id,float gain,float pan,int priority) {
-  if (!opened || !sound_volume) return;
+  if (id>=SAMPLES || !samples[id].pcm || !samples[id].count) return;
+  if (!opened || (id>=EFFECTS ? !voice_volume : !sound_volume)) return;
   lock();int chosen=-1;
   for (int i=0;i<VOICES;i++) if (!voices[i].sample) { chosen=i;break; }
   if (chosen<0) for (int i=0;i<VOICES;i++) if (voices[i].priority<priority) { chosen=i;break; }
@@ -174,8 +178,8 @@ static void play(unsigned id,float gain,float pan,int priority) {
       (int)(gain*(1+pan*.7f)*110),priority};
   unlock();
 }
-void audio_configure(int sound,int music,int midi) {
-  lock();sound_volume=sound;music_volume=music;unlock();
+void audio_configure(int sound,int music,int voice,int midi) {
+  lock();sound_volume=sound;music_volume=music;voice_volume=voice;unlock();
   if (!ready || midi==midi_mode) return;
   ff_midi_close();hw_running=false;midi_mode=midi;
   bool available=midi && ff_midi_open();
@@ -189,6 +193,10 @@ bool audio_init(void) {
   const char *names[EFFECTS]={"rifle","sniper","smg","step","hit","reload","objective","click"};
   if (!load_midi() || !bake_theme()) { audio_close();return false; }
   for (unsigned i=0;i<EFFECTS;i++) if (!load_effect(i,names[i])) { audio_close();return false; }
+  for (unsigned i=0;i<SPEECH;i++) {
+    char name[24];snprintf(name,sizeof name,"voice-%u",i);
+    if (!load_effect(EFFECTS+i,name)) { audio_close();return false; }
+  }
   ready=true;
   if (SDL_InitSubSystem(SDL_INIT_AUDIO)==0) {
     SDL_AudioSpec desired;memset(&desired,0,sizeof desired);
@@ -200,9 +208,9 @@ bool audio_init(void) {
 void audio_close(void) {
   if (opened) { SDL_CloseAudio();opened=false; }
   ff_midi_close();hardware=hw_running=false;
-  for (unsigned i=0;i<EFFECTS;i++) { free(samples[i].pcm);samples[i]=(Sample){0}; }
+  for (unsigned i=0;i<SAMPLES;i++) { free(samples[i].pcm);samples[i]=(Sample){0}; }
   free(theme.pcm);theme=(Sample){0};memset(voices,0,sizeof voices);
-  ready=false;memory=0;midi_mode=-1;tracked=false;was_active=false;last_page=-1;started=false;
+  ready=false;memory=0;midi_mode=-1;tracked=false;speech_gap=0;was_active=false;last_page=-1;started=false;
   title=true;music_gain=0;theme_pos=0;event_count=0;
 }
 static void midi_tick(bool menu) {
@@ -239,6 +247,7 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
     last_objectives=0;for (int k=0;k<OBJECTIVES;k++) last_objectives+=game.objectives[k].done;
     return;
   }
+  speech_gap=fmaxf(0,speech_gap-dt);
   Actor *camera=&game.actors[listener];
   for (int i=0;i<ACTORS;i++) {
     Actor *a=&game.actors[i],*p=&previous[i];
@@ -249,6 +258,11 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
     bool shot=(a->shot_anim>0 && (p->shot_anim<=0 || a->cooldown>p->cooldown+.02f)) ||
               (a->flash>0 && p->flash<=0) ||
               (a->ammo<p->ammo && a->weapon==p->weapon && p->hp>0);
+    if (i>=PLAYERS && a->hp>0 && a->voice_serial!=p->voice_serial && d<35 && speech_gap<=0) {
+      float speech_gain=.75f/(1+d*d/100);
+      if (!visible(camera->x,camera->y,camera->z,a->x,a->y-.3f,a->z)) speech_gain*=.3f;
+      play(EFFECTS+(unsigned)a->voice%SPEECH,speech_gain,pan,2);speech_gap=1.5f;
+    }
     if (shot && a->hp>0 && d<280) play((unsigned)a->weapon%3,gain,pan,3);
     if (a->hp<p->hp && d<50) play(HIT_SOUND,gain,pan,4);
     if (a->reload>0 && p->reload<=0 && i==listener) play(RELOAD_SOUND,.7f,0,2);
@@ -265,7 +279,7 @@ size_t audio_bytes(void) { return memory; }
 const char *audio_backend(void) { return hardware?"hardware MIDI":opened?"SDL / internal MIDI":"disabled"; }
 int audio_self_test(void) {
   if (!audio_init()) { audio_close();return 1; }
-  audio_configure(80,40,0);
+  audio_configure(80,40,45,0);
   SDL_PauseAudio(1);
   int fail=0,peak=0;
   for (unsigned i=0;i<theme.count;i++) if (abs(theme.pcm[i])>peak) peak=abs(theme.pcm[i]);
@@ -290,7 +304,19 @@ int audio_self_test(void) {
   title=false;music_gain=0;play(RIFLE,1,-1,3);mix(NULL,(Uint8 *)output,sizeof output);
   uint64_t left=0,right=0;for (unsigned i=0;i<2048;i++) { left+=(unsigned)abs(output[i*2]);right+=(unsigned)abs(output[i*2+1]); }
   fail|=left<=right || !right;
-  audio_configure(0,0,0);mix(NULL,(Uint8 *)output,sizeof output);
+  /* Speech stays audible with effects muted, and has an independent mute. */
+  memset(voices,0,sizeof voices);audio_configure(0,0,100,0);
+  for(unsigned clip=0;clip<SPEECH;clip++) {
+    fail|=!samples[EFFECTS+clip].pcm || !samples[EFFECTS+clip].count;
+    play(EFFECTS+clip,.7f,0,2);mix(NULL,(Uint8 *)output,sizeof output);
+    uint64_t speech=0;
+    for(unsigned i=0;i<4096;i++)speech+=(unsigned)abs(output[i]);
+    fail|=!speech;memset(voices,0,sizeof voices);
+  }
+  audio_configure(100,0,0,0);play(EFFECTS,1,0,2);
+  mix(NULL,(Uint8 *)output,sizeof output);
+  for(unsigned i=0;i<4096;i++)fail|=output[i]!=0;
+  audio_configure(0,0,0,0);mix(NULL,(Uint8 *)output,sizeof output);
   for (unsigned i=0;i<4096;i++) fail|=output[i]!=0;
   audio_close();return fail;
 }

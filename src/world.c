@@ -541,6 +541,7 @@ void actor_spawn(int id) {
     kit = 0;
   memset(a, 0, sizeof *a);
   a->active = 1;
+  a->target=-1;a->sense_wait=(id%5)*.02f;a->voice_wait=4+id%7;
   a->weapon = weapon;
   a->kit = kit;
   a->hp = kits[kit].health;
@@ -609,6 +610,11 @@ static void damage(int victim, int source, float amount) {
   a->hp = fmaxf(0, a->hp - amount);
   a->hit = .25f;
   a->recover = 3;
+  if (victim>=PLAYERS && source<PLAYERS) {
+    a->known_x=game.actors[source].x;a->known_z=game.actors[source].z;
+    a->known_y=game.actors[source].y-.7f;a->memory=12;
+    a->alert_state=SEARCHING;a->target=source;a->voice_wait=0;
+  }
   if (a->hp <= 0 && a->respawn == 0) {
     a->respawn = victim < PLAYERS ? 5 : 35;
     game.actors[source].kills++;
@@ -622,6 +628,7 @@ static void shoot(int id) {
   a->cooldown = weapons[a->weapon].interval;
   a->flash = .075f;
   a->shot_anim = .22f;
+  a->noise = .4f;
   float best = weapons[a->weapon].range;
   int target = -1;
   float dx = sinf(a->yaw) * cosf(a->pitch), dz = cosf(a->yaw) * cosf(a->pitch),
@@ -670,6 +677,100 @@ static void movement(Actor *a, float dt) {
     a->vy = 0;
   }
 }
+unsigned actor_view_direction(const Actor *a,float x,float z) {
+  float facing=atan2f(x-a->x,z-a->z)-a->yaw;
+  int dir=(int)floorf(facing/(PI/4)+.5f);
+  return (unsigned)((dir%8+8)%8);
+}
+static void turn_towards(Actor *a,float x,float z,float dt,float rate) {
+  float target=atan2f(x-a->x,z-a->z);
+  a->yaw+=clampf(remainderf(target-a->yaw,2*PI),-rate*dt,rate*dt);
+  a->yaw=remainderf(a->yaw,2*PI);
+}
+static void perceive(Actor *a,float dt) {
+  a->sense_wait-=dt;
+  a->memory=fmaxf(0,a->memory-dt);
+  if (a->sense_wait>0) return;
+  a->sense_wait+=.1f;
+  int seen=-1,heard=-1;float near=140,heard_distance=100000;
+  for (int j=0;j<PLAYERS;j++) {
+    const Actor *p=&game.actors[j];
+    if (!p->active || p->hp<=0) continue;
+    float dx=p->x-a->x,dz=p->z-a->z,d=hypotf(dx,dz);
+    bool in_view=d<near && (d<1.5f || dx*sinf(a->yaw)+dz*cosf(a->yaw)>d*.574f);
+    float radius=p->noise>0 ? (p->weapon==1?190:p->weapon==2?95:140) :
+      p->speed>.8f && fabsf(p->vy)<.2f ? ((p->input.buttons&SPRINT)?18:7) : 0;
+    bool clear=false;
+    if (in_view || d<radius) clear=visible(a->x,a->y,a->z,p->x,p->y-.5f,p->z);
+    if (in_view && clear) { seen=j;near=d; }
+    if (d<radius*(clear?1:.25f) && d<heard_distance) { heard=j;heard_distance=d; }
+  }
+  a->enemy_visible=false;
+  if (seen>=0) {
+    const Actor *p=&game.actors[seen];
+    a->awareness=fminf(1,a->awareness+.1f/(near<35?.25f:.6f));
+    if (a->awareness>=1 || (a->alert_state==ENGAGED && a->target==seen)) {
+      a->target=seen;a->alert_state=ENGAGED;a->memory=12;a->enemy_visible=true;
+      a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-.7f;
+    }
+  } else a->awareness=fmaxf(0,a->awareness-.12f);
+  if (!a->enemy_visible && heard>=0) {
+    const Actor *p=&game.actors[heard];
+    a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-.7f;
+    a->memory=fmaxf(a->memory,8);a->target=heard;
+    if (a->alert_state==GUARD) { a->alert_state=SUSPICIOUS;a->investigate_delay=.6f; }
+  }
+  if (!a->enemy_visible && a->alert_state==ENGAGED) a->alert_state=SEARCHING;
+  if (a->memory<=0) { a->alert_state=GUARD;a->target=-1; }
+}
+static void enemy_step(Actor *a,int i,float dt) {
+  int state=a->alert_state;
+  perceive(a,dt);
+  a->input=(Input){0};a->aiming=false;
+  a->investigate_delay=fmaxf(0,a->investigate_delay-dt);
+  if (state!=a->alert_state) a->voice_wait=0;
+  a->voice_wait-=dt;
+  if (a->voice_wait<=0) {
+    a->voice_serial=(a->voice_serial+1)&65535u;
+    a->voice=(int)((i*7+a->voice_serial*3+a->alert_state)%8);
+    a->voice_wait=8+(i*3+a->voice_serial*7)%11;
+  }
+  if (a->alert_state!=GUARD) {
+    float dist=hypotf(a->known_x-a->x,a->known_z-a->z);
+    turn_towards(a,a->known_x,a->known_z,dt,3.2f);
+    float error=fabsf(remainderf(atan2f(a->known_x-a->x,a->known_z-a->z)-a->yaw,2*PI));
+    a->pitch=atan2f(a->known_y-a->y,fmaxf(1,dist));
+    if (a->alert_state==ENGAGED && a->enemy_visible) {
+      a->aiming=dist<75;
+      float maneuver=fmodf(game.time+i*.47f,3.8f);
+      if (dist>12 && maneuver<2.2f && error<.5f) {
+        a->input.forward=dist>18?.32f:0;a->input.strafe=(i%2?1:-1)*.22f;
+      }
+      if (a->cooldown<=0 && a->aim>.95f && error<.12f && (maneuver>=1.8f || dist<12)) {
+        a->ammo=30;shoot(i);a->cooldown=1.5f+(i%3)*.35f;
+      }
+    } else {
+      if (a->alert_state==SUSPICIOUS && a->investigate_delay<=0) a->alert_state=SEARCHING;
+      if (a->alert_state==SEARCHING && dist>2 && error<.65f) a->input.forward=.42f;
+      if (dist<=2) a->yaw+=sinf(game.time*1.3f+i)*dt*.55f;
+    }
+  } else {
+    a->patrol_wait-=dt;
+    float dist=hypotf(a->goal_x-a->x,a->goal_z-a->z);
+    if (a->patrol_wait<=0 || dist<1.2f) {
+      const Objective *o=&game.objectives[(i-PLAYERS)/3];
+      float angle=a->patrol_point++*2.4f+i*1.7f;
+      a->goal_x=o->x+sinf(angle)*(9+i%3*4);a->goal_z=o->z+cosf(angle)*(9+i%3*4);
+      free_spot(&a->goal_x,&a->goal_z);a->patrol_wait=10;
+    }
+    turn_towards(a,a->goal_x,a->goal_z,dt,1.3f);a->pitch=0;
+    if (fabsf(remainderf(atan2f(a->goal_x-a->x,a->goal_z-a->z)-a->yaw,2*PI))<.7f)
+      a->input.forward=.38f;
+  }
+  if (a->input.forward>0 && !walkable(a->x+sinf(a->yaw)*1.2f,a->z+cosf(a->yaw)*1.2f)) {
+    a->input.forward=0;a->input.strafe=(i%2?1:-1)*.32f;a->patrol_wait=fminf(a->patrol_wait,1);
+  }
+}
 unsigned actor_visual_frame(const Actor *a) {
   if (a->shot_anim > 0) return POSE_FIRE + (a->shot_anim < .11f);
   if (a->speed > .15f)
@@ -696,6 +797,7 @@ void game_step(float dt) {
     if (!a->active)
       continue;
     a->flash = fmaxf(0, a->flash - dt);
+    a->noise=fmaxf(0,a->noise-dt);
     a->hit = fmaxf(0, a->hit - dt);
     a->cooldown = fmaxf(0, a->cooldown - dt);
     a->recover = fmaxf(0, a->recover - dt);
@@ -711,55 +813,7 @@ void game_step(float dt) {
       continue;
     }
     if (i >= PLAYERS) {
-      int nearest = -1;
-      float dist = 140;
-      for (int j = 0; j < PLAYERS; j++) {
-        Actor *p = &game.actors[j];
-        float d = hypotf(p->x - a->x, p->z - a->z);
-        if (p->active && p->hp > 0 && d < dist &&
-            visible(a->x, a->y, a->z, p->x, p->y - .5f, p->z)) {
-          nearest = j;
-          dist = d;
-        }
-      }
-      a->input = (Input){0};
-      a->aiming = nearest >= 0 && dist < 75;
-      if (nearest >= 0) {
-        Actor *p = &game.actors[nearest];
-        a->yaw = atan2f(p->x - a->x, p->z - a->z);
-        a->pitch = atan2f(p->y - .7f - a->y, dist);
-        float maneuver = fmodf(game.time + i * .47f, 3.8f);
-        if (dist > 12 && maneuver < 2.2f) {
-          a->input.forward = dist > 18 ? .32f : 0;
-          a->input.strafe = (i%2 ? 1 : -1) * .22f;
-        }
-        if (a->cooldown <= 0 && a->aim > .95f &&
-            (maneuver >= 1.8f || dist < 12)) {
-          a->ammo = 30;
-          shoot(i);
-          a->cooldown = 1.5f + (i % 3) * .35f;
-        }
-      } else {
-        a->patrol_wait -= dt;
-        float distance = hypotf(a->goal_x-a->x,a->goal_z-a->z);
-        if (a->patrol_wait <= 0 || distance < 1.2f) {
-          Objective *o = &game.objectives[(i-PLAYERS)/3];
-          float angle = (a->patrol_point++ * 2.4f) + i * 1.7f;
-          a->goal_x = o->x + sinf(angle) * (9 + i%3*4);
-          a->goal_z = o->z + cosf(angle) * (9 + i%3*4);
-          free_spot(&a->goal_x,&a->goal_z);
-          a->patrol_wait = 10;
-        }
-        a->yaw = atan2f(a->goal_x-a->x,a->goal_z-a->z);
-        a->pitch = 0;
-        a->input.forward = .38f;
-      }
-      if (a->input.forward > 0 &&
-          !walkable(a->x+sinf(a->yaw)*1.2f,a->z+cosf(a->yaw)*1.2f)) {
-        a->input.forward = 0;
-        a->input.strafe = (i%2 ? 1 : -1) * .32f;
-        a->patrol_wait = fminf(a->patrol_wait,1);
-      }
+      enemy_step(a,i,dt);
     } else {
       a->yaw = a->input.yaw;
       a->pitch = a->input.pitch;

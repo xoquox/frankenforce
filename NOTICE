@@ -5,6 +5,12 @@ sound effects and the original MIDI composition: MIT (LICENSE).
 Audio provenance and playback: assets/audio/README.md.
 Weapon images: original AI-generated artwork, offered under MIT to
 the extent rights apply; provenance and prompts: assets/art/PROMPTS.md.
+Soldier speech: "Soldier Voice Acting" by kurt, CC BY 3.0.
+https://opengameart.org/content/soldier-voice-acting
+https://creativecommons.org/licenses/by/3.0/
+Modified: intact excerpts trimmed, resampled, band-limited, faded and normalized.
+Files: assets/audio/voice-0.wav through voice-7.wav; provenance: voices.json.
+License text: LICENSES/CC-BY-3.0.txt. Separate from the MIT-licensed own audio.
 Geographic data are excluded from this software/artwork license.
 
 PREPARED MAP DATA SOURCES

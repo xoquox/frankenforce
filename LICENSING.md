@@ -31,6 +31,7 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | Zusammengeführte DCMAP011-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
 | Eigene Fahrzeugflächen, prozedurale Soldatensprites und KI-generierte Waffenbilder | MIT im Umfang vorhandener Rechte; [Herkunft und Prompts](assets/art/PROMPTS.md) |
 | Eigene MIDI-Titelkomposition und synthetisierte WAV-Geräusche | MIT; [Quellen und Wiedergabe](assets/audio/README.md) |
+| Menschliche Soldatenstimmen von kurt, „Soldier Voice Acting“ | CC BY 3.0, bearbeitet; [Quelle und Änderungen](assets/audio/README.md), Lizenztext `LICENSES/CC-BY-3.0.txt` |
 | SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden

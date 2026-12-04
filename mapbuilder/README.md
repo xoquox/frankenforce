@@ -91,3 +91,10 @@ Neither the game nor the C build calls it.
 MIDI file under `assets/audio/`, with the Python standard library only. This is
 an explicit development command. Game launchers and C builds only load the
 prepared files. [Audio sources and output options](../assets/audio/README.md).
+
+`python3 -m mapbuilder.voices fetch` explicitly downloads the pinned CC BY 3.0
+human speech sources into the development cache. `python3 -m mapbuilder.voices build`
+uses FFmpeg to prepare eight short mono WAV excerpts and `voices.json` provenance.
+FFmpeg and raw Ogg recordings are development inputs only. Normal C builds and
+launchers do not run either command. Credits and changes are in
+[assets/audio/README.md](../assets/audio/README.md).

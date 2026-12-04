@@ -21,14 +21,14 @@ def package(platform, output, sdl_source=None):
             raise ValueError('Windows package requires --sdl-source path/to/SDL-1.2.15.tar.gz for the bundled LGPL library')
         if hashlib.sha256(sdl_source.read_bytes()).hexdigest()!='d6d316a793e5e348155f0dd93b979798933fb98aa1edebcc108829d6474aad00':
             raise ValueError('Unexpected SDL source archive checksum')
-        files=[(binary,'frankenforce.exe'),(ROOT/'run.bat','run.bat'),(ROOT/'build/windows/SDL.dll','SDL.dll'),(sdl_source,'licenses/SDL-1.2.15.tar.gz')]
+        files=[(binary,'frankenforce.exe'),(ROOT/'run.bat','run.bat'),(ROOT/'build/windows/SDL.dll','SDL.dll'),(sdl_source,'LICENSES/SDL-1.2.15.tar.gz')]
     else:
         files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
     files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
-    files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md')]
+    files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md','.json')]
     files += [(mapfile,'data/stettfeld.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
               (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
-    files += [(p,'licenses/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]
+    files += [(p,'LICENSES/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]
     if output.exists():raise ValueError('Package already exists; choose a fresh output name')
     output.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='frankenforce-package-') as temp:

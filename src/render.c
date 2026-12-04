@@ -950,6 +950,87 @@ static void tactical_map(View *v, const Actor *a, bool full) {
             full ? "STETTFELD / 4.096 KM / N OBEN" : "N / 4.096 KM", 0xffc9d6c1,
             1);
 }
+/* North-up local GPS; only teammates and mission waypoints are marked. */
+static void gps(View *v, const Actor *a) {
+  const int size=80, x0=10, y0=49;
+  rect(v,x0-2,y0-2,size+4,size+4,0xff67765c);
+  for(int y=0;y<size;y++) for(int x=0;x<size;x++) {
+    int mx=(int)((a->x+(x-size/2)*4)/map.extent*256);
+    int mz=(int)((a->z+(y-size/2)*4)/map.extent*256);
+    pixel(v,x0+x,y0+y,mx>=0&&mx<256&&mz>=0&&mz<256 ?
+          v->minimap[mz*256+mx] : 0xff172018);
+  }
+  for(int i=0;i<OBJECTIVES+PLAYERS;i++) {
+    float dx,dz; uint32_t color;
+    if(i<OBJECTIVES) {
+      Objective *o=&game.objectives[i];
+      dx=o->x-a->x;dz=o->z-a->z;color=o->done?0xff75b49b:0xffe6c179;
+    } else {
+      Actor *p=&game.actors[i-OBJECTIVES];if(!p->active)continue;
+      dx=p->x-a->x;dz=p->z-a->z;color=0xffd0dbad;
+    }
+    int x=(int)(dx/4)+size/2,y=(int)(dz/4)+size/2;
+    if(x>2&&x<size-3&&y>2&&y<size-3)disc(v,x0+x,y0+y,2,color);
+  }
+  int x=x0+size/2,y=y0+size/2;
+  line(v,x,y,x+(int)(sinf(a->yaw)*9),y+(int)(cosf(a->yaw)*9),0xffffffff);
+  text_draw(v,x0,y0+size+5,"N / 320 M",0xffbdc8a9,1);
+}
+static void combat_hud(View *v, const Actor *a, float yaw) {
+  uint32_t pale=0xffc8d2b5,gold=0xffd1ba7e,dim=0xff71816a;
+  char s[120];int cx=v->w/2, nearest=-1,done=0;float distance=1e9f;
+  for(int k=0;k<OBJECTIVES;k++) {
+    Objective *o=&game.objectives[k];done+=o->done;
+    float d=hypotf(a->x-o->x,a->z-o->z);
+    if(!o->done&&d<distance){nearest=k;distance=d;}
+  }
+  rect(v,6,6,v->w-12,32,0xff172119);
+  /* Compact standing profile and vertical health bar. */
+  disc(v,17,13,3,pale);rect(v,14,17,7,9,pale);
+  line(v,15,25,13,33,pale);line(v,20,25,22,33,pale);
+  line(v,13,19,10,26,pale);line(v,21,19,26,23,pale);
+  rect(v,31,11,4,22,dim);
+  int hp=(int)(clampf(a->hp/kits[a->kit].health,0,1)*22);
+  rect(v,31,33-hp,4,hp,a->hp>kits[a->kit].health*.3f?pale:0xffdd896c);
+  snprintf(s,sizeof s,"%03d",(int)a->hp);text_draw(v,41,11,s,pale,1);
+  text_draw(v,41,25,a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
+  text_draw(v,102,11,weapons[a->weapon].name,pale,1);
+  snprintf(s,sizeof s,"%02d / %02d",a->ammo,weapons[a->weapon].magazine);
+  text_draw(v,102,25,s,gold,1);
+  rect(v,157,25,4,6,a->ammo>0&&a->reload<=0?gold:dim);
+  text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==1?"EINZEL":"AUTO",dim,1);
+  int right=v->w-176;
+  snprintf(s,sizeof s,"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
+           (int)game.time/60,(int)game.time%60);
+  text_draw(v,right,11,s,pale,1);
+  if(nearest>=0)snprintf(s,sizeof s,"WEGPUNKT %c / %04d M",'A'+nearest,(int)distance);
+  else snprintf(s,sizeof s,"ALLE FUNKPUNKTE AKTIV");
+  text_draw(v,right,25,s,gold,1);
+  if(v->zoom==1)gps(v,a);
+  float heading=fmodf(180-yaw*180/PI+360,360);
+  int y=v->h-51;
+  rect(v,cx-96,y-5,192,24,0xff172119);
+  for(int degrees=0;degrees<360;degrees+=15) {
+    float d=fmodf(degrees-heading+540,360)-180;
+    if(fabsf(d)>85)continue;
+    int x=cx+(int)d;
+    line(v,x,y+7,x,y+(degrees%90==0?1:4),pale);
+    if(degrees%90==0) {
+      const char *names[]={"N","O","S","W"};
+      text_draw(v,x-3,y-4,names[degrees/90],pale,1);
+    }
+  }
+  line(v,cx,y+8,cx-3,y+12,gold);line(v,cx,y+8,cx+3,y+12,gold);
+  if(nearest>=0) {
+    Objective *o=&game.objectives[nearest];
+    float bearing=180-atan2f(o->x-a->x,o->z-a->z)*180/PI;
+    float d=fmodf(bearing-heading+540,360)-180;
+    int x=cx+(int)clampf(d,-89,89);
+    text_draw(v,x-3,y-13,(char[]){(char)('A'+nearest),0},gold,1);
+  }
+  snprintf(s,sizeof s,"%03d",(int)heading);
+  text_draw(v,cx+103,y+2,s,pale,1);
+}
 static void weapon(View *v, Actor *a) {
   const Visual *image = visual_weapon((unsigned)a->weapon);
   int size = (int)(v->h * .65f);
@@ -1070,8 +1151,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     Actor *b = &game.actors[i];
     if (i == player || !b->active || b->hp <= 0)
       continue;
-    float facing = atan2f(cam.x - b->x, cam.z - b->z) - b->yaw;
-    int dir = ((int)floorf(facing / (PI / 4) + .5f) + 16) % 8;
+    unsigned dir=actor_view_direction(b,cam.x,cam.z);
     unsigned frame = actor_visual_frame(b);
     const Visual *image = visual_soldier((unsigned)dir, frame);
     sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
@@ -1161,26 +1241,10 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   uint32_t pale = 0xffc8d2b5, gold = 0xffb5c490;
   char s[160];
   int cx = v->w / 2, cy = v->h / 2;
-  float heading = fmodf(180 - yaw * 180 / PI + 360, 360);
-  snprintf(s, sizeof s, "%03d", (int)heading);
-  text_draw(v, cx - 9, 11, s, pale, 1);
-  line(v, cx - 65, 22, cx + 65, 22, 0xff61735b);
-  for (int tick = -4; tick <= 4; tick++)
-    line(v, cx + tick * 15, 20, cx + tick * 15, 24 + (tick == 0 ? 3 : 0), pale);
-  snprintf(s, sizeof s, "FRANKENFORCE / %s", missions[game.mission].name);
-  text_draw(v, 10, 10, s, pale, 1);
-  snprintf(s, sizeof s, "%.0f FPS", fps);
-  text_draw(v, v->w - 50, 10, s, 0xff9aa98e, 1);
-  int done = 0;
-  for (int k = 0; k < OBJECTIVES; k++)
-    done += game.objectives[k].done;
-  snprintf(s, sizeof s, "FUNKNETZ %d/3", done);
-  text_draw(v, 10, 25, s, gold, 1);
-  for (int k = 0; k < OBJECTIVES; k++) {
-    Objective *o = &game.objectives[k];
-    snprintf(s, sizeof s, "%c %s %04dM", 'A' + k, o->done ? "OK" : "--",
-             (int)hypotf(a->x - o->x, a->z - o->z));
-    text_draw(v, 10, 37 + k * 10, s, pale, 1);
+  combat_hud(v,a,yaw);
+  (void)fps;
+  for(int k=0;k<OBJECTIVES;k++) {
+    Objective *o=&game.objectives[k];
     if (!o->done && hypotf(a->x - o->x, a->z - o->z) < 12) {
       text_draw(v, cx - 96, cy + 35, "E HALTEN / FUNKPUNKT AKTIVIEREN", gold,
                 1);
@@ -1194,13 +1258,6 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     line(v, cx, cy - 5, cx, cy - 2, pale);
     line(v, cx, cy + 2, cx, cy + 5, pale);
   }
-  snprintf(s, sizeof s, "HP %03d   MAG %02d/%02d   KILLS %02d", (int)a->hp,
-           a->ammo, weapons[a->weapon].magazine, a->kills);
-  rect(v, 6, v->h - 40, 214, 21, 0xff1a241b);
-  text_draw(v, 11, v->h - 33, s, pale, 1);
-  text_draw(v, 10, v->h - 67, weapons[a->weapon].name, 0xff9fad91, 1);
-  text_draw(v, 10, v->h - 55, "F1 HILFE   M KARTE   F5 AUFLOESUNG", 0xff9fad91,
-            1);
   if (tactical)
     tactical_map(v, a, true);
   text_draw(v, 10, v->h - 22, "(C) OPENSTREETMAP CONTRIBUTORS / ODBL 1.0",

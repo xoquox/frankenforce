@@ -88,7 +88,7 @@ Drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden hal
 
 In der Ausrüstung **Präzisionsgewehr** wählen. Das Zielfernrohr startet mit 4× und verändert die Perspektive des CPU-Renderers bis 32×; Maus und Pfeiltasten werden entsprechend feiner. Gelände und Bäume erhalten im Zoom wieder ihre feineren Detailstufen. Das Absehen besitzt Milliradian-Teilstriche; Vergrößerung und Absehen sind lokal, Treffer werden weiterhin vom Server geprüft. Die Waffenreichweite bleibt 1.100 m, die Sichtweite hängt vom Profil ab.
 
-Das HUD ist zurückhaltend; Hilfe und Übersichtskarte erscheinen auf Tastendruck. Fenstername, Startbildschirm und Einsätze tragen den Titel „Frankenforce“.
+Das HUD zeigt Soldatenprofil und Gesundheit, Waffe und Magazin, Missionsfortschritt und den nächsten Wegpunkt. Ein nordorientiertes GPS zeigt 320 m Umgebung, Teammitglieder und Funkpunkte; darunter liegt der Richtungskompass mit Wegpunktmarkierung. Hilfe und große Übersichtskarte erscheinen auf Tastendruck. Fenstername, Startbildschirm und Einsätze tragen den Titel „Frankenforce“.
 
 ## Ton und MIDI-Musik
 
@@ -99,7 +99,7 @@ Titelmelodie **Fränkische Wacht** liegt als `assets/audio/title.mid` bei und l�
 in Titel-, Missions- und Ausrüstungsmenüs. Beim Einsatzstart blendet sie aus;
 im Spielmenü laufen die Spielgeräusche weiter.
 
-Unter **Einstellungen → Ton und MIDI-Musik** sind Geräusch- und Musiklautstärke
+Unter **Einstellungen → Ton und MIDI-Musik** sind Geräusch-, Stimmen- und Musiklautstärke
 getrennt einstellbar. **MIDI-Ausgabe: Auto / Hardware** verwendet einen passenden
 MIDI-Ausgang: WinMM unter Windows, ALSA-Sequencer oder Raw-MIDI unter Linux.
 Ohne nutzbaren Ausgang übernimmt der eingebaute Synthesizer. **Intern** wählt ihn
@@ -110,6 +110,10 @@ fensterlose Clients öffnen keine Audio- oder MIDI-Geräte.
 
 Die Audiodateien sind fertig enthalten; SoundFonts und Downloads werden nicht
 benötigt. Originale Melodie, Geräusche und Erzeugungscode stehen unter MIT.
+Gegner sprechen gelegentlich kurze, gedämpfte englische Sprachfragmente aus
+„Soldier Voice Acting“ von kurt ([OpenGameArt](https://opengameart.org/content/soldier-voice-acting),
+CC BY 3.0). Die bearbeiteten Aufnahmen samt Quellenvermerken sind enthalten;
+Entfernung und Sichtdeckung dämpfen sie. Der Regler **Stimmen** kann sie stummschalten.
 
 ## Netzwerk
 
@@ -119,7 +123,7 @@ benötigt. Originale Melodie, Geräusche und Erzeugungscode stehen unter MIT.
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN4** und dieselbe **DCMAP011-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN5** und dieselbe **DCMAP011-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
 Die Simulation läuft mit 60 Hz, Zustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
@@ -133,9 +137,9 @@ Straßen im Umkreis von 720 m um das Ortszentrum erhalten scharf begrenzte, dem 
 
 Amtliche Nutzungsgruppen und ergänzende OSM-Tags unterscheiden Wohnhäuser, Wirtschaftsgebäude, Garagen und Kirchen. Dachfarben werden vorab aus einem DOP20-Luftbild in eine kleine Palette übertragen. Fassaden besitzen verschiedene Putzfarben, Fensterarten, Fensterläden, dunkles Fachwerk mit Ständern, Riegeln und diagonalen Streben sowie Sockel. Wohnhausfenster werden je Wand in vollständigen Reihen mit ungefähr 5,6 m Abstand aufbereitet. Wandränder bleiben frei, Giebel erhalten höchstens ein mittiges Fenster, dessen gesamter Rahmen unter die Dachkante passen muss. Die Fenster- und Geschossaufteilung ist angenähert; es werden keine vermessenen Fenster oder Fassaden behauptet. Mariä Himmelfahrt verwendet ihre LoD2-Dach- und Turmflächen. Kartierte Mauern und Bänke sowie angenäherte Friedhofseinfassungen mit Zugängen und Grabsteinen ergänzen den Ort. Gärten erhalten sparsame Büsche, einzelne kleinere Bäume und niedrige offene Mauerstücke. Die Anordnung ist angenähert und stellt keine vermessenen Grundstücksgrenzen dar. DOP20-Grünbereiche geben Gartenflächen eine vorberechnete Rasenfarbe. Straßen und Gebäudeflächen werden bei der Dekoration ausgespart. Mauern und massive Dekoration haben Kollision.
 
-Bäume, Gartenbüsche und Figuren sind Sprites. Figuren besitzen acht Blickrichtungen und 23 Posen: Stand, acht Laufschritte mit gesenkter und acht mit angelegter Waffe, drei Bilder fürs Anlegen, Zielen sowie Schuss und Rückstoß. Die Schrittphase folgt der zurückgelegten Strecke. Gegner patrouillieren, bewegen sich bei Sichtkontakt vorwärts und seitlich und halten für gezieltes Feuer kurz an. Der Server überträgt Schrittphase, Anlegen und Schusszustand; Clients führen die Animation zwischen Paketen weiter. Gartenbüsche werden bis 180 m, Gartenbäume bis 420 m gezeichnet; das Zielfernrohr verlängert diese Detailreichweiten. Gartenpflanzen werden nicht zu Waldkronengruppen zusammengefasst. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die drei Waffenansichten verwenden vereinfachte, gemalte 384×384-Bilder mit transparentem Hintergrund. Soldatenbilder besitzen 100×112 Pixel. PKWs, Kleinbusse und kleine LKWs sind kleine, fest ausgerichtete CPU-Flächenmodelle in drei Farben; 85 Fahrzeuge stehen verteilt an Ortsstraßen und Einfahrten. Sie bieten Kollision und Sichtdeckung und sind nicht fahrbar. Fahrzeuge nutzen dieselbe Software-Projektion und Tiefenprüfung wie Gebäude. Waffen- und Soldatenbilder liegen fertig unter `assets/visuals.ffz`. Herkunft und Prompts der mit dem eingebauten Bildwerkzeug erzeugten Waffenbilder und der prozeduralen Figuren stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md). SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
+Bäume, Gartenbüsche und Figuren sind Sprites. Figuren besitzen acht Blickrichtungen und 23 Posen: Stand, acht Laufschritte mit gesenkter und acht mit angelegter Waffe, drei Bilder fürs Anlegen, Zielen sowie Schuss und Rückstoß. Die Schrittphase folgt der zurückgelegten Strecke. Gegner patrouillieren unabhängig vom Spieler. Ihr Sichtfeld beträgt 110 Grad bei höchstens 140 m; Gelände und Gebäude verdecken Ziele. Sichtkontakt benötigt eine kurze Reaktionszeit. Schritte sind im Nahbereich hörbar, Rennen und Schüsse weiter; Deckung dämpft Geräusche. Verdächtige Geräusche lösen eine Untersuchung aus. Gegner drehen sich zum bemerkten Ort, bewegen sich bei bestätigtem Sichtkontakt vorwärts und seitlich und halten für gezieltes Feuer kurz an. Bei verlorener Sicht suchen sie am letzten bekannten Ort; ohne weiteren Kontakt kehren sie zur Patrouille zurück. Seiten- und Rückenansichten folgen ihrer eigenen Blickrichtung. Der Server überträgt Schrittphase, Anlegen und Schusszustand; Clients führen die Animation zwischen Paketen weiter. Gartenbüsche werden bis 180 m, Gartenbäume bis 420 m gezeichnet; das Zielfernrohr verlängert diese Detailreichweiten. Gartenpflanzen werden nicht zu Waldkronengruppen zusammengefasst. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die drei Waffenansichten verwenden vereinfachte, gemalte 384×384-Bilder mit transparentem Hintergrund. Soldatenbilder besitzen 100×112 Pixel. PKWs, Kleinbusse und kleine LKWs sind kleine, fest ausgerichtete CPU-Flächenmodelle in drei Farben; 85 Fahrzeuge stehen verteilt an Ortsstraßen und Einfahrten. Sie bieten Kollision und Sichtdeckung und sind nicht fahrbar. Fahrzeuge nutzen dieselbe Software-Projektion und Tiefenprüfung wie Gebäude. Waffen- und Soldatenbilder liegen fertig unter `assets/visuals.ffz`. Herkunft und Prompts der mit dem eingebauten Bildwerkzeug erzeugten Waffenbilder und der prozeduralen Figuren stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md). SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **38,2 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,6 MiB Sprite-Pixel, bei Audio etwa 1,62 MiB für Geräusche und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **38,2 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,6 MiB Sprite-Pixel, bei Audio etwa 1.93 MiB für Geräusche, Stimmen und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
 OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung und fahrbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Patrouillen- und Angriffsabläufe.
 
@@ -145,14 +149,14 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht, feste Nordrichtung | 1280×720 | 24,9 | 67,8 MiB |
-| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 60,3 | 60,8 MiB |
-| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 42,9 | 60,6 MiB |
-| Zielfernrohr 32×, Nordrichtung | 1280×720 | 33,3 | 67,9 MiB |
+| Ortsansicht, feste Nordrichtung | 1280×720 | 43,6 | 68,3 MiB |
+| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 103,5 | 61,1 MiB |
+| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 76,1 | 61,3 MiB |
+| Zielfernrohr 32×, Nordrichtung | 1280×720 | 59,5 | 68,2 MiB |
 
-Im direkten Vergleich bei identischer Ansicht und Kernbindung liegt die Bildrate des niedrigen Profils nahezu gleichauf; der maximale Prozessspeicher sinkt um etwa 0,8 MiB. Die CPU-Frequenz ist nicht fixiert. Vergleichsläufe und getrennte Werte für Karten- und Sprite-Speicher stehen im Messbericht.
+Mit initialisierter Audioausgabe einschließlich Stimmen benötigt das niedrige Profil hier **63.7 MiB maximalen residenten Prozessspeicher**. Davon sind **38.16 MiB** separat ausgewiesene Kartenallokationen und **1.93 MiB** Audioallokationen. Der Dummy-Treiber ersetzt die Soundkarte. Die CPU-Frequenz ist nicht fixiert; diese aktuellen Messungen belegen keine Beschleunigung gegenüber anderen Programmständen.
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **173 KiB**, die Karte **11,58 MiB** Speicherplatz; die vorbereiteten Sprite-Grafiken zusätzlich **1,24 MiB** und Audio/MIDI etwa **124 KiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **181 KiB**, die Karte **11,58 MiB** Speicherplatz; die vorbereiteten Sprite-Grafiken zusätzlich **1.26 MiB** und Audio/MIDI etwa **444 KiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Plattformen
 
