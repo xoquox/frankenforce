@@ -38,20 +38,21 @@ def build():
         event(t,bytes([0x90|ch,pitch,velocity]));event(t+length,bytes([0x80|ch,pitch,0]))
     event(0,b'\xff\x51\x03'+(555556).to_bytes(3,'big'))
     title=b'Frankenforce - Fraenkische Wacht';event(0,b'\xff\x03'+vlq(len(title))+title)
-    for ch,program,volume in ((0,60,78),(1,48,54),(2,32,70)):
+    for ch,program,volume in ((0,60,76),(1,48,78),(2,32,86)):
         event(0,bytes([0xc0|ch,program]));event(0,bytes([0xb0|ch,7,volume]))
+    event(0,bytes([0xb9,7,50]))
     melody=((62,69,67,65),(64,65,67,64),(65,69,72,69),(67,65,64,62),
             (62,65,69,74),(72,69,67,65),(64,67,69,61),(62,69,65,62))
     chords=((50,53,57),(48,52,55),(46,50,53),(45,49,52),(50,53,57),(46,50,53),(45,49,52),(50,53,57))
     for bar in range(16):
         start=bar*384
         for beat,p in enumerate(melody[bar%8]):
-            note(0,p,start+beat*96,78 if beat<3 else 88,68 if beat%2 else 78)
-        for p in chords[bar%8]:note(1,p+12,start,370,42)
-        for beat in (0,2):note(2,chords[bar%8][0]-12,start+beat*96,160,63)
-        for beat in (1,3):note(9,38,start+beat*96,22,44)
+            note(0,p,start+beat*96,78 if beat<3 else 88,64 if beat%2 else 72)
+        for p in chords[bar%8]:note(1,p+12,start,370,48)
+        for beat in (0,2):note(2,chords[bar%8][0]-12,start+beat*96,160,64)
+        for beat in (1,3):note(9,38,start+beat*96,22,32)
         if bar%4==3:
-            for tick in (312,336,360):note(9,38,start+tick,14,30)
+            for tick in (312,336,360):note(9,38,start+tick,14,24)
     event(16*384,b'\xff\x2f\x00')
     track=bytearray();last=0
     for t,data in sorted(events,key=lambda e:(e[0],0 if e[1][0]&0xf0==0x80 else 1)):

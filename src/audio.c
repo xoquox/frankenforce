@@ -89,10 +89,12 @@ static void synth_note(unsigned note,unsigned velocity,unsigned program,unsigned
     phase+=increment;
     int value=sine[phase>>22];
     if (channel==9) { noise=noise*1664525u+1013904223u;value=(int)(noise>>17)-16384; }
-    else if (program>=48 && program<64) value=(value*3+sine[(phase*2u)>>22])/4;
+    else if (program>=48 && program<56) value=(value*4+sine[(phase*2u)>>22]+sine[(phase*3u)>>22]/3)/5;
+    else if (program>=56 && program<64) value=(value*6+sine[(phase*2u)>>22]*2+sine[(phase*3u)>>22])/9;
     else if (program>=32 && program<40) value=(value*4+sine[(phase*2u)>>22])/5;
-    float envelope=fminf(1,i/(float)(RATE/80));
-    if (channel==9) envelope*=expf(-i/(float)(RATE/35));
+    unsigned attack=program>=48 && program<56 ? RATE/20 : program>=56 && program<64 ? RATE/33 : RATE/80;
+    float envelope=fminf(1,i/(float)attack);
+    if (channel==9) envelope*=expf(-(float)i/(RATE/35.f));
     else if (i>=length) envelope*=1-(i-length)/(float)(tail?tail:1);
     int sample=theme.pcm[start+i]+(int)(value*envelope*velocity/(127.f*9));
     theme.pcm[start+i]=(int16_t)(sample>32767?32767:sample< -32768?-32768:sample);
@@ -117,6 +119,10 @@ static bool bake_theme(void) {
   }
   for (unsigned ch=0;ch<16;ch++) for (unsigned n=0;n<128;n++)
     if (velocity[ch][n]) synth_note(n,velocity[ch][n],program[ch],ch,starts[ch][n],theme.count-RATE/5);
+  int peak=0;
+  for (unsigned i=0;i<theme.count;i++) if (abs(theme.pcm[i])>peak) peak=abs(theme.pcm[i]);
+  if (peak) for (unsigned i=0;i<theme.count;i++)
+    theme.pcm[i]=(int16_t)((int)theme.pcm[i]*12000/peak);
   return true;
 }
 static bool load_effect(unsigned i,const char *name) {
@@ -261,13 +267,29 @@ int audio_self_test(void) {
   if (!audio_init()) { audio_close();return 1; }
   audio_configure(80,40,0);
   SDL_PauseAudio(1);
+  int fail=0,peak=0;
+  for (unsigned i=0;i<theme.count;i++) if (abs(theme.pcm[i])>peak) peak=abs(theme.pcm[i]);
+  fail|=peak!=12000;
+  /* A percussion note must decay without clipping or a sustained DC plateau. */
+  Sample song=theme;
+  theme=(Sample){calloc(RATE/2,sizeof(int16_t)),RATE/2};
+  if (!theme.pcm) { theme=song;audio_close();return 1; }
+  synth_note(38,100,0,9,0,RATE/5);
+  uint64_t early=0,late=0;
+  for (unsigned i=0;i<theme.count;i++) {
+    fail|=abs(theme.pcm[i])>=16000;
+    if (i<RATE/20) early+=(unsigned)abs(theme.pcm[i]);
+    if (i>=RATE/5 && i<RATE/4) late+=(unsigned)abs(theme.pcm[i]);
+  }
+  fail|=!early || early<late*20;
+  free(theme.pcm);theme=song;
   int16_t output[4096];music_gain=256;title=true;theme_pos=0;
   mix(NULL,(Uint8 *)output,sizeof output);
   unsigned energy=0;for (unsigned i=0;i<4096;i++) energy+=(unsigned)abs(output[i]);
   if (!energy) { audio_close();return 1; }
   title=false;music_gain=0;play(RIFLE,1,-1,3);mix(NULL,(Uint8 *)output,sizeof output);
   uint64_t left=0,right=0;for (unsigned i=0;i<2048;i++) { left+=(unsigned)abs(output[i*2]);right+=(unsigned)abs(output[i*2+1]); }
-  int fail=left<=right || !right;
+  fail|=left<=right || !right;
   audio_configure(0,0,0);mix(NULL,(Uint8 *)output,sizeof output);
   for (unsigned i=0;i<4096;i++) fail|=output[i]!=0;
   audio_close();return fail;

@@ -64,11 +64,11 @@
     },
     {
       "path": "data/audio-benchmark.json",
-      "sha256": "40fc87a2198f4bd86904aa0a0327db9cef48d668837195e938400df93c480d60"
+      "sha256": "19be37e0b23d9192b06ca637a4fe57e5a62012f0ab305ed13c84a893406e143c"
     },
     {
       "path": "assets/audio/README.md",
-      "sha256": "6ae88efb74e9ff84126f853d41593318a0821c26d1677192a9b02cf10460d1b4"
+      "sha256": "832f5ee72bfe023dc6eb10b74aa8f4c69c051f5c2f9230d7e1bd1bba6a822777"
     },
     {
       "path": "assets/audio/click.wav",
@@ -104,7 +104,7 @@
     },
     {
       "path": "assets/audio/title.mid",
-      "sha256": "969171f1bd859415199c111d669b456a523969bac8b85d98f1f8b44861299929"
+      "sha256": "75d343a2ba6d6d3ad713507841cbae01442896d0b917c8642313a2bef060ed54"
     },
     {
       "path": "assets/visuals.ffz",
@@ -156,7 +156,7 @@
     },
     {
       "path": "src/audio.c",
-      "sha256": "98640ee77f61ac370cc4d9cd4f7c6c7ad23199cac5e7c7160d1fead330d7a968"
+      "sha256": "420a13a4b9c6b5ffe75e063a58fe5d956bac943e97606885660db8c9e558ec95"
     },
     {
       "path": "src/audio.h",
@@ -240,7 +240,7 @@
     },
     {
       "path": "tests/audio_integration.py",
-      "sha256": "277e88079d7f637e3fed911675a1a7273fcd83a9ea2474fbc3f0fb8f46da2265"
+      "sha256": "dec13686bf2604ef6363f172da466ae0d89df57fcbfecaf0cc15f4272554c40a"
     },
     {
       "path": "tests/audio_test.c",
@@ -324,7 +324,7 @@
     },
     {
       "path": "mapbuilder/audio.py",
-      "sha256": "56bcbbfd407ab10e87a8426d0a1954dc90213d85cc69ca0dd06d93c9353d5b16"
+      "sha256": "2159d9c43eeed974e1cdfdaa951c6ad1cd38a9b66db302c863e4c7e51b8fa498"
     },
     {
       "path": "mapbuilder/compiler.py",

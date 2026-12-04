@@ -1,5 +1,5 @@
 """Capture the real SDL 1.2 callback to disk, without sound hardware."""
-import array,json,os,subprocess,tempfile
+import array,json,os,subprocess,tempfile,math
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix='frankenforce-audio-') as name:
@@ -13,6 +13,10 @@ with tempfile.TemporaryDirectory(prefix='frankenforce-audio-') as name:
         data=array.array('h');data.frombytes(output.read_bytes())
         assert len(data)>22050
         if muted:assert not any(data),'Muted startup must be silent from its first callback'
-        else:assert sum(abs(s) for s in data)>10000,'Title MIDI must reach the SDL output callback'
+        else:
+            peak=max(abs(s) for s in data)
+            rms=math.sqrt(sum(s*s for s in data)/len(data))
+            assert 2000<peak<=5000,(peak,'Music must have audible level and headroom at 40 percent')
+            assert rms>400,(rms,'Music must not disappear into the background')
         info=json.loads(report.read_text());assert info['audio_bytes']>1000000 and info['audio_backend']=='SDL / internal MIDI'
     print('AUDIO OUTPUT PASS: actual SDL disk callback plays title MIDI and starts muted without a sound card')

@@ -20,7 +20,11 @@ python3 -m mapbuilder.audio
 The game reads the supplied MIDI and WAV files. It does not generate or download
 assets. Its compact internal MIDI synthesizer prepares one mono PCM loop at
 startup. SDL 1.2 mixes stereo effects and music at 22050 Hz. The internal timbres
-are simple approximations; a General MIDI output provides its own instruments.
+are simple approximations with separate attack shapes for strings and brass.
+Percussion decays exponentially. The complete internal music loop is peak-balanced
+to 12000/32767 before the user volume setting, leaving headroom for menu sounds.
+The MIDI file balances accompaniment, melody, bass and restrained percussion;
+a General MIDI output provides its own instruments.
 
 Hardware output in **Settings → Sound and MIDI music → MIDI output**:
 
