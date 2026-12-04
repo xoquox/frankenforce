@@ -90,6 +90,27 @@ In der Ausrüstung **Präzisionsgewehr** wählen. Das Zielfernrohr startet mit 4
 
 Das HUD ist zurückhaltend; Hilfe und Übersichtskarte erscheinen auf Tastendruck. Fenstername, Startbildschirm und Einsätze tragen den Titel „Frankenforce“.
 
+## Ton und MIDI-Musik
+
+Schüsse besitzen eigene Klänge für Sturmgewehr, Präzisionsgewehr und Maschinenpistole.
+Schritte, Treffer, Nachladen, Missionsfortschritt und Menüs haben eigene Geräusche.
+Entfernte Geräusche werden leiser und im Stereobild positioniert. Die eigene
+Titelmelodie **Fränkische Wacht** liegt als `assets/audio/title.mid` bei und läuft
+in Titel-, Missions- und Ausrüstungsmenüs. Beim Einsatzstart blendet sie aus;
+im Spielmenü laufen die Spielgeräusche weiter.
+
+Unter **Einstellungen → Ton und MIDI-Musik** sind Geräusch- und Musiklautstärke
+getrennt einstellbar. **MIDI-Ausgabe: Auto / Hardware** verwendet einen passenden
+MIDI-Ausgang: WinMM unter Windows, ALSA-Sequencer oder Raw-MIDI unter Linux.
+Ohne nutzbaren Ausgang übernimmt der eingebaute Synthesizer. **Intern** wählt ihn
+direkt. Ein MIDI-Eingang allein ist kein Klangerzeuger. Konkrete Gerätewahl,
+Vorbereitung und Prüfgrenzen stehen unter [Audio](assets/audio/README.md).
+`--no-audio` schaltet die Audioinitialisierung vollständig ab. Server und
+fensterlose Clients öffnen keine Audio- oder MIDI-Geräte.
+
+Die Audiodateien sind fertig enthalten; SoundFonts und Downloads werden nicht
+benötigt. Originale Melodie, Geräusche und Erzeugungscode stehen unter MIT.
+
 ## Netzwerk
 
 ```sh
@@ -114,13 +135,13 @@ Amtliche Nutzungsgruppen und ergänzende OSM-Tags unterscheiden Wohnhäuser, Wir
 
 Bäume, Gartenbüsche und Figuren sind Sprites. Figuren besitzen acht Blickrichtungen und 23 Posen: Stand, acht Laufschritte mit gesenkter und acht mit angelegter Waffe, drei Bilder fürs Anlegen, Zielen sowie Schuss und Rückstoß. Die Schrittphase folgt der zurückgelegten Strecke. Gegner patrouillieren, bewegen sich bei Sichtkontakt vorwärts und seitlich und halten für gezieltes Feuer kurz an. Der Server überträgt Schrittphase, Anlegen und Schusszustand; Clients führen die Animation zwischen Paketen weiter. Gartenbüsche werden bis 180 m, Gartenbäume bis 420 m gezeichnet; das Zielfernrohr verlängert diese Detailreichweiten. Gartenpflanzen werden nicht zu Waldkronengruppen zusammengefasst. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die drei Waffenansichten verwenden vereinfachte, gemalte 384×384-Bilder mit transparentem Hintergrund. Soldatenbilder besitzen 100×112 Pixel. PKWs, Kleinbusse und kleine LKWs sind kleine, fest ausgerichtete CPU-Flächenmodelle in drei Farben; 85 Fahrzeuge stehen verteilt an Ortsstraßen und Einfahrten. Sie bieten Kollision und Sichtdeckung und sind nicht fahrbar. Fahrzeuge nutzen dieselbe Software-Projektion und Tiefenprüfung wie Gebäude. Waffen- und Soldatenbilder liegen fertig unter `assets/visuals.ffz`. Herkunft und Prompts der mit dem eingebauten Bildwerkzeug erzeugten Waffenbilder und der prozeduralen Figuren stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md). SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **38,2 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,6 MiB Sprite-Pixel, übrige Texturen, SDL, libc und Allokator kommen hinzu. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **38,2 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,6 MiB Sprite-Pixel, bei Audio etwa 1,62 MiB für Geräusche und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Das ist keine Messung des gesamten Betriebssystems.
 
-OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung, fahrbare Fahrzeuge und Sound sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Patrouillen- und Angriffsabläufe.
+OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung und fahrbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; getrennte Brückenebenen werden nicht ausgewertet. Bäume haben keine Kollision; die KI verwendet einfache Patrouillen- und Angriffsabläufe.
 
 ## Leistungsmessungen
 
-Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180 Bilder, SDL-Dummy-Ausgabe ohne parallel laufende Compilerjobs.
+Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180 Bilder, SDL-Dummy-Ausgabe ohne parallel laufende Compilerjobs. Die Renderer-Referenzmessung erfolgt ohne Audio. Der getrennte [Audio-Vergleich](data/audio-benchmark.json) erfasst denselben niedrigen Bildmodus mit und ohne initialisierte SDL-Audioausgabe; ein Dummy-Treiber ersetzt dort die Soundkarte.
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
@@ -131,7 +152,7 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 Im direkten Vergleich bei identischer Ansicht und Kernbindung liegt die Bildrate des niedrigen Profils nahezu gleichauf; der maximale Prozessspeicher sinkt um etwa 0,8 MiB. Die CPU-Frequenz ist nicht fixiert. Vergleichsläufe und getrennte Werte für Karten- und Sprite-Speicher stehen im Messbericht.
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **145 KiB**, die Karte **11,58 MiB** Speicherplatz; die vorbereiteten Sprite-Grafiken zusätzlich **1,24 MiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **173 KiB**, die Karte **11,58 MiB** Speicherplatz; die vorbereiteten Sprite-Grafiken zusätzlich **1,24 MiB** und Audio/MIDI etwa **124 KiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Plattformen
 

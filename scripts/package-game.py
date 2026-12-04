@@ -25,6 +25,7 @@ def package(platform, output, sdl_source=None):
     else:
         files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
     files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
+    files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md')]
     files += [(mapfile,'data/stettfeld.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
               (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
     files += [(p,'licenses/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]

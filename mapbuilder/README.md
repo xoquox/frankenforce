@@ -84,3 +84,10 @@ python3 -m mapbuilder.vehicles
 
 This explicit development command updates the prepared map and provenance hash.
 Neither the game nor the C build calls it.
+
+## Prepared audio
+
+`python3 -m mapbuilder.audio` prepares the original sound effects and the title
+MIDI file under `assets/audio/`, with the Python standard library only. This is
+an explicit development command. Game launchers and C builds only load the
+prepared files. [Audio sources and output options](../assets/audio/README.md).

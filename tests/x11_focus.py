@@ -49,7 +49,7 @@ def run(binary):
             try:
                 display = xserver.stdout.readline().strip()
                 assert display.isdigit(), 'Xvfb did not start'
-                env = dict(os.environ, DISPLAY=':' + display, SDL_VIDEODRIVER='x11',
+                env = dict(os.environ, SDL_AUDIODRIVER='dummy', FRANKENFORCE_MIDI_DEVICE='none', DISPLAY=':' + display, SDL_VIDEODRIVER='x11',
                            FRANKENFORCE_CONFIG=str(folder / 'settings.cfg'))
                 manager = subprocess.Popen(['openbox', '--sm-disable'], env=env, stdout=log, stderr=log)
                 time.sleep(.4)

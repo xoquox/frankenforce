@@ -7,7 +7,7 @@ CFLAGS ?= -O2 -std=c99 -Wall -Wextra -pedantic
 LDLIBS += $(SDL_LIBS) -lz -lm
 ifeq ($(OS),Windows_NT)
 CPPFLAGS += -D_WIN32_WINNT=0x0500 -DWINVER=0x0500 -D__USE_MINGW_ANSI_STDIO=1
-LDLIBS += -lws2_32
+LDLIBS += -lws2_32 -lwinmm
 endif
 ifeq ($(FF_SDL_NET),1)
 CPPFLAGS += -DFF_SDL_NET
@@ -16,11 +16,15 @@ endif
 ifneq ($(OS),Windows_NT)
 ifeq ($(shell uname -s),Linux)
 LDLIBS += -lrt
+ifneq ($(shell pkg-config --exists alsa 2>/dev/null && echo yes),)
+CPPFLAGS += -DFF_ALSA_MIDI $(shell pkg-config --cflags alsa)
+LDLIBS += $(shell pkg-config --libs alsa)
 endif
 endif
-SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/platform.c src/udp.c src/video.c src/visuals.c
-HEADERS = src/game.h src/menu.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h
-.PHONY: all clean test test-platform legacy
+endif
+SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
+HEADERS = src/game.h src/menu.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
+.PHONY: all clean test test-platform test-audio legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)
 TARGET = frankenforce.exe
@@ -31,8 +35,8 @@ $(TARGET): $(SOURCES) $(HEADERS) Makefile
 legacy:
 	$(MAKE) clean
 	$(MAKE) CFLAGS='-Os -std=c99 -Wall -Wextra -fomit-frame-pointer'
-test: $(TARGET)
-	./$(TARGET) --self-test
+test: $(TARGET) test-audio
+	SDL_AUDIODRIVER=dummy FRANKENFORCE_MIDI_DEVICE=none ./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
 	python3 tests/gardens_test.py
@@ -41,7 +45,11 @@ test: $(TARGET)
 	python3 tests/osm_test.py
 	python3 tests/integration.py
 	python3 tests/frontend.py
+	python3 tests/audio_integration.py
 	$(MAKE) test-platform
+test-audio:
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/audio_test.c src/audio.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-audio-test $(LDFLAGS) $(LDLIBS)
+	SDL_AUDIODRIVER=dummy /tmp/frankenforce-audio-test
 test-platform:
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/platform_test.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-platform-test $(LDFLAGS) $(LDLIBS)
 	SDL_VIDEODRIVER=dummy /tmp/frankenforce-platform-test

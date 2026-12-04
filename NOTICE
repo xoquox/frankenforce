@@ -1,6 +1,8 @@
 Frankenforce
 Copyright (c) 2026 Christian Ehehalt and Frankenforce contributors
-Own source code, articulated soldier artwork and vehicle artwork: MIT (LICENSE).
+Own source code, articulated soldier artwork, vehicle artwork, synthesized
+sound effects and the original MIDI composition: MIT (LICENSE).
+Audio provenance and playback: assets/audio/README.md.
 Weapon images: original AI-generated artwork, offered under MIT to
 the extent rights apply; provenance and prompts: assets/art/PROMPTS.md.
 Geographic data are excluded from this software/artwork license.

@@ -27,7 +27,7 @@ def build(prefix, dummy, jobs):
     if not source.exists():
         with tarfile.open(archive) as tar:
             tar.extractall(deps, filter='data')
-    flags = ['--prefix=' + str(prefix.resolve()), '--disable-audio',
+    flags = ['--prefix=' + str(prefix.resolve()), '--enable-audio',
              '--disable-cdrom', '--disable-joystick', '--disable-video-opengl',
              '--disable-video-dga', '--disable-video-fbcon']
     if dummy:

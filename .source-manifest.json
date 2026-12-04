@@ -8,19 +8,19 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "5d8d1a9a9d22a804a2f0e0ab798cc6d8ec8ad27037f07cab33df829b9419f403"
+      "sha256": "0900b2553ffb07eeb59cee32bd44c0820b0f8ba68036c0a932eb943fd824b4e6"
     },
     {
       "path": "NOTICE",
-      "sha256": "e2c47e46cd7439fc01f5f13626e1498f68b1f4017321589f08e0ce553e3e6ad5"
+      "sha256": "eaf6130822dd2c83c4c74cb1d16321fdad6cdb952ea2aad3767caebd4f5d5e5d"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "8d5cad5a599a7d73b532ce2391955fae702845f5acaca141aa16aba9dd8f7b9b"
+      "sha256": "aef0171b891718be65cdf99c84b4d1387357902aceb610e248788e9dac78e2e8"
     },
     {
       "path": "README.md",
-      "sha256": "2c9af885b62d3b3c028a58fb41ba737b19fab8ea4d53e090d9207a63ffcab583"
+      "sha256": "f7b8e68bb6c40d8411a6fbf2030b82bdc8264c20fdac5b5fa207a5087142df02"
     },
     {
       "path": "AGENTS.md",
@@ -28,11 +28,11 @@
     },
     {
       "path": "Makefile",
-      "sha256": "82f1963e33f0f25749506b98d1fc574e9191d901b282b9c4f6b61dff22199e92"
+      "sha256": "2d96c5928f150b6471028329578bba523ffcc8aeaedae9b4665b39ff61540a16"
     },
     {
       "path": "shell.nix",
-      "sha256": "2887e84df94112ff44d61ebdcee55e527cbec41087396c00e86238fdbb112f91"
+      "sha256": "b37a386013826fc17e1278b16bd8b178597df11f6562dd1dea4aa1a7f62ea415"
     },
     {
       "path": "run.sh",
@@ -44,7 +44,7 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "af3b24f1ab5f437c59b1f2973b254318e6fbbac76604d6eac766c0dad763ad54"
+      "sha256": "8f28a3a1b1f31680325b0879b4dd3b1254a98647f917ace30000654d5f642968"
     },
     {
       "path": ".gitignore",
@@ -61,6 +61,50 @@
     {
       "path": "data/forest-benchmark.json",
       "sha256": "bdb33f3be3a203eac204615ab2a73bfb7a39eb81c986721241a93e00f684cfc8"
+    },
+    {
+      "path": "data/audio-benchmark.json",
+      "sha256": "40fc87a2198f4bd86904aa0a0327db9cef48d668837195e938400df93c480d60"
+    },
+    {
+      "path": "assets/audio/README.md",
+      "sha256": "6ae88efb74e9ff84126f853d41593318a0821c26d1677192a9b02cf10460d1b4"
+    },
+    {
+      "path": "assets/audio/click.wav",
+      "sha256": "ab3ef11b8867415ba6a4893b9c39c8a7408826fdd2f77f99bbc2bdab6c7e02a5"
+    },
+    {
+      "path": "assets/audio/hit.wav",
+      "sha256": "77a97d26322204392045cc829b7e39ba37a60c1286577c07298606ee7eb51ef8"
+    },
+    {
+      "path": "assets/audio/objective.wav",
+      "sha256": "09dcd33075e5bceaf96dbd37f18807b89484bc353da4ae1292193acde5f85a5e"
+    },
+    {
+      "path": "assets/audio/reload.wav",
+      "sha256": "b4693c3121c0efa5e99b636d81f202b4cbf5814febd081187bbdf11cc821e9a4"
+    },
+    {
+      "path": "assets/audio/rifle.wav",
+      "sha256": "7b5e18237f7dcda19a92a5f6ef3ec41e43ba867257a8179e7b0553e019532b2c"
+    },
+    {
+      "path": "assets/audio/smg.wav",
+      "sha256": "99d5c16c330e351b1d8241299ddbf45787fd326afd53e6fb85601800b6eb4126"
+    },
+    {
+      "path": "assets/audio/sniper.wav",
+      "sha256": "12ffce0fdb4a7189db65b5e7d30f242dc20130ccc4b10047fc9593026db469d7"
+    },
+    {
+      "path": "assets/audio/step.wav",
+      "sha256": "773baed09bdfc2d0db53805ec7bf48d5d92bfb66fa6920fcb13bcbf6fd02b4d9"
+    },
+    {
+      "path": "assets/audio/title.mid",
+      "sha256": "969171f1bd859415199c111d669b456a523969bac8b85d98f1f8b44861299929"
     },
     {
       "path": "assets/visuals.ffz",
@@ -111,20 +155,36 @@
       "sha256": "2bd163337f5d96b9b9990e7e5d7beb71c7ebccc60fdffbbfe7f48418235c090e"
     },
     {
+      "path": "src/audio.c",
+      "sha256": "98640ee77f61ac370cc4d9cd4f7c6c7ad23199cac5e7c7160d1fead330d7a968"
+    },
+    {
+      "path": "src/audio.h",
+      "sha256": "3f2d49a7a89f7193509dbbb9308cd54459d0ef2981aa744bad6987441f20ee0e"
+    },
+    {
       "path": "src/game.h",
       "sha256": "00f4c22252f2b6d9c6ae78893d65438046d41f3430589f00360a584aadd0c2a2"
     },
     {
       "path": "src/main.c",
-      "sha256": "c53358b4710bd808c7bb0376a8d46e4a572c9e2c62af0208cbab3831bb98eadc"
+      "sha256": "978347d199cc79fc2cc7985a194916a7e46e267fd25e61fe403f8d76546d975c"
     },
     {
       "path": "src/menu.c",
-      "sha256": "8099c483d9650ee1bbf783f221e5e75b3afbb97b234130daa0f9f976c899f3f4"
+      "sha256": "6864457950ed7c8f7d00c63aa5f344ba64861a365f666f2bce687d876fc2ae85"
     },
     {
       "path": "src/menu.h",
-      "sha256": "61c454a6c8fe2e5d35f030686d6cfde278de62fbd40420bad24062d45d114ce8"
+      "sha256": "8c9bc002c771ead4e01c672a9adc7b941267ff74e4786db9086f51ab214dc545"
+    },
+    {
+      "path": "src/midi_output.c",
+      "sha256": "99bcc842a7c3684beaebfd45d0044ad9a2ab2660e692a0c89628dc472af3571c"
+    },
+    {
+      "path": "src/midi_output.h",
+      "sha256": "d5bc036681c745ff44494e6b2c7ae0d0b3b8b36a6f3d516c530eeb21208eafbc"
     },
     {
       "path": "src/net.c",
@@ -176,11 +236,19 @@
     },
     {
       "path": "tools/benchmark.py",
-      "sha256": "fc666925b2a6e541a7ffb8807a34e081121b65d5673d20ac03b0e5df3373cfff"
+      "sha256": "195c5fd53ca42d7cedd8ca86b637d3b07b0b4c96b51ea6bcd8d5abbb940a16fa"
+    },
+    {
+      "path": "tests/audio_integration.py",
+      "sha256": "277e88079d7f637e3fed911675a1a7273fcd83a9ea2474fbc3f0fb8f46da2265"
+    },
+    {
+      "path": "tests/audio_test.c",
+      "sha256": "ccbe936e213c4d191fcd41703a4edd3ee1f33da22e4d7f5368977472deaf891b"
     },
     {
       "path": "tests/frontend.py",
-      "sha256": "1f7b36ada5930b70cb5956f9ac475279325bd2017f47e53fdc8aaf02b6f679c3"
+      "sha256": "14b5f6d2cd3d902a9755af9625e1999f61131bc2bdd9fa9fa9f58a32a6531813"
     },
     {
       "path": "tests/gardens_test.py",
@@ -220,27 +288,27 @@
     },
     {
       "path": "tests/x11_focus.py",
-      "sha256": "3e257fc31093fb812608797046e3dc25000dd2717c350970f6e63352ef9c4f54"
+      "sha256": "31f3565bd54582260c75ab40dbab005de8bd58ce9f8f16a8d735efc58ae2eb7e"
     },
     {
       "path": "scripts/build-sdl12.py",
-      "sha256": "40fb9d58c3c8ae30f953902928a8091f4e4b7829d4002749ce3fadf0be43999e"
+      "sha256": "07336c977e9ce9d51797b82b03beb632336e6c4e2bc637cc74fed3be0c904f75"
     },
     {
       "path": "scripts/build-windows.py",
-      "sha256": "e1b22a681c9579a439cc48f1f4659175d794a2b7456f0025ef86f4de179509e3"
+      "sha256": "f8e9b127aa55703a5c8dc65a4f9af140c33dba1db4799ef47589ca9422f539a4"
     },
     {
       "path": "scripts/package-game.py",
-      "sha256": "405c53002b96aec5cfa96fadf74ca5cc55cf915016ec4a5da5e3c6b88f4cc5ea"
+      "sha256": "e47e6ac951047b77a3a6a86eb477a36084839d3105f54008dbc07ffd64f6e65b"
     },
     {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "bdb0595b3c6eecafa69774ea6fee1c06bd61b70c2623461e8d1b5ffb08d71cbe"
+      "sha256": "0fa3e63f121e1e42d2170a73d5d47f00e327771d0a97bc2248b5428a204d3b20"
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "95b2346441df7b63a502d41c0e732e144280d5960353e8a989867ae31bc15340"
+      "sha256": "428cc989a66e5964b87aafb1c6191fb14967e12aea547718237b57f09a342473"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -253,6 +321,10 @@
     {
       "path": "mapbuilder/actors.py",
       "sha256": "bd0fee56a8199b16ff766ed74042c78e765c961f5468d6000584c77585bb4ce8"
+    },
+    {
+      "path": "mapbuilder/audio.py",
+      "sha256": "56bcbbfd407ab10e87a8426d0a1954dc90213d85cc69ca0dd06d93c9353d5b16"
     },
     {
       "path": "mapbuilder/compiler.py",
@@ -316,11 +388,11 @@
     },
     {
       "path": "nix/sdl12.nix",
-      "sha256": "9d5c1ba62939038283cde1ff88f8910dc4332fab290bddc10dfd90c51f053fa6"
+      "sha256": "e970dce8f5ff96bee497466379b13b0250756ec53f008749159b2980c14678e9"
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "d78dd4c1afcd39bfbd5142b08023253f1dd7570b12a7b7e3d094cb88e40b1264"
+      "sha256": "a45c1b6c86b46a20323d51c98597d550837392eaac33948d20485fffc42cc352"
     }
   ]
 }

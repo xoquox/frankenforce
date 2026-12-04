@@ -1,4 +1,5 @@
 #include "menu.h"
+#include "audio.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -21,6 +22,7 @@ void settings_defaults(Settings *s) {
   memset(s, 0, sizeof *s);
   settings_profile(s, 1);
   s->sensitivity = 1;
+  s->sound_volume=70;s->music_volume=40;s->midi_output=1;
 }
 bool settings_load(Settings *s) {
   settings_defaults(s);
@@ -44,6 +46,9 @@ bool settings_load(Settings *s) {
       loaded.fullscreen = value;
     else if (sscanf(line, "invert=%d", &value) == 1)
       loaded.invert = value;
+    else if (sscanf(line,"sound_volume=%d",&value)==1) loaded.sound_volume=value;
+    else if (sscanf(line,"music_volume=%d",&value)==1) loaded.music_volume=value;
+    else if (sscanf(line,"midi_output=%d",&value)==1) loaded.midi_output=value;
     else if (sscanf(line, "sensitivity=%f", &factor) == 1)
       loaded.sensitivity = factor;
   }
@@ -52,7 +57,8 @@ bool settings_load(Settings *s) {
       !resolution_ok(loaded.width, loaded.height) || loaded.fullscreen < 0 ||
       loaded.fullscreen > 1 || loaded.invert < 0 || loaded.invert > 1 ||
       !isfinite(loaded.sensitivity) || loaded.sensitivity < .5f ||
-      loaded.sensitivity > 3)
+      loaded.sensitivity > 3 || loaded.sound_volume<0 || loaded.sound_volume>100 ||
+      loaded.music_volume<0 || loaded.music_volume>100 || loaded.midi_output<0 || loaded.midi_output>1)
     return false;
   *s = loaded;
   return true;
@@ -70,9 +76,9 @@ bool settings_save(const Settings *s) {
   bool ok = fprintf(f,
                     "# Frankenforce "
                     "settings\nprofile=%d\nwidth=%d\nheight=%d\nfullscreen=%"
-                    "d\ninvert=%d\nsensitivity=%.2f\n",
+                    "d\ninvert=%d\nsensitivity=%.2f\nsound_volume=%d\nmusic_volume=%d\nmidi_output=%d\n",
                     s->profile, s->width, s->height, s->fullscreen, s->invert,
-                    s->sensitivity) > 0;
+                    s->sensitivity,s->sound_volume,s->music_volume,s->midi_output) > 0;
   if (fclose(f) != 0)
     ok = false;
   if (ok && ff_replace_file(temp, path))
@@ -185,9 +191,17 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     snprintf(label, sizeof label, "MAUS Y UMKEHREN < %s >",
              u->settings.invert ? "AN" : "AUS");
     row(l, 193, 556, label);
-    row(l, 242, 265, "ANWENDEN UND SPEICHERN");
-    row(l, 275, 265, "ZURUECK");
+    row(l, 222, 556, "TON UND MIDI-MUSIK");
+    row(l, 252, 265, "ANWENDEN UND SPEICHERN");
+    row(l, 283, 265, "ZURUECK");
     break;
+  case UI_AUDIO:
+    snprintf(label,sizeof label,"GERAEUSCHE     < %d %% >",u->settings.sound_volume);
+    row(l,110,556,label);
+    snprintf(label,sizeof label,"TITELMUSIK     < %d %% >",u->settings.music_volume);
+    row(l,145,556,label);
+    snprintf(label,sizeof label,"MIDI-AUSGABE   < %s >",u->settings.midi_output?"AUTO / HARDWARE":"INTERN");
+    row(l,180,556,label);row(l,275,265,"ZURUECK");break;
   case UI_LEAVE:
   case UI_QUIT_CONFIRM:
     row(l, 242, 265,
@@ -199,6 +213,12 @@ static void layout(const Menu *u, const View *v, Layout *l) {
   }
 }
 static void adjust(Menu *u, int delta) {
+  if (u->page==UI_AUDIO) {
+    int *volume=u->selected==0?&u->settings.sound_volume:&u->settings.music_volume;
+    if (u->selected<2) *volume=(int)clampf(*volume+delta*10,0,100);
+    if (u->selected==2) u->settings.midi_output=!u->settings.midi_output;
+    return;
+  }
   if (u->page == UI_MISSIONS && u->selected < MISSION_COUNT) {
     u->mission = u->selected;
     return;
@@ -255,6 +275,8 @@ static UiAction back(Menu *u) {
   case UI_INGAME:
     menu_open(u, UI_CLOSED);
     return UI_RESUME;
+  case UI_AUDIO:
+    menu_open(u,UI_SETTINGS);u->selected=5;break;
   case UI_SETTINGS:
     menu_open(u, u->parent);
     break;
@@ -354,10 +376,14 @@ static UiAction activate(Menu *u) {
   case UI_SETTINGS:
     if (selected < 5)
       adjust(u, 1);
-    else if (selected == 5)
+    else if (selected == 5) menu_open(u,UI_AUDIO);
+    else if (selected == 6)
       return UI_APPLY;
     else
       return back(u);
+    break;
+  case UI_AUDIO:
+    if (selected<3) adjust(u,1);else return back(u);
     break;
   case UI_LEAVE:
     if (selected == 0)
@@ -517,6 +543,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       : u->page == UI_MULTI      ? "MULTIPLAYER / LOKALES NETZ"
       : u->page == UI_MISSIONS   ? "MISSIONSWAHL / STETTFELD"
       : u->page == UI_LOADOUT    ? "EINSATZVORBEREITUNG / AUSRUESTUNG"
+      : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
       : u->page == UI_SETTINGS   ? "EINSTELLUNGEN"
       : u->page == UI_CONNECTING ? "VERBINDUNG WIRD AUFGEBAUT"
       : u->page == UI_INGAME     ? "EINSATZMENUE / SIMULATION LAEUFT WEITER"
@@ -560,6 +587,10 @@ void menu_draw(View *view, const Menu *u, const char *status) {
               u->mode == MODE_JOIN ? "MISSION BESTIMMT DER HOST"
                                    : missions[u->mission].name,
               gold, 1);
+  }
+  if (u->page==UI_AUDIO) {
+    text_draw(v,l.x+20,l.y+225,audio_backend(),muted,1);
+    text_draw(v,l.x+20,l.y+245,"MUSIK LAEUFT IM TITELMENUE",muted,1);
   }
   if (u->page == UI_SETTINGS)
     text_draw(v, l.x + 312, l.y + 250,
@@ -643,7 +674,18 @@ int menu_self_test(void) {
   menu_event(&u, &e, &v, 0, 0);
   if (u.page != UI_SETTINGS || u.parent != UI_INGAME)
     return 1;
-  u.selected = 5;
+  u.selected=5;
+  menu_event(&u,&e,&v,0,0);
+  if (u.page!=UI_AUDIO) return 1;
+  u.selected=0;
+  e.data.key.keysym.sym=SDLK_LEFT;
+  menu_event(&u,&e,&v,0,0);
+  if (u.settings.sound_volume!=60) return 1;
+  e.data.key.keysym.sym=SDLK_ESCAPE;
+  menu_event(&u,&e,&v,0,0);
+  if (u.page!=UI_SETTINGS || u.settings.sound_volume!=60) return 1;
+  e.data.key.keysym.sym=SDLK_RETURN;
+  u.selected = 6;
   if (menu_event(&u, &e, &v, 0, 0) != UI_APPLY)
     return 1;
   e.data.key.keysym.sym = SDLK_ESCAPE;

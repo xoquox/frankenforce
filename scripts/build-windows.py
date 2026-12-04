@@ -54,13 +54,13 @@ def build(prefix, jobs):
         run(['make', '-j' + str(jobs), 'libz.a'], cwd=zlib, env=env)
     out = ROOT / 'build' / 'windows'
     out.mkdir(parents=True, exist_ok=True)
-    sources = ['main', 'world', 'net', 'render', 'menu', 'platform', 'udp', 'video', 'visuals']
+    sources = ['main', 'world', 'net', 'render', 'menu', 'platform', 'udp', 'video', 'visuals', 'audio', 'midi_output']
     run([compiler, '-std=c99', '-O2', '-Wall', '-Wextra', '-pedantic',
          '-D_WIN32_WINNT=0x0500', '-DWINVER=0x0500', '-D__USE_MINGW_ANSI_STDIO=1',
          '-I' + str(sdl / 'include' / 'SDL'), '-I' + str(zlib),
          *[str(ROOT / 'src' / (s + '.c')) for s in sources],
          '-o', str(out / 'frankenforce.exe'), '-L' + str(sdl / 'lib'),
-         '-lmingw32', '-lSDLmain', '-l:libSDL.dll.a', str(zlib / 'libz.a'), '-lws2_32',
+         '-lmingw32', '-lSDLmain', '-l:libSDL.dll.a', str(zlib / 'libz.a'), '-lws2_32', '-lwinmm',
          '-lm', '-static', '-static-libgcc',
          '-Wl,--major-os-version,5,--minor-os-version,0,--major-subsystem-version,5,--minor-subsystem-version,0'])
     shutil.copy2(sdl / 'bin' / 'SDL.dll', out / 'SDL.dll')
@@ -75,7 +75,7 @@ def build(prefix, jobs):
         imports = subprocess.check_output([prefix + 'objdump', '-p', str(out / file)], text=True)
         (out / (file + '.imports.txt')).write_text(imports)
         dlls = set(re.findall(r'DLL Name:\s*(\S+)', imports, flags=re.I))
-        if file.endswith('.exe') and any(dll.lower() not in {'kernel32.dll', 'msvcrt.dll', 'ws2_32.dll', 'sdl.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll'} for dll in dlls):
+        if file.endswith('.exe') and any(dll.lower() not in {'kernel32.dll', 'msvcrt.dll', 'ws2_32.dll', 'sdl.dll', 'user32.dll', 'gdi32.dll', 'advapi32.dll', 'winmm.dll'} for dll in dlls):
             raise SystemExit('Unexpected application DLL dependency: ' + ', '.join(sorted(dlls)))
         # Reject common newer-runtime imports; this is not a full Win2000 certification.
         forbidden = ('GetTickCount64', 'GetModuleHandleExA', 'GetModuleHandleExW',

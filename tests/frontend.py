@@ -6,7 +6,7 @@ BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 def run():
     with tempfile.TemporaryDirectory(prefix='frankenforce-ui-') as tmp:
         folder=pathlib.Path(tmp);config=folder/'config'/'settings.cfg'
-        env=dict(os.environ,SDL_VIDEODRIVER='dummy',FRANKENFORCE_CONFIG=str(config))
+        env=dict(os.environ, SDL_AUDIODRIVER='dummy', FRANKENFORCE_MIDI_DEVICE='none',SDL_VIDEODRIVER='dummy',FRANKENFORCE_CONFIG=str(config))
         def execute(args):
             p=subprocess.run([BIN,*args],cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=25)
             assert p.returncode==0,p.stdout

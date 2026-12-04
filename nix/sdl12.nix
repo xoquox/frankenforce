@@ -7,7 +7,10 @@ pkgs.stdenv.mkDerivation {
     hash = "sha256-1tMWp5Pl40gVXw3ZO5eXmJM/uYqh7evMEIgp1kdKrQA=";
   };
   nativeBuildInputs = [ pkgs.pkg-config ];
-  buildInputs = with pkgs.xorg; [ libX11 libXext libXrandr libXrender ];
-  configureFlags = [ "--disable-audio" "--disable-cdrom" "--disable-joystick" "--disable-video-opengl" "--disable-video-dga" "--disable-video-fbcon" ];
+  buildInputs = (with pkgs.xorg; [ libX11 libXext libXrandr libXrender ]) ++ [ pkgs.alsa-lib pkgs.libpulseaudio ];
+  configureFlags = [ "--enable-audio" "--disable-alsa-shared" "--enable-pulseaudio-shared" "--disable-cdrom" "--disable-joystick" "--disable-video-opengl" "--disable-video-dga" "--disable-video-fbcon" ];
+  postConfigure = ''
+    sed -i -E 's|^#define SDL_AUDIO_DRIVER_PULSE_DYNAMIC ".*"|#define SDL_AUDIO_DRIVER_PULSE_DYNAMIC "${pkgs.libpulseaudio}/lib/libpulse-simple.so.0"|' include/SDL_config.h
+  '';
   enableParallelBuilding = true;
 }

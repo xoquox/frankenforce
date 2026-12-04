@@ -1,5 +1,6 @@
 #include "game.h"
 #include "visuals.h"
+#include "audio.h"
 #include "menu.h"
 #include <math.h>
 #include <signal.h>
@@ -17,7 +18,7 @@ static void usage(void) {
        "  ./frankenforce --host               Spielen und LAN hosten\n"
        "  ./frankenforce --connect IP         LAN beitreten\n"
        "  ./frankenforce --server             Server ohne Fenster\n"
-       "  --port 26770 --map data/stettfeld.dcm.gz\n"
+       "  --port 26770 --map data/stettfeld.dcm.gz --no-audio\n"
        "  --headless --seconds N --autopilot --report DATEI\n"
        "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
        "  --menu --quickstart --mission 0|1|2 --weapon 0|1|2 --kit 0|1|2\n"
@@ -43,6 +44,7 @@ static int self_test(void) {
   game_init();
   actor_spawn(0);
   CHECK(net_self_test() == 0);
+  CHECK(audio_self_test() == 0);
   Actor *a = &game.actors[0];
   CHECK(map.kind[cell_at(a->x, a->z)] != 5);
   CHECK(fabsf(a->y - ground_at(a->x, a->z) - 1.75f) < .01f);
@@ -136,6 +138,7 @@ static int self_test(void) {
   CHECK(game.actors[0].weapon == 1 && game.actors[0].kit == 1 &&
         game.actors[0].ammo == 10 && game.actors[0].hp == 125);
   CHECK(net_self_test() == 0);
+  CHECK(audio_self_test() == 0);
   game = previous;
   // Synthetic wall: exact outlines, projection, ground occlusion and near
   // clipping.
@@ -488,7 +491,8 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
     }
     UiPage previous = a->menu.page;
     UiAction command = menu_event(&a->menu, e, &a->view, mx, my);
-    if ((a->menu.page == UI_SETTINGS) != (previous == UI_SETTINGS))
+    if ((a->menu.page==UI_SETTINGS || a->menu.page==UI_AUDIO) !=
+        (previous==UI_SETTINGS || previous==UI_AUDIO))
       a->menu.settings = a->settings;
     action(a, command);
     *block_input = true;
@@ -698,7 +702,7 @@ static bool ui_script(App *a, UiTest *t) {
                                             : 640;
     post_key(SDLK_DOWN);
     post_key(SDLK_RIGHT);
-    for (int i = 0; i < 4; i++)
+    for (int i = 0; i < 5; i++)
       post_key(SDLK_DOWN);
     post_key(SDLK_RETURN);
     post_key(SDLK_ESCAPE);
@@ -772,6 +776,7 @@ static bool ui_script(App *a, UiTest *t) {
 int main(int argc, char **argv) {
   Settings loaded;
   settings_load(&loaded);
+  bool no_audio=false;
   bool server = false, host = false, headless = false, autopilot = false,
        self = false, overview = false;
   bool force_menu = false, quick = false, ui_test = false, ui_join = false,
@@ -863,6 +868,8 @@ int main(int argc, char **argv) {
             "Aufloesung: 640x480, 800x600, 960x540, 1280x720 oder 1920x1080\n");
         return 2;
       }
+    } else if (!strcmp(arg,"--no-audio")) {
+      no_audio=true;
     } else if (!strcmp(arg, "--help") || !strcmp(arg, "-h")) {
       usage();
       return 0;
@@ -919,6 +926,9 @@ int main(int argc, char **argv) {
     map_free();
     SDL_Quit();
     return 1;
+  }
+  if (!headless && !no_audio) {
+    audio_init();audio_configure(settings.sound_volume,settings.music_volume,settings.midi_output);
   }
   App app;
   memset(&app, 0, sizeof app);
@@ -1082,6 +1092,12 @@ int main(int argc, char **argv) {
       }
     } else
       accumulator = 0;
+    if (!headless && !no_audio) {
+      const Settings *sound=(app.menu.page==UI_SETTINGS || app.menu.page==UI_AUDIO)?&app.menu.settings:&app.settings;
+      audio_configure(sound->sound_volume,sound->music_volume,sound->midi_output);
+      int listener=net_id(app.net);if (listener<0) listener=0;
+      audio_tick(listener,app.active,app.menu.page,app.menu.selected,(float)dt);
+    }
     int active_players = 0;
     for (int i = 0; i < PLAYERS; i++)
       active_players += game.actors[i].active;
@@ -1172,6 +1188,7 @@ int main(int argc, char **argv) {
                                            sizeof(float))
                                     : 0),
           v->w, v->h);
+      fprintf(f, ",\"audio_bytes\":%lu,\"audio_backend\":\"%s\"",(unsigned long)audio_bytes(),audio_backend());
       fprintf(f, ",\"visual_bytes\":%lu", (unsigned long)visuals_bytes());
       fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d,\"mouse_captured\":%s",
               v->zoom, peak_players, app.captured ? "true" : "false");
@@ -1198,6 +1215,7 @@ int main(int argc, char **argv) {
   }
   printf("EXIT tick=%u player=%d position=%.2f,%.2f frames=%d\n", game.tick, id,
          a->x, a->z, frames);
+  audio_close();
   net_close(app.net);
   view_free(&app.view);
   if (app.window)

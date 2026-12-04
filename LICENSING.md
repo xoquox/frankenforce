@@ -30,6 +30,7 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
 | Zusammengeführte DCMAP011-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
 | Eigene Fahrzeugflächen, prozedurale Soldatensprites und KI-generierte Waffenbilder | MIT im Umfang vorhandener Rechte; [Herkunft und Prompts](assets/art/PROMPTS.md) |
+| Eigene MIDI-Titelkomposition und synthetisierte WAV-Geräusche | MIT; [Quellen und Wiedergabe](assets/audio/README.md) |
 | SDL, SDL_net, zlib und Laufzeitbibliotheken | Eigene Lizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die Lizenztexte liegen unter `LICENSES/`. Bibliotheks- und Datenrechte werden

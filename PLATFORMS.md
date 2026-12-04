@@ -32,7 +32,14 @@ nix-shell --run 'make'
 ```
 
 `shell.nix` baut den fest gepinnten SDL-1.2.15-Quellstand mit X11-Software-Ausgabe.
-Die SDL-Bibliothek enthält keine Audio-, CD-ROM- oder Joystick-Unterstützung.
+Die SDL-Bibliothek besitzt ALSA-/PulseAudio-Ausgabe; CD-ROM und Joystick sind deaktiviert.
+Der Mixer nutzt ausschließlich SDL-1.2-Audiofunktionen. Der Windows-Build verwendet
+WinMM für optionale MIDI-Ausgabe. Unter Linux wird ALSA-Sequencer-Ausgabe optional
+über libasound gebaut, wenn pkg-config dessen Entwicklungsdateien findet; Raw-MIDI
+und die interne MIDI-Wiedergabe benötigen diese zusätzliche Anbindung nicht.
+Classic Mac OS und macOS nutzen die interne Wiedergabe.
+Audio-Mischung und MIDI-Fallback sind mit dem SDL-Dummy-Treiber und einem
+Test-MIDI-Ausgang geprüft; ein echter MIDI-Hardwarelauf ist nicht nachgewiesen.
 
 Ohne Nix: native SDL-1.2-Entwicklungsdateien, zlib, einen C99-Compiler und Make
 installieren. `sdl-config` muss zu dieser Bibliothek gehören:
@@ -64,7 +71,7 @@ python3 scripts/build-windows.py
 Der Helfer prüft SHA-256-Summen der offiziellen SDL-1.2.15-MinGW- und zlib-1.2.13-
 Archive. Er erzeugt `build/windows/frankenforce.exe`, `SDL.dll`, `run.bat`,
 Bibliothekslizenz/-quellenhinweise und PE-Importlisten. Die EXE verwendet das
-Windows-5.0-Subsystem, `_WIN32_WINNT=0x0500`, MSVCRT, Winsock 2 und statische zlib.
+Windows-5.0-Subsystem, `_WIN32_WINNT=0x0500`, MSVCRT, Winsock 2 und statische zlib; WinMM kommt als Windows-Systembibliothek hinzu.
 Eine Prüfung verwirft häufige jüngere API-/Runtime-Abhängigkeiten; sie ist keine
 vollständige Prüfung sämtlicher System-DLL-Exporte von Windows 2000.
 
