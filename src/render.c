@@ -746,7 +746,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
-  if (profile == VEHICLE || profile==BRIDGE) flat = 0xff000000u | (face->material & 0xffffffu);
+  if (profile == VEHICLE || profile==BRIDGE || profile==FERRY) flat = 0xff000000u | (face->material & 0xffffffu);
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -1026,6 +1026,12 @@ static void tactical_map(View *v, const Actor *a, bool full) {
     for (int x = 0; x < size; x++)
       pixel(v, x0 + x, y0 + y,
             v->minimap[(y * 256 / size) * 256 + x * 256 / size]);
+  if(map.ferry_building>=0) {
+    int ax=x0+(int)(map.ferry_route[0]/map.extent*size),az=y0+(int)(map.ferry_route[1]/map.extent*size);
+    int bx=x0+(int)(map.ferry_route[2]/map.extent*size),bz=y0+(int)(map.ferry_route[3]/map.extent*size);
+    line(v,ax,az,bx,bz,0xffd8debb);disc(v,ax,az,2,0xffd8debb);disc(v,bx,bz,2,0xffd8debb);
+    text_draw(v,ax+5,az-8,"SEILFAEHRE",0xffe6d29a,1);
+  }
   for (int k = 0; k < OBJECTIVES; k++) {
     Objective *o = &game.objectives[k];
     int x = x0 + (int)(o->x / map.extent * size),
@@ -1091,7 +1097,7 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   int hp=(int)(clampf(a->hp/kits[a->kit].health,0,1)*22);
   rect(v,31,33-hp,4,hp,a->hp>kits[a->kit].health*.3f?pale:0xffdd896c);
   snprintf(s,sizeof s,"%03d",(int)a->hp);text_draw(v,41,11,s,pale,1);
-  text_draw(v,41,25,a->water_state==WATER_SWIM?"SCHWIMMEN":a->water_state==WATER_WADE?"WATEN":a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
+  text_draw(v,41,25,a->water_state==WATER_SWIM?"SCHWIMMEN":a->water_state==WATER_WADE?"WATEN":a->stance==LIE?"LIEGEN":a->stance==KNEEL?"KNIEN":a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
   text_draw(v,102,11,weapons[a->weapon].name,pale,1);
   snprintf(s,sizeof s,"%02d / %02d",a->ammo,weapons[a->weapon].magazine);
   text_draw(v,102,25,s,gold,1);
@@ -1170,15 +1176,6 @@ static void weapon(View *v, Actor *a) {
     disc(v, x, y, 3, 0xffffefac);
   }
 }
-static void swimming_hands(View *v,const Actor *a) {
-  const Visual *image=visual_swimming_hands((unsigned)(clampf(a->stride,0,.9999f)*8));
-  const uint32_t *colors=visual_colors(a->face);
-  int height=(int)(v->h*.43f),width=height*3/2,x0=(v->w-width)/2,y0=v->h-height;
-  for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
-    uint32_t c=visual_texel(image,(unsigned)(y*image->h/height*image->w+x*image->w/width),colors);
-    if(c)v->pixels[(y0+y)*v->w+x0+x]=c;
-  }
-}
 static void sprite_occlusion(View *v) {
   for (int by = 0; by < v->cover_h; by++)
     for (int bx = 0; bx < v->cover_w; bx++) {
@@ -1203,7 +1200,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   make_materials();
   Actor *a = &game.actors[player < 0 ? 0 : player];
   Actor cam = *a;
-  cam.yaw = yaw;
+  cam.yaw = yaw;cam.y=actor_eye(a);
   uint64_t phase = ff_perf_counter();
   double ms = 1000.0 / ff_perf_frequency();
   clear_view(v, pitch);
@@ -1265,7 +1262,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     const Visual *image = visual_soldier((unsigned)dir, frame);
     sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
            b->z, 2.08f*image->w/112, 2.08f, &cam, yaw, pitch,image,
-           (frame<POSE_HIT || frame>=POSE_SWIM)?visual_head((unsigned)b->face,dir):NULL,
+           (frame<POSE_HIT || (frame>=POSE_SWIM && frame<POSE_CROUCH))?visual_head((unsigned)b->face,dir):NULL,
            b->water_state==WATER_SWIM?(int)roundf(-.025f*cosf(b->stride*4*PI)*112/2.08f):
              b->speed>.15f?(int)roundf(-.014f*cosf(b->stride*4*PI)*112/2.08f):0,b->face,
            b->water_state==WATER_SWIM?(int)roundf(-.65f*sinf(dir*PI/4)*112/2.08f):0);
@@ -1332,7 +1329,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     text_draw(v, cx - 40 * scale, cy + radius - 15 * scale, label, 0xffb5c490,
               scale);
   } else if (a->hp > 0) {
-    if(a->water_state==WATER_SWIM)swimming_hands(v,a);else weapon(v,a);
+    if(a->water_state!=WATER_SWIM)weapon(v,a);
   }
   if (a->hit > 0) {
     rect(v, 0, 0, v->w, 3, 0xffc65b4a);
@@ -1384,8 +1381,8 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     rect(v, x - 8, y - 8, 306, 175, 0xff1b281d);
     text_draw(v, x, y, "AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
     text_draw(v, x, y + 17,
-              "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nLMB "
-              "SCHIESSEN / R NACHLADEN\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK / "
+              "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC HALTEN: KNIEN / X: LIEGEN\nLMB "
+              "SCHIESSEN / R NACHLADEN\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "
               "ESC MENUE\nF5 AUFLOESUNG / F11 "
               "VOLLBILD\nM KARTE / F1 HILFE AUS",
               pale, 1);
@@ -1394,6 +1391,13 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
               "OPENSTREETMAP.ORG/COPYRIGHT\nGEODATEN.BAYERN.DE / CC BY "
               "4.0\nDETAILS: NOTICE / LICENSING.MD",
               pale, 1);
+  }
+  if(map.ferry_building>=0 && a->hp>0) {
+    float x=map.ferry_route[0]+(map.ferry_route[2]-map.ferry_route[0])*game.ferry_position;
+    float z=map.ferry_route[1]+(map.ferry_route[3]-map.ferry_route[1])*game.ferry_position;
+    bool aboard=hypotf(a->x-x,a->z-z)<3;
+    bool dock=hypotf(a->x-map.ferry_route[0],a->z-map.ferry_route[1])<10 || hypotf(a->x-map.ferry_route[2],a->z-map.ferry_route[3])<10;
+    if(aboard || dock)text_draw(v,cx-96,cy+55,fabsf(game.ferry_target-game.ferry_position)>.001f?"SEILFAEHRE UNTERWEGS":aboard?"E: SEILFAEHRE STARTEN":"E: SEILFAEHRE RUFEN",gold,1);
   }
   if(a->water_state==WATER_SWIM)text_draw(v,cx-72,cy+35,"SCHWIMMEN / WAFFE VERSTAUT",gold,1);
   if (a->reload > 0)

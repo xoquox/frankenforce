@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define HEADER 24
-#define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16)
+#define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16 + 8)
 enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6 };
 typedef struct {
   FFAddress addr;
@@ -48,7 +48,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN7", 4);
+  memcpy(p, "FFN8", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -155,7 +155,7 @@ static void pack_snapshot(uint8_t *p) {
                     ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
     put(p+40,(uint32_t)(clampf(a->death_time,0,1.1f)*1000) |
         ((uint32_t)(clampf(a->hit,0,.36f)*1000)<<11) | ((uint32_t)(a->face&15)<<20) |
-        ((uint32_t)(a->wounds&7)<<24) | ((uint32_t)(a->water_state&3)<<27));
+        ((uint32_t)(a->wounds&7)<<24) | ((uint32_t)(a->water_state&3)<<27) | ((uint32_t)(a->stance&3)<<29));
     put(p + 28, (uint32_t)a->kills);
     put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19));
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
@@ -168,6 +168,7 @@ static void pack_snapshot(uint8_t *p) {
     fixed(p + 8, o->progress, 1000);
     put(p + 12, (uint32_t)o->done);
   }
+  fixed(p,game.ferry_position,1000000);fixed(p+4,game.ferry_target,1000000);
 }
 static void unpack_snapshot(const uint8_t *p) {
   for (int i = 0; i < ACTORS; i++, p += 44) {
@@ -199,6 +200,7 @@ static void unpack_snapshot(const uint8_t *p) {
     uint32_t animation=get(p+40);
     a->death_time=(animation&2047)*.001f;a->hit=((animation>>11)&511)*.001f;
     a->face=(animation>>20)&15;a->wounds=(animation>>24)&7;
+    a->stance=(animation>>29)&3;if(a->stance>LIE)a->stance=STAND;
     a->water_state=(animation>>27)&3;if(a->water_state>WATER_SWIM)a->water_state=WATER_DRY;
     a->kills = (int)get(p + 28);
     b = get(p + 32);
@@ -215,6 +217,7 @@ static void unpack_snapshot(const uint8_t *p) {
     if (!o->done)
       game.won = 0;
   }
+  game.ferry_position=clampf(unfixed(p,1000000),0,1);game.ferry_target=clampf(unfixed(p+4,1000000),0,1);ferry_place(game.ferry_position);
 }
 static void send_impacts(Net *n,int id) {
   if(!game.impact_serial)return;
@@ -257,7 +260,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN7", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FFN8", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -327,7 +330,7 @@ void net_poll(Net *n, Input input) {
                            .pitch = clampf(unfixed(p + 28, 10000), -.9f, .9f),
                            .forward = clampf(unfixed(p + 32, 1000), -1, 1),
                            .strafe = clampf(unfixed(p + 36, 1000), -1, 1),
-                           .buttons = get(p + 40) & 31};
+                           .buttons = get(p + 40) & 127};
       }
     } else {
       if (!same(from, n->remote) || token != n->token)
@@ -438,7 +441,8 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
-  game.actors[PLAYERS].water_state=WATER_SWIM;game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
+  game.ferry_position=.42f;game.ferry_target=1;
+  game.actors[PLAYERS].stance=LIE;game.actors[PLAYERS].water_state=WATER_SWIM;game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
   game.actors[PLAYERS].voice=7;game.actors[PLAYERS].voice_serial=65535;
   game.actors[PLAYERS].alert_state=SEARCHING;
   game.actors[PLAYERS].speed = 1.6f;
@@ -450,7 +454,7 @@ int net_self_test(void) {
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
-  int fail = game.actors[PLAYERS].water_state!=WATER_SWIM || fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
+  int fail = fabsf(game.ferry_position-.42f)>.0001f || game.ferry_target!=1 || game.actors[PLAYERS].stance!=LIE || game.actors[PLAYERS].water_state!=WATER_SWIM || fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
              fabsf(game.actors[PLAYERS].hit-.23f)>.002f || game.actors[PLAYERS].face!=15 ||
              game.actors[PLAYERS].voice!=7 ||
              game.actors[PLAYERS].voice_serial!=65535 ||
@@ -463,6 +467,6 @@ int net_self_test(void) {
              !game.actors[PLAYERS].aiming || game.actors[PLAYERS].shot_anim <= 0 ||
              fabsf(game.actors[PLAYERS].aim-.75f) > .02f ||
              fabsf(game.actors[PLAYERS].stride-.43f) > .01f;
-  game = before;
+  game = before;ferry_place(game.ferry_position);
   return fail;
 }

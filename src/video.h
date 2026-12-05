@@ -29,6 +29,8 @@ enum {
   FF_KEY_RIGHT,
   FF_KEY_LSHIFT,
   FF_KEY_SPACE,
+  FF_KEY_C,
+  FF_KEY_X,
   FF_KEY_COUNT
 };
 typedef struct {

@@ -219,7 +219,7 @@ const uint8_t *ff_keyboard(void) {
   const Uint8 *keys = SDL_GetKeyState(NULL);
   static const int source[] = {SDLK_a,    SDLK_d,     SDLK_w,      SDLK_s,
                                SDLK_e,    SDLK_r,     SDLK_UP,     SDLK_DOWN,
-                               SDLK_LEFT, SDLK_RIGHT, SDLK_LSHIFT, SDLK_SPACE};
+                               SDLK_LEFT, SDLK_RIGHT, SDLK_LSHIFT, SDLK_SPACE, SDLK_c, SDLK_x};
   for (int i = 0; i < FF_KEY_COUNT; i++)
     keyboard[i] = keys[source[i]];
   return keyboard;

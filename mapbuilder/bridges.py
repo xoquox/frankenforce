@@ -1,6 +1,6 @@
 """Prepared bridge decks with solid undersides and unobstructed lower roads."""
 import math
-from .village import pack,ribbon,solid,PROP
+from .village import pack,ribbon
 BRIDGE=12
 TARGET_WAY=31395371
 
@@ -25,7 +25,13 @@ def box(points,heights,thickness=.45):
             tri(a,b,c,0xaaa79a)
     return pack(points,min(heights)-thickness,max(heights),0,1,0,0,1,0x53595b,BRIDGE<<16,faces)
 
-def prepare(coords,width,ground,lower_roads):
+def prepare(coords,width,ground,lower_roads,osm_id=TARGET_WAY):
+    coords=list(coords)
+    original_length=sum(math.dist(a,b) for a,b in zip(coords,coords[1:]))
+    if 5<original_length<30:
+        a,b=coords[0],coords[1];d=math.dist(a,b);start=(a[0]+(a[0]-b[0])*15/d,a[1]+(a[1]-b[1])*15/d)
+        a,b=coords[-2],coords[-1];d=math.dist(a,b);end=(b[0]+(b[0]-a[0])*15/d,b[1]+(b[1]-a[1])*15/d)
+        coords=[start]+coords+[end]
     lengths=[math.dist(a,b) for a,b in zip(coords,coords[1:])];total=sum(lengths)
     if total<5:return [],{}
     end_a,end_b=ground(*coords[0])+.10,ground(*coords[-1])+.10
@@ -58,5 +64,41 @@ def prepare(coords,width,ground,lower_roads):
                     result.append(box([(px-.4,pz-.4),(px+.4,pz-.4),(px+.4,pz+.4),(px-.4,pz+.4)],[top]*4,thickness=max(.1,top-base)))
         travel+=length
     middle=coords[len(coords)//2]
-    return result,{'osm_way':TARGET_WAY,'path_m':coords,'deck_ends_m':[end_a,end_b],'width_m':width,
+    return result,{'osm_way':osm_id,'path_m':coords,'deck_ends_m':[end_a,end_b],'width_m':width,
         'length_m':total,'centre_ground_m':ground(*middle),'deck_construction':'Endpoint-height interpolation; deck thickness, parapets and piers are approximate.'}
+
+def selected(tags,coords):
+    return tags.get('bridge')=='yes' and (tags.get('highway')=='motorway' or tags.get('highway')=='unclassified') and any(math.hypot(x-2048,z-2048)<2050 for x,z in coords)
+
+def intersection(a,b,c,d):
+    vx,vz=b[0]-a[0],b[1]-a[1];wx,wz=d[0]-c[0],d[1]-c[1]
+    det=vx*wz-vz*wx
+    if abs(det)<1e-8:return None
+    t=((c[0]-a[0])*wz-(c[1]-a[1])*wx)/det;u=((c[0]-a[0])*vz-(c[1]-a[1])*vx)/det
+    return (a[0]+t*vx,a[1]+t*vz) if 0<=t<=1 and 0<=u<=1 else None
+
+def cut_underpasses(height,cell,streets):
+    """Lower only mapped crossing corridors; the separate deck retains road height."""
+    n=height.shape[0];cuts=[]
+    for path,tags,width,style,oid in streets:
+        if not selected(tags,path) or tags.get('highway')!='motorway':continue
+        total=sum(math.dist(a,b) for a,b in zip(path,path[1:]))
+        centre=path[len(path)//2];deck=sum(float(height[min(n-1,max(0,int(z/cell))),min(n-1,max(0,int(x/cell)))]) for x,z in (path[0],path[-1]))/2
+        for lower,t,lw,ls,lid in streets:
+            if lid==oid or t.get('highway') in ('motorway','motorway_link') or t.get('bridge')=='yes':continue
+            for a,b in zip(path,path[1:]):
+                for c,d in zip(lower,lower[1:]):
+                    p=intersection(a,b,c,d)
+                    if p is None:continue
+                    length=math.dist(c,d)
+                    if length<1:continue
+                    ux=(d[0]-c[0])/length;uz=(d[1]-c[1])/length
+                    # Blend the lower road to its existing approaches over 24 metres.
+                    for j in range(max(0,int((p[1]-32)/cell)),min(n,int((p[1]+32)/cell)+1)):
+                        for i in range(max(0,int((p[0]-32)/cell)),min(n,int((p[0]+32)/cell)+1)):
+                            dx=(i+.5)*cell-p[0];dz=(j+.5)*cell-p[1];along=dx*ux+dz*uz;across=abs(dx*uz-dz*ux)
+                            if abs(along)>30 or across>lw*.5+3:continue
+                            blend=min(1,max(0,(30-abs(along))/12))*min(1,max(0,(lw*.5+3-across)/2))
+                            height[j,i]=min(height[j,i],height[j,i]*(1-blend)+(deck-(float(t.get('maxheight',4.45))+.45))*blend)
+                    cuts.append({'upper_osm_way':oid,'lower_osm_way':lid,'crossing_m':p,'approximate_clearance_m':float(t.get('maxheight',4.45))})
+    return cuts

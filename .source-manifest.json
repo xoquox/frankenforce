@@ -8,11 +8,11 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "5633ef2a7db772c5042220112e681cf15a586f23cb88459a866633e7809437df"
+      "sha256": "420bc72af54940da76d8b945a09305c049e2763bee9f2433d13df8d8d2acbf38"
     },
     {
       "path": "NOTICE",
-      "sha256": "74c8ef86914c972d3f173cd3e0ce9dfafe6921a0634d01057f4245f49ee5bce1"
+      "sha256": "f158dbc8bd3b71b61fe4b1b5a9889d55d57bdc9a853348bf27c7748f2757a6a1"
     },
     {
       "path": "THIRD_PARTY.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "e57ecbd0400e706e9a859790a05d225b89059ffd5eb5875a3f1525542c6a49f5"
+      "sha256": "07382cd8d93a4afc9506cfc742a3416e0b79fb0b594d11abc552b75df6f0be19"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "0aa283c1e5b0e858b8c9edb84c5cc01a9f98ab10b9e18e19b0fa1e4767987034"
+      "sha256": "963687cd4c14c3889430199d9bf74239e5797dd2b523ab664473a6557ac477d3"
     },
     {
       "path": "shell.nix",
@@ -44,7 +44,7 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "e449366e2ae03beeb09896e0794c2bfe12e71acabfc1457ea19feed0b7e93673"
+      "sha256": "0d64bb1b21d8074567a78ad17e97bb8fd6d4801946f3e786dfd3457bae96fb91"
     },
     {
       "path": ".gitignore",
@@ -52,11 +52,11 @@
     },
     {
       "path": "data/README.md",
-      "sha256": "a2155b13a1778e95b6a9e8149dd20108726e39cdcf3e16862aa100d5c5d5ad4b"
+      "sha256": "420656a704a102400875c3125d0373371945b7a787a28c402315be9dd6a91396"
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "00fee5878faeb16daa237d2f613709e65bf6b3d6679bce99b6d278d9b426bc79"
+      "sha256": "5658473a2bccfa9248efe43bba40758590bb56c4e983cd2ece9c5e6c61e208c5"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -64,7 +64,7 @@
     },
     {
       "path": "data/audio-benchmark.json",
-      "sha256": "c6ad96611609035015aaa7f422572332b9c5448828583f5f796c63ba2e4bc40f"
+      "sha256": "4331bbff50ba50ed8faedb4e0f80a0f0dee598d71f6418c9b148813a55b0f736"
     },
     {
       "path": "assets/audio/README.md",
@@ -204,11 +204,11 @@
     },
     {
       "path": "assets/visuals.ffz",
-      "sha256": "f601183269f6aa397a2abd5f622e4be7c370c9bf0f3b8b98ee7ea4de8c51fe0b"
+      "sha256": "7d8979be77daee278b12f89cf90ad5ba4d215ff134bdacb692b70192fb075dd1"
     },
     {
       "path": "assets/art/PROMPTS.md",
-      "sha256": "aaa8627407e0cc279185bbb6a55ed66acf1b01ab07ab9ba85f7cdad4b60c4eee"
+      "sha256": "9528036ab0fa9c7159f5e36d0d8aa93fd10de60963f1ab121af170c42c7100fc"
     },
     {
       "path": "assets/art/aim-walk-0.gif",
@@ -228,7 +228,7 @@
     },
     {
       "path": "assets/art/soldier-poses.png",
-      "sha256": "624de348296ead779d24b562677dfd6fb86d7bb49da4f28bfc2e6361a2355cab"
+      "sha256": "0bb3069ea0d34a6150fb19f8a8553d25fcee18f741cd0ef5436de3a26375b9f2"
     },
     {
       "path": "assets/art/walk-0.gif",
@@ -264,11 +264,11 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "c38f77ec260b3f4bf92e0cd5699f618aae306e2815ed49d953559384c14c9c96"
+      "sha256": "9114aa3989e46342c49b578ab1f70629350eaaa6e96807edaecfaacd8d8fbdde"
     },
     {
       "path": "src/main.c",
-      "sha256": "2c3ecc4fd513bc2af66729f8ad0b73cf47420a9b54ed491e4838fb5ed792e06f"
+      "sha256": "863d593f2f073d4cfc3e2baba47b30e86e29cc0f0990f5d52d3c62a9655e4b55"
     },
     {
       "path": "src/menu.c",
@@ -288,7 +288,7 @@
     },
     {
       "path": "src/net.c",
-      "sha256": "46bb3cb369b54e9b1af5d2c3624539b9a5623061e240d33ae2714c90a9390ee0"
+      "sha256": "71760e9cfdd2c11fa5c20e0836822052b43d0ca273e7910ac0d410c574aa46cf"
     },
     {
       "path": "src/platform.c",
@@ -300,7 +300,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "134c009ba6ba067fd05588aed163bca26fad81df24981bd9440a42d301d4e2d7"
+      "sha256": "13478bc7b93f0a8f0754905c69a9c7cd5e17be0a79a984e860c1ab22b2240bc8"
     },
     {
       "path": "src/types.h",
@@ -316,23 +316,23 @@
     },
     {
       "path": "src/video.c",
-      "sha256": "c74b20cfa597da2735863190fad80a47e4bc3e9e7d12dd8ce1265bb3a88bf44a"
+      "sha256": "5608a7727115e04d2dfcffdf25a686917434c669ae607043c30ecba311fe0459"
     },
     {
       "path": "src/video.h",
-      "sha256": "3b0ef3d5ed1a7c76dfdafb458f2933c2a26ad132de072f3d596e7962a07b8cf2"
+      "sha256": "6f54f2181ec04341e9714e7120d3facbd92ac13583a026d443fc25a1527dbc58"
     },
     {
       "path": "src/visuals.c",
-      "sha256": "d317a3c0b4900101f5cf4f415bb3d811c16ba64519f25ef125c7db15b988085a"
+      "sha256": "cfb6ad402ae944299f5d5784446b9c9a009bdb76c7e838ce1ea2be7f46de7ee5"
     },
     {
       "path": "src/visuals.h",
-      "sha256": "aca4ca49ed726796dc31b48e6a9638c06c6f3b67b8cdd4e18aee6e029f487388"
+      "sha256": "22b59a7d26bf9d166c622a8e6a47202226192355da9821a3cf0d0656ae6d7be3"
     },
     {
       "path": "src/world.c",
-      "sha256": "68a458cc99f94d3e7050b7a7661d3a088040b052a0ab908824a696d29adbafe9"
+      "sha256": "af95f84695aa1fd058afd269018b55eace7fb56688983cdef37865571afa7885"
     },
     {
       "path": "tools/benchmark.py",
@@ -348,7 +348,11 @@
     },
     {
       "path": "tests/bridge_test.py",
-      "sha256": "2ba99547a8112efa79f3f67053183fd88a5899909ff698f6dd047037471cd50a"
+      "sha256": "6c4e9a23c0a5c27fc7b238a86824f5064c1a45b2b41971b1bae68ef410fd1163"
+    },
+    {
+      "path": "tests/ferry_network.py",
+      "sha256": "c246be9ce02515c237836def72b7d8f71c5bd39d527db6cb80f746504564899a"
     },
     {
       "path": "tests/frontend.py",
@@ -368,7 +372,7 @@
     },
     {
       "path": "tests/integration.py",
-      "sha256": "bdab0fbf3c8eb0e16b214577f4ee9accab6b7dafcc208ac51209d65530b61b9e"
+      "sha256": "609bdad0d0609a4a55bbe3dc4f54fbb1b0b8a0284c489520c80b21ab664f600a"
     },
     {
       "path": "tests/osm_test.py",
@@ -376,7 +380,7 @@
     },
     {
       "path": "tests/parking_test.py",
-      "sha256": "e7e35c7c5abea67b80a18ff27808f4f043dc0f7da9c5c29045f1805960aae44c"
+      "sha256": "16a87573926a5986213c1101b69ebd833993e70e64cd68f41771d9b94539345a"
     },
     {
       "path": "tests/platform_test.c",
@@ -420,7 +424,7 @@
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "ae77cb67162252e0dda9e958be2e5aff097a21370637308b2ee75ccdac5c5cfc"
+      "sha256": "efefc2ccbabb738bffec87bb97571ff825d9dac0a63d988190c2c137d00cace5"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -432,7 +436,7 @@
     },
     {
       "path": "mapbuilder/actors.py",
-      "sha256": "ec5f92c3afcd83eda72fcc0e8c8e020624cb4685166667c4fa41fb5f080a3db9"
+      "sha256": "e1e663bcb1240780b738e95e25ec712217de72aabc03efe426a8c64b92a40153"
     },
     {
       "path": "mapbuilder/audio.py",
@@ -440,11 +444,15 @@
     },
     {
       "path": "mapbuilder/bridges.py",
-      "sha256": "eb158808c6020da0686e409e1e2d9c1a3256840c0edd11f5708f238b47f5ac09"
+      "sha256": "63def8aacc1098595135f8e7e3d66e3c5f90b4c95c1bc6a492213471de8fc7ab"
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "6ce9d9beb3ba1cb2c41e7080c33c730a1e3ae980cae9a32f082585a15e949051"
+      "sha256": "e2882c95ba3ba396bd09a3e51710539ff1b116c6526517b4e051ec1e5f5a4ae4"
+    },
+    {
+      "path": "mapbuilder/ferry.py",
+      "sha256": "f6ca707554218a0561c96fb9bc83eae34d43225f79b7c99e259bd6671ab59fd3"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
@@ -484,7 +492,7 @@
     },
     {
       "path": "mapbuilder/vehicles.py",
-      "sha256": "838f9e7aa1f30042f8c8f1092ee848f98e7254ab6d534edbe524339d2edf03b2"
+      "sha256": "25c02fc2402e7696b8b5ce66ed8f76bd5e1a6a90d1ecd106024374397d0419e1"
     },
     {
       "path": "mapbuilder/village.py",
@@ -492,7 +500,7 @@
     },
     {
       "path": "mapbuilder/visuals.py",
-      "sha256": "786d6e4f2a1c1a4d1a008642212dc50e1eb2c4445a0095e4ef281357cf975e3c"
+      "sha256": "2b204600b7011afbdde7018a975869b9fdefb5b65147bad799da754d5c2d3b18"
     },
     {
       "path": "mapbuilder/voices.py",
@@ -528,7 +536,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "a45c1b6c86b46a20323d51c98597d550837392eaac33948d20485fffc42cc352"
+      "sha256": "8d88cffd3df0e1bc92c255ec611ebd5245ae8244c6a4defcea6d970dc71c083a"
     }
   ]
 }

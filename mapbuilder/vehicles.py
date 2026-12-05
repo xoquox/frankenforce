@@ -100,7 +100,7 @@ def rebuild_prepared_map():
     root=Path(__file__).resolve().parents[1]
     path=root/'data/stettfeld.dcm.gz';metadata=root/'data/sources.json'
     data=gzip.decompress(path.read_bytes())
-    if data[:8] not in (b'DCMAP010',b'DCMAP011',b'DCMAP012'):raise ValueError('Prepared vehicle records required')
+    if data[:8] not in (b'DCMAP010',b'DCMAP011',b'DCMAP012',b'DCMAP013'):raise ValueError('Prepared vehicle records required')
     n=struct.unpack_from('<I',data,8)[0];trees=struct.unpack_from('<I',data,68)[0]
     offset=72+n*n*5+trees*16;count=struct.unpack_from('<I',data,offset)[0];offset+=4
     output=bytearray(data[:offset]);output[:8]=data[:8]
@@ -114,6 +114,7 @@ def rebuild_prepared_map():
             output+=geometry(variant//3,variant%3,x,z,h[0],math.atan2(h[3],h[4]),points)
         else:output+=data[offset:offset+size]
         offset+=size
+    if data[:8]==b'DCMAP013':output+=data[offset:offset+32];offset+=32
     if offset!=len(data):raise ValueError('Unexpected map trailer')
     staging=path.with_suffix('.tmp');staging.write_bytes(gzip.compress(output,compresslevel=9,mtime=0))
     digest=hashlib.sha256(staging.read_bytes()).hexdigest()

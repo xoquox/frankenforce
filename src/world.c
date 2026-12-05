@@ -233,13 +233,13 @@ bool map_load(const char *path) {
     fprintf(stderr, "Karte fehlt: %s\n", path);
     return false;
   }
-  map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8) && memcmp(h,"DCMAP012",8))) {
+  map.hash = 0;map.ferry_building=-1;
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8) && memcmp(h,"DCMAP012",8) && memcmp(h,"DCMAP013",8))) {
     fprintf(stderr, "Ungueltige Karte. Ein passendes vorgefertigtes Kartenpaket wird benoetigt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8) || !memcmp(h,"DCMAP012",8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8) || !memcmp(h,"DCMAP012",8) || !memcmp(h,"DCMAP013",8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -313,7 +313,7 @@ bool map_load(const char *path) {
     b->color = le32(header + 28);
     b->variant = le32(header + 32);
     if (!surveyed_format) b->variant &= ~SURVEYED_GEOMETRY;
-    if (BUILDING_STYLE(b) > BRIDGE) { ok = false; break; }
+    if (BUILDING_STYLE(b) > FERRY) { ok = false; break; }
     b->point_count = le32(header + 36);
     b->face_count = le32(header + 40);
     if (!isfinite(b->base) || !isfinite(b->eaves) || !isfinite(b->rise) ||
@@ -369,7 +369,7 @@ bool map_load(const char *path) {
       Face *face = &b->faces[j];
       face->material = le32(data);
       if (face->material > 5 &&
-          !((BUILDING_STYLE(b) == VEHICLE || BUILDING_STYLE(b)==BRIDGE) && (face->material & 0xff000000u) == 0x01000000u)) {
+          !((BUILDING_STYLE(b) == VEHICLE || BUILDING_STYLE(b)==BRIDGE || BUILDING_STYLE(b)==FERRY) && (face->material & 0xff000000u) == 0x01000000u)) {
         ok = false;
         break;
       }
@@ -385,6 +385,22 @@ bool map_load(const char *path) {
           ok = false;
       }
       face_normal(face);
+    }
+  }
+  if(ok && !memcmp(h,"DCMAP013",8)) {
+    unsigned char route[32];
+    if(!read_crc(f,route,sizeof route))ok=false;
+    else {
+      map.ferry_building=(int)le32(route);
+      for(int k=0;k<7;k++){map.ferry_route[k]=le_float(route+4+k*4);if(!isfinite(map.ferry_route[k]) || map.ferry_route[k]<0 || map.ferry_route[k]>8192)ok=false;}
+      if(map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY || hypotf(map.ferry_route[2]-map.ferry_route[0],map.ferry_route[3]-map.ferry_route[1])<10 || map.ferry_route[5]<1 || map.ferry_route[6]<1)ok=false;
+      for(int k=0;k<4;k++)if(map.ferry_route[k]<6 || map.ferry_route[k]>map.extent-6)ok=false;
+      if(map.ferry_route[4]>655 || map.ferry_route[5]>20 || map.ferry_route[6]>20)ok=false;
+      if(ok){Building *b=&map.buildings[map.ferry_building];
+        b->xmin=fminf(map.ferry_route[0],map.ferry_route[2])-6;b->xmax=fmaxf(map.ferry_route[0],map.ferry_route[2])+6;
+        b->zmin=fminf(map.ferry_route[1],map.ferry_route[3])-6;b->zmax=fmaxf(map.ferry_route[1],map.ferry_route[3])+6;
+        b->cx=(b->xmin+b->xmax)*.5f;b->cz=(b->zmin+b->zmax)*.5f;b->radius=hypotf(b->xmax-b->xmin,b->zmax-b->zmin)*.5f;
+      }
     }
   }
   unsigned char extra;
@@ -484,6 +500,7 @@ static bool face_above(const Face *f,float x,float z) {
   return !(positive && negative);
 }
 static float building_top(const Building *b,float x,float z) {
+  if(BUILDING_STYLE(b)==FERRY)return map.ferry_route[4];
   float height=b->eaves+b->rise*fmaxf(0,1-fabsf(-x*b->uz+z*b->ux-b->middle)/b->half);
   if((b->variant&SURVEYED_GEOMETRY) || BUILDING_STYLE(b)==BRIDGE) {
     height=b->base;
@@ -555,7 +572,7 @@ static bool walkable(float x,float z) {
   return map.kind[cell_at(x,z)]!=4 && can_place(x,z,ground_at(x,z),1.75f);
 }
 int water_state_at(float x,float z,float feet) {
-  if(map.kind[cell_at(x,z)]!=4 || feet>ground_at(x,z)+.6f || support_at(x,z,feet)>ground_at(x,z)+.25f)return WATER_DRY;
+  if(map.kind[cell_at(x,z)]!=4 || feet>ground_at(x,z)+.6f || support_at(x,z,feet)>ground_at(x,z)+.005f)return WATER_DRY;
   int cx=(int)(x/map.cell),cz=(int)(z/map.cell);
   float nearest=1e9f;
   for(int j=cz-2;j<=cz+2;j++)for(int i=cx-2;i<=cx+2;i++) {
@@ -638,6 +655,7 @@ void actor_spawn(int id) {
 }
 void game_init(void) { game_init_mission(0); }
 void game_init_mission(int mission) {
+  ferry_place(0);
   if (mission < 0 || mission >= MISSION_COUNT)
     mission = 0;
   memset(&game, 0, sizeof game);
@@ -679,10 +697,25 @@ static float ellipsoid(float x,float y,float z,float dx,float dy,float dz,
   float t=(-b-sqrtf(d))/a;if(t<.001f)t=(-b+sqrtf(d))/a;
   return t>.001f?t:-1;
 }
+float actor_height(const Actor *a){return a->water_state==WATER_SWIM?1.75f:a->stance==LIE?.42f:a->stance==KNEEL?1.35f:1.75f;}
+float actor_eye(const Actor *a){return a->y-(a->water_state==WATER_SWIM?0:1.75f-actor_height(a));}
 int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,float dz,float *distance) {
   float sy=sinf(a->yaw),cy=cosf(a->yaw),vx=x-a->x,vz=z-a->z;
   float lx=vx*cy-vz*sy,lz=vx*sy+vz*cy,ldx=dx*cy-dz*sy,ldz=dx*sy+dz*cy;
   float ly=y-(a->y-1.75f),best=*distance;int zone=HIT_NONE;
+
+  if(a->water_state!=WATER_SWIM && a->stance==LIE) {
+    static const float prone[][7]={
+      {0,.40f,.64f,.135f,.16f,.14f,HIT_HEAD},{0,.28f,-.05f,.235f,.17f,.44f,HIT_TORSO},
+      {-.30f,.19f,.40f,.12f,.14f,.30f,HIT_ARM},{.30f,.19f,.40f,.12f,.14f,.30f,HIT_ARM},
+      {-.16f,.16f,-.75f,.12f,.12f,.40f,HIT_LEG},{.16f,.16f,-.75f,.12f,.12f,.40f,HIT_LEG}};
+    for(unsigned i=0;i<sizeof prone/sizeof *prone;i++) {
+      const float *v=prone[i];float t=ellipsoid(lx,ly,lz,ldx,dy,ldz,v[0],v[1],v[2],v[3],v[4],v[5]);
+      if(t>0 && t<best){best=t;zone=(int)v[6];}
+    }
+    if(zone)*distance=best;
+    return zone;
+  }
   static const float zones[][7]={
     {0,1.66f,.02f,.135f,.16f,.14f,HIT_HEAD},
     {0,1.18f,0,.235f,.32f,.17f,HIT_TORSO},
@@ -712,7 +745,9 @@ int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,floa
     if((int)v[6]==HIT_ARM) {cy+=a->aim*.16f;cz+=a->aim*.08f;}
     if((int)v[6]==HIT_LEG && a->speed>.15f){cz+=.10f*cosf(a->stride*2*PI+(cx<0?PI:0));rz=.19f;}
     if(a->hit>0)cx+=sinf(.12f)*(cy-.8f);
-    float t=ellipsoid(lx,ly,lz,ldx,dy,ldz,cx,cy,cz,v[3],v[4],rz);
+    float ry=v[4];
+    if(a->stance==KNEEL){cy=cy<.96f?cy*.58f:cy-.40f;ry*=cy<.56f?.58f:1;}
+    float t=ellipsoid(lx,ly,lz,ldx,dy,ldz,cx,cy,cz,v[3],ry,rz);
     if(t>0 && t<best){best=t;zone=(int)v[6];}
   }
   if(zone)*distance=best;
@@ -787,7 +822,7 @@ static void damage(int victim,int source,int zone) {
   a->hit=.36f;a->recover=3;a->alert_time=20;
   if(victim>=PLAYERS && source<PLAYERS) {
     a->known_x=game.actors[source].x;a->known_z=game.actors[source].z;
-    a->known_y=game.actors[source].y-.7f;a->memory=12;
+    a->known_y=actor_eye(&game.actors[source])-.12f;a->memory=12;
     a->alert_state=SEARCHING;a->target=source;a->voice_wait=0;
   }
   if(a->hp<=0) {
@@ -803,16 +838,17 @@ void combat_shoot(int id) {
   a->ammo--;a->cooldown=weapons[a->weapon].interval;a->flash=.075f;a->shot_anim=.22f;a->noise=.4f;
   float dx=sinf(a->yaw)*cosf(a->pitch),dz=cosf(a->yaw)*cosf(a->pitch),dy=sinf(a->pitch);
   float best=weapons[a->weapon].range,nx=0,ny=1,nz=0;
-  bool world_hit=ray_world(a,dx,dy,dz,&best,&nx,&ny,&nz);
+  Actor muzzle=*a;muzzle.y=actor_eye(a);
+  bool world_hit=ray_world(&muzzle,dx,dy,dz,&best,&nx,&ny,&nz);
   int target=-1,zone=HIT_NONE;
   for(int i=0;i<ACTORS;i++) {
     Actor *b=&game.actors[i];
     if(i==id || !b->active || b->hp<=0 || (i<PLAYERS)==(id<PLAYERS))continue;
-    int candidate=actor_hit_zone(b,a->x,a->y,a->z,dx,dy,dz,&best);
+    int candidate=actor_hit_zone(b,a->x,muzzle.y,a->z,dx,dy,dz,&best);
     if(candidate){target=i;zone=candidate;}
   }
   if(target>=0)damage(target,id,zone);
-  else if(world_hit)bullet_impact(a->x+dx*best,a->y+dy*best,a->z+dz*best,nx,ny,nz);
+  else if(world_hit)bullet_impact(a->x+dx*best,muzzle.y+dy*best,a->z+dz*best,nx,ny,nz);
 }
 static void movement(Actor *a, float dt) {
   float start_x = a->x, start_z = a->z;
@@ -824,7 +860,8 @@ static void movement(Actor *a, float dt) {
   float speed=((a->input.buttons&SPRINT)?8:4.2f)*kits[a->kit].speed;
   if(a->water_state==WATER_WADE)speed=2.4f*kits[a->kit].speed;
   if(a->water_state==WATER_SWIM)speed=1.6f*kits[a->kit].speed;
-  float feet=a->y-1.75f,body_height=1.75f;
+  if(a->water_state==WATER_DRY && a->stance) speed=(a->stance==LIE?.8f:1.9f)*kits[a->kit].speed;
+  float feet=a->y-1.75f,body_height=actor_height(a);
   float dx=(sinf(a->yaw)*f-cosf(a->yaw)*s)*speed*dt,dz=(cosf(a->yaw)*f+sinf(a->yaw)*s)*speed*dt;
   float old=support_at(a->x,a->z,feet),nx=a->x+dx,nz=a->z+dz;
   bool npc=a>=game.actors+PLAYERS;
@@ -839,9 +876,9 @@ static void movement(Actor *a, float dt) {
     a->y+=clampf(target-a->y,-2*dt,2*dt);a->vy=0;
   } else {
     float floor=support_at(a->x,a->z,feet)+1.75f;
-    if((a->input.buttons&JUMP) && a->y<=floor+.03f)a->vy=4.2f;
+    if((a->input.buttons&JUMP) && a->stance==STAND && a->y<=floor+.03f)a->vy=4.2f;
     a->vy-=9.81f*dt;a->y+=a->vy*dt;
-    float ceiling=ceiling_at(a->x,a->z,feet)-.04f;
+    float ceiling=ceiling_at(a->x,a->z,feet)-.04f+1.75f-body_height;
     if(a->vy>0 && a->y>ceiling){a->y=ceiling;a->vy=0;}
     if(a->y<floor){a->y=floor;a->vy=0;}
   }
@@ -873,7 +910,7 @@ static void perceive(Actor *a,float dt) {
       p->speed>.8f && fabsf(p->vy)<.2f ? ((p->input.buttons&SPRINT)?18:7) : 0;
     if(a->alert_time>0)radius*=1.15f;
     bool clear=false;
-    if (in_view || d<radius) clear=visible(a->x,a->y,a->z,p->x,p->y-(p->water_state==WATER_SWIM?.05f:.5f),p->z);
+    if (in_view || d<radius) clear=visible(a->x,actor_eye(a),a->z,p->x,actor_eye(p)-(p->water_state==WATER_SWIM?.05f:.12f),p->z);
     if (in_view && clear) { seen=j;near=d; }
     if (d<radius*(clear?1:.25f) && d<heard_distance) { heard=j;heard_distance=d; }
   }
@@ -883,12 +920,12 @@ static void perceive(Actor *a,float dt) {
     a->awareness=fminf(1,a->awareness+.1f/(a->alert_time>0?.18f:near<35?.25f:.6f));
     if (a->awareness>=1 || (a->alert_state==ENGAGED && a->target==seen)) {
       a->target=seen;a->alert_state=ENGAGED;a->memory=12;a->enemy_visible=true;
-      a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-(p->water_state==WATER_SWIM?.05f:.7f);
+      a->known_x=p->x;a->known_z=p->z;a->known_y=actor_eye(p)-(p->water_state==WATER_SWIM?.05f:.12f);
     }
   } else a->awareness=fmaxf(0,a->awareness-.12f);
   if (!a->enemy_visible && heard>=0) {
     const Actor *p=&game.actors[heard];
-    a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-(p->water_state==WATER_SWIM?.05f:.7f);
+    a->known_x=p->x;a->known_z=p->z;a->known_y=actor_eye(p)-(p->water_state==WATER_SWIM?.05f:.12f);
     a->memory=fmaxf(a->memory,8);a->target=heard;
     if (a->alert_state==GUARD) { a->alert_state=SUSPICIOUS;a->investigate_delay=.6f; }
   }
@@ -907,13 +944,16 @@ static void enemy_step(Actor *a,int i,float dt) {
     a->voice=(int)((i*7+a->voice_serial*3+a->alert_state)%8);
     a->voice_wait=8+(i*3+a->voice_serial*7)%11;
   }
+  a->stance=STAND;
   if (a->alert_state!=GUARD) {
     float dist=hypotf(a->known_x-a->x,a->known_z-a->z);
     turn_towards(a,a->known_x,a->known_z,dt,3.2f);
     float error=fabsf(remainderf(atan2f(a->known_x-a->x,a->known_z-a->z)-a->yaw,2*PI));
-    a->pitch=atan2f(a->known_y-a->y,fmaxf(1,dist));
+    a->pitch=atan2f(a->known_y-actor_eye(a),fmaxf(1,dist));
     if (a->alert_state==ENGAGED && a->enemy_visible) {
-      a->aiming=dist<75;
+      a->aiming=dist<140;
+      if(dist>16){float pose=fmodf(game.time+i*2.7f,11);a->stance=pose<4?KNEEL:pose<8?LIE:STAND;}
+      a->pitch=atan2f(a->known_y-actor_eye(a),fmaxf(1,dist));
       float maneuver=fmodf(game.time+i*.47f,3.8f);
       if (dist>12 && maneuver<2.2f && error<.5f) {
         a->input.forward=dist>18?.32f:0;a->input.strafe=(i%2?1:-1)*.22f;
@@ -946,6 +986,7 @@ static void enemy_step(Actor *a,int i,float dt) {
 unsigned actor_visual_frame(const Actor *a) {
   if(a->hp>0 && a->water_state==WATER_SWIM)return POSE_SWIM+(unsigned)(clampf(a->stride,0,.9999f)*8);
   if(a->hp<=0)return POSE_DIE+(unsigned)clampf(a->death_time/1.1f*7,0,7);
+  if(a->stance && a->water_state!=WATER_SWIM)return (a->stance==LIE?POSE_PRONE:POSE_CROUCH)+(a->speed>.15f?1+(unsigned)(clampf(a->stride,0,.9999f)*8):0);
   if(a->hit>0)return POSE_HIT+(unsigned)clampf((.36f-a->hit)/.36f*3,0,2);
   if (a->shot_anim > 0) return POSE_FIRE + (a->shot_anim < .11f);
   if (a->speed > .15f)
@@ -967,9 +1008,39 @@ void game_animate(float dt) {
     a->shot_anim = fmaxf(0,a->shot_anim-dt);
   }
 }
+void ferry_place(float position) {
+  if(map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY)return;
+  Building *b=&map.buildings[map.ferry_building];
+  float oldx=0,oldz=0;for(unsigned i=0;i<b->point_count;i++){oldx+=b->points[i].x;oldz+=b->points[i].z;}oldx/=b->point_count;oldz/=b->point_count;
+  float x=map.ferry_route[0]+(map.ferry_route[2]-map.ferry_route[0])*position,z=map.ferry_route[1]+(map.ferry_route[3]-map.ferry_route[1])*position;
+  float dx=x-oldx,dz=z-oldz;
+  if(fabsf(dx)+fabsf(dz)<.0005f)return;
+  for(unsigned i=0;i<b->point_count;i++){b->points[i].x+=dx;b->points[i].z+=dz;}
+  for(unsigned i=0;i<b->face_count;i++){Face *f=&b->faces[i];for(int k=0;k<3;k++){f->v[k].x+=dx;f->v[k].z+=dz;}face_normal(f);}
+}
+static void ferry_step(float dt) {
+  if(map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY)return;
+  Building *boat=&map.buildings[map.ferry_building];bool riders[PLAYERS]={false};
+  bool idle=fabsf(game.ferry_position-game.ferry_target)<.00001f;
+  for(int i=0;i<PLAYERS;i++) {
+    Actor *a=&game.actors[i];if(!a->active || a->hp<=0)continue;
+    riders[i]=in_footprint(boat,a->x,a->z) && fabsf(a->y-1.75f-map.ferry_route[4])<.15f;
+    bool pressed=(a->input.buttons&INTERACT)!=0;
+    if(pressed && !a->interact_held && idle) {
+      if(riders[i])game.ferry_target=game.ferry_position<.5f?1:0;
+      else for(int side=0;side<2;side++)if(hypotf(a->x-map.ferry_route[side*2],a->z-map.ferry_route[side*2+1])<10 && fabsf(a->y-1.75f-map.ferry_route[4])<3)game.ferry_target=(float)side;
+    }
+    a->interact_held=pressed;
+  }
+  float old=game.ferry_position,length=hypotf(map.ferry_route[2]-map.ferry_route[0],map.ferry_route[3]-map.ferry_route[1]);
+  game.ferry_position+=clampf(game.ferry_target-game.ferry_position,-dt*2/length,dt*2/length);
+  float dx=(game.ferry_position-old)*(map.ferry_route[2]-map.ferry_route[0]),dz=(game.ferry_position-old)*(map.ferry_route[3]-map.ferry_route[1]);
+  for(int i=0;i<PLAYERS;i++)if(riders[i]){game.actors[i].x+=dx;game.actors[i].z+=dz;}
+  ferry_place(game.ferry_position);
+}
 void game_step(float dt) {
   game.time += dt;
-  game.tick++;
+  game.tick++;ferry_step(dt);
   for (int i = 0; i < ACTORS; i++) {
     Actor *a = &game.actors[i];
     if (!a->active)
@@ -989,6 +1060,9 @@ void game_step(float dt) {
     if (i >= PLAYERS) {
       enemy_step(a,i,dt);
     } else {
+      int desired=(a->input.buttons&PRONE)?LIE:(a->input.buttons&CROUCH)?KNEEL:STAND;
+      int previous=a->stance;a->stance=desired;
+      if(!can_place(a->x,a->z,a->y-1.75f,actor_height(a)))a->stance=previous;
       a->yaw = a->input.yaw;
       a->pitch = a->input.pitch;
       a->aiming = (a->input.buttons & FIRE) || a->cooldown > 0;

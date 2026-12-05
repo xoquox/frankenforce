@@ -10,7 +10,8 @@ from pyproj import Transformer
 from .geometry import outline, surfaces
 from .osm_land import land_code, contains
 from .gardens import layout as garden_layout, street_gardens, boundary_walls
-from .bridges import TARGET_WAY,prepare as prepare_bridge
+from .bridges import TARGET_WAY,prepare as prepare_bridge,selected as bridge_selected,cut_underpasses
+from .ferry import prepare as prepare_ferry
 from .survey import read_buildings, appearance, roof_palette, ROOF_COLORS, wall_panels, surface_triangles
 from .village import building_profile, road_profile, pack, solid, road_mesh, ribbon, wall_segments, spire, segments
 from .village import HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP
@@ -110,7 +111,7 @@ def build(tiles):
                 street_geometry.append((local,tags,width,style,w['id']))
                 for a,b in zip(coords,coords[1:]):
                     polygon=ribbon(a,b,width)
-                    if polygon and w['id']!=TARGET_WAY:roads.append(({'type':'Polygon','coordinates':[polygon+[polygon[0]]]},3,0))
+                    if polygon and not bridge_selected(tags,local):roads.append(({'type':'Polygon','coordinates':[polygon+[polygon[0]]]},3,0))
             else:
                 roads.append(({'type':'LineString','coordinates':coords},code,0))
             if tags.get('highway') in ('residential','living_street','unclassified','tertiary','secondary','primary'):
@@ -158,6 +159,8 @@ def build(tiles):
     if roads:
         rr=rasterize([(g,c) for g,c,w in roads],out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
         kind[rr>0]=rr[rr>0]
+    original_height=height.copy()
+    underpasses=cut_underpasses(height,CELL,street_geometry)
     rng=np.random.default_rng(42)
     noise=rng.integers(-10,11,(N,N),dtype=np.int16)
     yy,xx=np.indices((N,N))
@@ -175,7 +178,9 @@ def build(tiles):
     top=height.copy(); roof=height.copy(); count=0
     garden_houses=[]
     detailed=[]; profile_counts={}; inferred_count=0; road_count=0; wall_count=0; prop_count=0
-    def ground(x,z):
+    terrain_height=height
+    def ground(x,z,array=None):
+        height=original_height if array is not None else terrain_height
         fx=max(0,min(N-1.001,x/CELL-.5));fz=max(0,min(N-1.001,z/CELL-.5))
         ix=int(fx);iz=int(fz);u=fx-ix;v=fz-iz
         return float((height[iz,ix]*(1-u)+height[iz,ix+1]*u)*(1-v)+(height[iz+1,ix]*(1-u)+height[iz+1,ix+1]*u)*v)
@@ -253,8 +258,8 @@ def build(tiles):
     # Sub-cell road surfaces in the village; distant roads remain in the heightfield.
     bridge_metadata=[]
     for coords,tags,width,style,osm_id in street_geometry:
-        if osm_id==TARGET_WAY:
-            pieces,info=prepare_bridge(coords,width,ground,[(p,w) for p,t,w,s,oid in street_geometry if t.get("highway")=="motorway" and t.get("bridge")!="yes"])
+        if bridge_selected(tags,coords):
+            pieces,info=prepare_bridge(coords,width,lambda x,z:ground(x,z,True),[(p,w) for p,t,w,s,oid in street_geometry if oid!=osm_id and t.get("bridge")!="yes"],osm_id=osm_id)
             detailed.extend(pieces);bridge_metadata.append(info);continue
         for p,q in segments(coords):
             if math.hypot((p[0]+q[0])*.5-N,(p[1]+q[1])*.5-N)>720:continue
@@ -337,13 +342,29 @@ def build(tiles):
         return True
     trees=[tree for tree in trees if bridge_clear(tree)]
     # Spawn on a real road nearest the selected village centre.
+    river=[]
+    for element in osm['elements']:
+        t=element.get('tags',{})
+        if t.get('waterway')=='river' and t.get('name')=='Main':
+            river=[(TO_UTM.transform(p['lon'],p['lat'])[0]-WEST,NORTH-TO_UTM.transform(p['lon'],p['lat'])[1]) for p in element['geometry']];break
+    landing_meshes,boat,ferry_route,ferry_metadata=prepare_ferry(river,kind,CELL,ground,street_geometry)
+    detailed.extend(landing_meshes);ferry_index=len(detailed);detailed.append(boat)
+    fa,fb=tuple(ferry_route[:2]),tuple(ferry_route[2:4])
+    corridor=ribbon(fa,fb,10)
+    corridor=[(WEST+x,NORTH-z) for x,z in corridor]
+    ferry_water=rasterize([({'type':'Polygon','coordinates':[corridor+[corridor[0]]]},1)],out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
+    height[(ferry_water>0)&(kind==4)]=ferry_route[4]-.45
+    def ferry_clear(tree):
+        x,z=tree[:2];vx=fb[0]-fa[0];vz=fb[1]-fa[1];t=max(0,min(1,((x-fa[0])*vx+(z-fa[1])*vz)/(vx*vx+vz*vz)))
+        return math.hypot(x-fa[0]-vx*t,z-fa[1]-vz*t)>8
+    trees=[tree for tree in trees if ferry_clear(tree)]
     cy=(NORTH-CY)/CELL;cx=(CX-WEST)/CELL
     distance=(xx-cx)**2+(yy-cy)**2
     paved=rasterize(spawn_roads,out_shape=(N,N),transform=TRANSFORM,fill=0,dtype='uint8')
     distance[(kind!=3)|(paved==0)]=1e20
     spawn_y,spawn_x=np.unravel_index(distance.argmin(),distance.shape)
     if distance[spawn_y,spawn_x]>200**2:raise RuntimeError('No road near spawn')
-    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP012',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
+    payload=bytearray(struct.pack('<8sI7dI',b'DCMAP013',N,CELL,WEST,NORTH,LAT,LON,(spawn_x+.5)*CELL,(spawn_y+.5)*CELL,len(trees)))
     if height.max()>655:raise RuntimeError('Elevation out of format range')
     payload+=np.round(height*100).astype('<u2').tobytes()
     # Four bytes per terrain cell: centimetre height + RGB565 colour.
@@ -353,21 +374,22 @@ def build(tiles):
     for tree in trees:payload+=struct.pack('<fffI',*tree)
     payload+=struct.pack('<I',len(detailed))
     for geometry in detailed:payload+=geometry
+    payload+=struct.pack('<I7f',ferry_index,*ferry_route)
     out=ROOT/'data/stettfeld.dcm.gz'
     out_tmp=out.with_suffix(out.suffix+'.tmp')
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP012','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP013','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
       'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
-      'bridges':bridge_metadata,'inferred_boundary_runs':len(garden_walls),'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'parked_vehicles':len(parked),'vehicle_representation':'Fixed compact CPU-rasterized surfaces from stored parking footprints.','trees':len(trees),'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
+      'bridges':bridge_metadata,'underpasses':underpasses,'ferry':ferry_metadata,'inferred_boundary_runs':len(garden_walls),'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'parked_vehicles':len(parked),'vehicle_representation':'Fixed compact CPU-rasterized surfaces from stored parking footprints.','trees':len(trees),'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
       'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'stettfeld-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
-      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and connected garden boundary walls with access openings are inferred; garden walls do not represent surveyed parcel boundaries. Parked vehicles are inferred decoration, not surveyed traffic. Bridge location follows OSM; deck heights use local DGM endpoints, while slab thickness, rails and piers are approximate.'}
+      'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and connected garden boundary walls with access openings are inferred; garden walls do not represent surveyed parcel boundaries. Parked vehicles are inferred decoration, not surveyed traffic. Bridge locations follow OSM; deck heights use local DGM endpoints, while slab thickness, rails, approach spans and piers are approximate. Mapped lower-road corridors are blended below motorway decks. The pedestrian cable ferry and landings are fictional mission additions, with a locally levelled water surface along the route.'}
 
     manifest_tmp=ROOT/'data/sources.json.tmp'
     manifest_tmp.write_text(json.dumps(manifest,indent=2)+'\n')

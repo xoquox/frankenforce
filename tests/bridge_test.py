@@ -2,7 +2,7 @@
 import math,struct,sys,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from mapbuilder.bridges import prepare,BRIDGE
+from mapbuilder.bridges import prepare,BRIDGE,cut_underpasses
 from mapbuilder.gardens import boundary_walls
 class BridgeTests(unittest.TestCase):
     def test_deck_tracks_end_heights_and_has_bottom_faces(self):
@@ -17,6 +17,24 @@ class BridgeTests(unittest.TestCase):
                 f=struct.unpack_from('<I15f',r,offset+i*64);a,b,c=f[1:4],f[6:9],f[11:14]
                 ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);up|=ny>0;down|=ny<0
             self.assertTrue(up and down)
+    def test_short_decks_include_walkable_approach_sections(self):
+        records,info=prepare([(0,0),(0,10)],9,lambda x,z:10,[],osm_id=45009233)
+        self.assertAlmostEqual(info['length_m'],40)
+        self.assertEqual(info['path_m'][0],(0,-15))
+        self.assertEqual(info['osm_way'],45009233)
+    def test_only_motorway_crossings_cut_the_lower_corridor(self):
+        class Grid:
+            shape=(2048,2048)
+            def __init__(self):self.cells={}
+            def __getitem__(self,key):return self.cells.get(key,10.)
+            def __setitem__(self,key,value):self.cells[key]=value
+        upper=[(2000,2048),(2100,2048)];lower=[(2050,2000),(2050,2100)]
+        grid=Grid();roads=[(upper,{'highway':'unclassified','bridge':'yes'},9,5,31395371),(lower,{'highway':'track','maxheight':'3.1'},3,5,2)]
+        self.assertEqual(cut_underpasses(grid,2,roads),[]);self.assertEqual(grid.cells,{})
+        roads[0]=(upper,{'highway':'motorway','bridge':'yes'},9,5,1)
+        cuts=cut_underpasses(grid,2,roads)
+        self.assertEqual(len(cuts),1);self.assertEqual(cuts[0]['approximate_clearance_m'],3.1)
+        self.assertLess(grid[1024,1025],7)
     def test_long_boundaries_keep_street_gate_and_respect_obstacles(self):
         house=[(0,0),(12,0),(12,10),(0,10)]
         clear=lambda x,z,r:not(0-r<x<12+r and 0-r<z<10+r)

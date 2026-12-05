@@ -6,7 +6,7 @@ from .gait import ankle as foot_position, view_right
 
 TAU=math.tau
 DIRS=8
-FRAMES=42
+FRAMES=60
 FACE_COUNT=16
 CAMO=((91,100,66),(65,76,51),(113,115,78),(57,66,47))
 
@@ -98,6 +98,42 @@ def knee(hip,ankle):
     axis=delta/max(distance,.001);along=(.47**2-.45**2+distance**2)/(2*max(distance,.001))
     bend=vector((0,0,1))-axis*axis[2];bend/=max(.001,np.linalg.norm(bend))
     return a+axis*along+bend*math.sqrt(max(0,.47**2-along**2))
+
+
+def stance_mesh(frame):
+    prone=frame>=51;index=frame-(51 if prone else 42)
+    phase=(index-1)/8*TAU if index else 0
+    mesh=Mesh()
+    if prone:
+        mesh.ball((0,.29,-.10),(.23,.16,.43),CAMO[0],sides=12,camo=True)
+        mesh.ball((0,.37,-.24),(.19,.16,.24),CAMO[1],camo=True)
+        head=face_mesh(0)
+        mesh.faces.extend((tuple(p+vector((0,-1.27,.62)) for p in points),color) for points,color in head.faces)
+        for side in (-1,1):
+            cycle=phase+(math.pi if side<0 else 0);motion=.08*math.sin(cycle) if index else 0
+            hip=(side*.13,.24,-.39);joint=(side*.19,.16,-.71+motion);ankle=(side*.20,.10,-1.12+motion)
+            mesh.beam(hip,joint,.09,CAMO[0],camo=True);mesh.beam(joint,ankle,.065,CAMO[0],camo=True)
+            mesh.ball(ankle,(.075,.07,.13),(41,43,35),rings=3)
+            shoulder=(side*.22,.30,.23);elbow=(side*.32,.13,.43+motion);hand=(.10+side*.04,.29,.66)
+            mesh.beam(shoulder,elbow,.075,CAMO[0],camo=True);mesh.beam(elbow,hand,.055,CAMO[0],camo=True)
+            mesh.ball(hand,(.045,.04,.05),(163,142,101),rings=3)
+        mesh.beam((.13,.35,.30),(.10,.34,.86),.035,(41,46,39),sides=6)
+        mesh.beam((.10,.34,.86),(.10,.34,1.13),.012,(30,35,31),sides=6)
+    else:
+        upper=soldier_mesh(20 if index==0 else 9+(index-1)%8,include_head=True)
+        for points,color in upper.faces:
+            if sum(p[1] for p in points)/3<.95:continue
+            mesh.faces.append((tuple(p-vector((0,.40,0)) for p in points),color))
+        for side in (-1,1):
+            motion=.10*math.sin(phase+(math.pi if side<0 else 0)) if index else 0
+            hip=(side*.13,.56,0)
+            joint=(side*.15,.10 if side>0 else .49,-.06 if side>0 else .30+motion)
+            ankle=(side*.15,.09,-.43+motion if side>0 else .46+motion)
+            mesh.beam(hip,joint,.10,CAMO[0],camo=True,end_radius=.08)
+            mesh.ball(joint,(.085,.08,.08),CAMO[1],rings=3)
+            mesh.beam(joint,ankle,.08,CAMO[0],camo=True,end_radius=.055)
+            mesh.ball((ankle[0],.065,ankle[2]+.04),(.07,.06,.13),(41,43,35),rings=3)
+    return mesh
 
 
 def soldier_mesh(frame,weapon=0,kit=0,face=0,include_head=True):
@@ -240,23 +276,3 @@ def swimming_mesh(frame):
         mesh.ball(hand,(.045,.04,.075),(163,142,101),rings=4)
     # The normal directional head layer is translated forward onto the swimmer.
     return mesh
-
-
-def swimming_hands(frame):
-    from PIL import ImageDraw
-    image=Image.new('RGBA',(384,256));d=ImageDraw.Draw(image)
-    phase=frame/8*TAU
-    for side in (-1,1):
-        stroke=phase+(math.pi if side<0 else 0)
-        reach=(1+math.cos(stroke))*.5
-        wrist_x=192+side*(85-35*reach+25*math.sin(stroke));wrist_y=228-100*reach
-        start_x=192+side*220
-        d.polygon([(start_x,270),(start_x-side*70,270),(wrist_x-side*21,wrist_y+38),(wrist_x+side*23,wrist_y+18)],fill=(64,77,52,255))
-        d.polygon([(start_x-side*9,270),(wrist_x+side*16,wrist_y+20),(wrist_x+side*8,wrist_y+34),(start_x-side*38,270)],fill=(103,111,75,255))
-        d.polygon([(wrist_x-18,wrist_y+23),(wrist_x+18,wrist_y+23),(wrist_x+17,wrist_y-8),(wrist_x+8,wrist_y-19),(wrist_x-12,wrist_y-16),(wrist_x-23,wrist_y+1)],fill=(169,148,108,255))
-        d.polygon([(wrist_x-11,wrist_y+17),(wrist_x+15,wrist_y+13),(wrist_x+12,wrist_y-8),(wrist_x-9,wrist_y-12)],fill=(191,167,122,255))
-        for finger in range(4):
-            x=wrist_x-13+finger*8;y=wrist_y-12-5*(1-abs(finger-1.5)/2)
-            d.rounded_rectangle((x-3,y-17,x+3,y+8),radius=3,fill=(178,156,114,255))
-        d.ellipse((wrist_x-26,wrist_y-3,wrist_x-12,wrist_y+17),fill=(160,139,101,255))
-    return image

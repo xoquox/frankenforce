@@ -3,7 +3,7 @@ import gzip,struct,math
 import numpy as np
 from pathlib import Path
 from PIL import Image
-from .actors import bake,soldier_mesh,face_mesh,DIRS,FRAMES,FACE_COUNT,vector,Mesh,swimming_mesh,swimming_hands
+from .actors import bake,soldier_mesh,face_mesh,DIRS,FRAMES,FACE_COUNT,vector,Mesh,swimming_mesh,stance_mesh
 ROOT=Path(__file__).resolve().parents[1]
 
 def build():
@@ -11,7 +11,7 @@ def build():
     for name in ('assault','sniper','smg'):
         records.append(Image.open(art/f'weapon-{name}.png').convert('RGBA').resize((384,384),Image.Resampling.LANCZOS))
     for frame in range(FRAMES):
-        mesh=swimming_mesh(frame-34) if frame>=34 else soldier_mesh(frame,include_head=frame>=23)
+        mesh=stance_mesh(frame) if frame>=42 else swimming_mesh(frame-34) if frame>=34 else soldier_mesh(frame,include_head=frame>=23)
         for direction in range(DIRS):records.append(bake(mesh,128 if frame>=26 else 100,112,direction))
         print(f'Prepared soldier pose {frame+1}/{FRAMES}',flush=True)
     for face in range(FACE_COUNT):
@@ -26,14 +26,13 @@ def build():
         mesh=face_mesh(face)
         mesh.faces=[(tuple(vector((p[0]*3.5,(p[1]-1.42)*3.5+.25,p[2]*3.5)) for p in points),color) for points,color in mesh.faces]
         portraits.append(bake(mesh,96,112,0));records.append(portraits[-1])
-    for frame in range(8):records.append(swimming_hands(frame))
     # A shared indexed palette bounds sprite memory independently of variant count.
     sample=Image.new('RGB',(512,((len(records)-3+15)//16)*32),(0,0,0))
     for i,image in enumerate(records[3:]):sample.paste(image.convert('RGB').resize((32,32)),((i%16)*32,(i//16)*32))
     palette=sample.quantize(colors=255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
     colors=palette.getpalette()[:255*3];colors+= [0]*(768-len(colors));palette.putpalette(colors)
     rgba=[(0,0,0,0)]+[tuple(colors[i*3:i*3+3])+(255,) for i in range(255)]
-    data=bytearray(struct.pack('<8sI',b'FFART005',len(records)))
+    data=bytearray(struct.pack('<8sI',b'FFART006',len(records)))
     for r,g,b,a in rgba:data+=bytes((b,g,r,a))
     for i,image in enumerate(records):
         data+=struct.pack('<HH',*image.size)

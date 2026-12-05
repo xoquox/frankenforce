@@ -64,7 +64,7 @@ class ParkingTests(unittest.TestCase):
     def test_prepared_art_has_directions_transparency_and_two_distinct_strides(self):
         data=gzip.decompress((ROOT/'assets/visuals.ffz').read_bytes())
         magic,count=struct.unpack_from('<8sI',data)
-        self.assertEqual((magic,count),(b'FFART005',563))
+        self.assertEqual((magic,count),(b'FFART006',699))
         offset=12+1024;images=[]
         for i in range(count):
             w,h=struct.unpack_from('<HH',data,offset);offset+=4
@@ -82,9 +82,9 @@ class ParkingTests(unittest.TestCase):
                 self.assertTrue(all(math.isfinite(v) and abs(v)<4 for v in values[:9]))
         self.assertEqual(offset,len(data))
         self.assertNotEqual(images[3+26*8],images[3+33*8])
-        self.assertEqual(len(set(images[3+42*8+16*8+72:3+42*8+16*8+72+16])),16)
+        self.assertEqual(len(set(images[3+60*8+16*8+72:3+60*8+16*8+72+16])),16)
         for weapon in range(3):
-            start=3+42*8+16*8+weapon*3*8
+            start=3+60*8+16*8+weapon*3*8
             self.assertEqual(len(set(images[start:start+24])),24)
         for direction in range(8):
             self.assertNotEqual(images[3+8+direction],images[3+8*3+direction])

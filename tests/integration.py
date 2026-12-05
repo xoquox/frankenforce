@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FFN7'+bytes([7,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FFN8'+bytes([8,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
 def receive(sock,kind):
     deadline=time.monotonic()+3
@@ -35,7 +35,7 @@ def run():
                     assert struct.unpack_from('!I',reply,20)[0]==1,'Wrong-map handshake must be rejected'
                     hello=bytearray(header(1,255,2,123,map_hash));hello[7]=15<<4
                     probe.send(hello);reply=receive(probe,3)
-                    assert len(reply)==1172,'Snapshot must stay below MTU'
+                    assert len(reply)==1180,'Snapshot must stay below MTU'
                     assert reply[7]==1,'Host mission must be in snapshots'
                     player=reply[6];offset=24+player*44
                     assert (struct.unpack_from('!I',reply,offset+40)[0]>>20)&15==15,'Selected face must reach the server and snapshots'

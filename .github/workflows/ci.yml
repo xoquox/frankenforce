@@ -22,9 +22,15 @@ jobs:
           python3 tests/geometry_test.py
           python3 tests/village_test.py
           python3 tests/gardens_test.py
+          python3 tests/bridge_test.py
+          python3 tests/gait_test.py
           python3 tests/parking_test.py
           python3 tests/survey_test.py
           python3 tests/osm_test.py
+      - name: Synthetic water and ferry multiplayer checks
+        run: |
+          python3 tests/swimming_network.py
+          python3 tests/ferry_network.py
   windows-cross:
     runs-on: ubuntu-24.04
     steps:

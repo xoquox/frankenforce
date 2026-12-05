@@ -47,6 +47,7 @@ test: $(TARGET) test-audio
 	python3 tests/osm_test.py
 	python3 tests/integration.py
 	python3 tests/swimming_network.py
+	python3 tests/ferry_network.py
 	python3 tests/frontend.py
 	python3 tests/audio_integration.py
 	$(MAKE) test-platform

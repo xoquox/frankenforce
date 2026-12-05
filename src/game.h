@@ -11,7 +11,7 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 7
+#define PROTOCOL 8
 #define FACE_COUNT 16
 #define IMPACTS 64
 #define MISSION_COUNT 3
@@ -36,7 +36,7 @@ typedef struct {
   float nx, ny, nz, plane, shade;
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
-enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE };
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE, FERRY };
 #define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
@@ -79,6 +79,8 @@ typedef struct {
   float *block_max;
   int block_n, mip_count;
   TerrainMip mips[8];
+  float ferry_route[7];
+  int ferry_building;
   size_t memory_bytes;
 } Map;
 static inline uint32_t color32(uint16_t c) {
@@ -106,7 +108,7 @@ typedef struct {
   float yaw, pitch, forward, strafe;
   uint32_t buttons;
 } Input;
-enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16 };
+enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16, CROUCH = 32, PRONE = 64 };
 typedef struct {
   float x, z, y, yaw, pitch, vy, hp, cooldown, reload, respawn, flash, hit;
   float speed, goal_x, goal_z, patrol_wait;
@@ -115,7 +117,8 @@ typedef struct {
   unsigned patrol_point;
   float awareness, memory, known_x, known_z, known_y, sense_wait, noise;
   float voice_wait, investigate_delay, alert_time, death_time;
-  int wounds, face, water_state;
+  int wounds, face, water_state, stance;
+  bool interact_held;
   int target, alert_state, voice;
   unsigned voice_serial;
   bool enemy_visible;
@@ -124,7 +127,11 @@ typedef struct {
   Input input;
 } Actor;
 enum { POSE_IDLE, POSE_WALK, POSE_AIM_WALK=9, POSE_RAISE=17,
-       POSE_AIM=20, POSE_FIRE=21, POSE_HIT=23, POSE_DIE=26, POSE_SWIM=34, SOLDIER_FRAMES=42 };
+       POSE_AIM=20, POSE_FIRE=21, POSE_HIT=23, POSE_DIE=26, POSE_SWIM=34, POSE_CROUCH=42, POSE_PRONE=51, SOLDIER_FRAMES=60 };
+enum { STAND, KNEEL, LIE };
+float actor_eye(const Actor *a);
+float actor_height(const Actor *a);
+void ferry_place(float position);
 enum { WATER_DRY, WATER_WADE, WATER_SWIM };
 enum { GUARD, SUSPICIOUS, SEARCHING, ENGAGED };
 unsigned actor_view_direction(const Actor *a,float x,float z);
@@ -141,6 +148,7 @@ typedef struct {
   Impact impacts[IMPACTS];
   uint32_t impact_serial;
   Objective objectives[OBJECTIVES];
+  float ferry_position, ferry_target;
   float time;
   uint32_t tick;
   int won, mission;

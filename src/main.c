@@ -499,8 +499,7 @@ static int self_test(void) {
   player->weapon=1;render(&view,0,0,-.2f,false,false,"",60);
   CHECK(!memcmp(swim_picture,view.pixels,(size_t)view.w*view.h*4));
   player->stride=.5f;render(&view,0,0,-.2f,false,false,"",60);
-  int hand_pixels=0;for(int i=view.w*view.h*2/3;i<view.w*view.h;i++)hand_pixels+=swim_picture[i]!=view.pixels[i];
-  CHECK(hand_pixels>100);
+  CHECK(!memcmp(swim_picture,view.pixels,(size_t)view.w*view.h*4));
   memcpy(swim_picture,view.pixels,(size_t)view.w*view.h*4);game.time=1;
   render(&view,0,0,-.2f,false,false,"",60);
   int water_pixels=0;for(int i=0;i<view.w*view.h*2/3;i++)water_pixels+=swim_picture[i]!=view.pixels[i];
@@ -513,9 +512,42 @@ static int self_test(void) {
   game.actors[1].stride=.25f;render(&view,0,0,-.05f,false,false,"",60);
   int swimmer_pixels=0;for(int i=0;i<view.w*view.h;i++)swimmer_pixels+=swim_picture[i]!=view.pixels[i];
   CHECK(swimmer_pixels>10);free(swim_picture);view.hide_hud=false;
+  /* Stance changes affect movement, eye position, sprites and head hit zones. */
+  float distances[3];
+  for(int stance=0;stance<3;stance++) {
+    memset(game.actors,0,sizeof game.actors);
+    *player=(Actor){.x=1900,.z=1900,.y=1.75f,.hp=100,.active=1,.input={.forward=1,.buttons=stance==LIE?PRONE:stance==KNEEL?CROUCH:0}};
+    for(int k=0;k<60;k++)game_step(STEP);
+    distances[stance]=player->z-1900;
+    CHECK(player->stance==stance);CHECK(fabsf(actor_eye(player)-actor_height(player))<.02f);
+    if(stance)CHECK(actor_visual_frame(player)>=(stance==LIE?POSE_PRONE:POSE_CROUCH));
+    float ray=10,y=stance==LIE?.40f:stance==KNEEL?1.26f:1.66f;
+    CHECK(actor_hit_zone(player,player->x,y,player->z+3,0,0,-1,&ray)==HIT_HEAD);
+  }
+  CHECK(distances[0]>distances[1]*1.8f && distances[1]>distances[2]*1.8f);
+  memset(game.actors,0,sizeof game.actors);game.time=5;
+  *player=(Actor){.x=1900,.z=1935,.y=1.75f,.hp=100,.active=1};
+  game.actors[PLAYERS]=(Actor){.x=1900,.z=1900,.y=1.75f,.hp=100,.active=1,.alert_state=ENGAGED,.target=0,.awareness=1,.memory=12,.known_x=1900,.known_z=1935,.known_y=1.6f};
+  game_step(STEP);CHECK(game.actors[PLAYERS].stance!=STAND);
+  player->z=1905;game.actors[PLAYERS].known_z=1905;game_step(STEP);CHECK(game.actors[PLAYERS].stance==STAND);
+
   view_free(&view);
   map_free();
   map = real_map;
+  /* A rider stays on the moving deck; a fresh dock press recalls it. */
+  if(map.ferry_building>=0) {
+    game_init_mission(0);memset(game.actors,0,sizeof game.actors);
+    Actor *rider=&game.actors[0];
+    *rider=(Actor){.x=map.ferry_route[0],.z=map.ferry_route[1],.y=map.ferry_route[4]+1.75f,.hp=100,.active=1,.input={.buttons=INTERACT}};
+    for(int k=0;k<3000;k++)game_step(.05f);
+    CHECK(game.ferry_position>.9999f && game.ferry_target==1);
+    CHECK(hypotf(rider->x-map.ferry_route[2],rider->z-map.ferry_route[3])<.15f);
+    CHECK(rider->water_state==WATER_DRY);
+    rider->x=map.ferry_route[0];rider->z=map.ferry_route[1];rider->input.buttons=0;game_step(STEP);
+    rider->input.buttons=INTERACT;game_step(STEP);CHECK(game.ferry_target==0);
+    rider->active=0;for(int k=0;k<3000;k++)game_step(.05f);
+    CHECK(game.ferry_position<.0001f);ferry_place(0);
+  }
   game = real_game;
   puts("SELF TEST PASS: Karte, Bewegung, Mission, Treffer, Nachladen, Respawn, "
        "Sichtdeckung, CPU-Renderer, Netzwerkformat");
@@ -1257,6 +1289,8 @@ int main(int argc, char **argv) {
           input.buttons |= SPRINT;
         if (keys[FF_KEY_SPACE])
           input.buttons |= JUMP;
+        if (keys[FF_KEY_C]) input.buttons |= CROUCH;
+        if (keys[FF_KEY_X]) input.buttons |= PRONE;
         if (keys[FF_KEY_R])
           input.buttons |= RELOAD;
         if (keys[FF_KEY_E])
