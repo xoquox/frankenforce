@@ -14,4 +14,15 @@ class GaitTests(unittest.TestCase):
         for i in range(1,64):
             phase=i*math.tau/64
             self.assertTrue(ankle(phase,-1)[1]==.105 or ankle(phase,1)[1]==.105)
+
+# Side views must use the same handedness as the game camera.
+from mapbuilder.gait import view_right
+for direction in range(8):
+    theta=direction*math.tau/8
+    for x,z in ((.3,.8),(-.2,.6),(.4,-.7)):
+        camera_yaw=theta+math.pi
+        expected=-x*math.cos(camera_yaw)+z*math.sin(camera_yaw)
+        assert abs(view_right(x,z,math.sin(theta),math.cos(theta))-expected)<1e-6
+assert view_right(0,1,1,0)<0
+
 if __name__=='__main__':unittest.main()

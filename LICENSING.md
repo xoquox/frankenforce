@@ -12,7 +12,7 @@ zusätzliche Nutzungsvereinbarung mit der Bayerischen Vermessungsverwaltung
 ist für deren entsprechend lizenzierte Open Data nicht erforderlich.
 [BVV-Nutzungsbedingungen](https://www.geodaten.bayern.de/odd/m/3/html/nutzungsbedingungen.html)
 
-Für die **unveränderte DCMAP011-Mischkarte ist die öffentliche Weitergabe noch
+Für die **unveränderte DCMAP012-Mischkarte ist die öffentliche Weitergabe noch
 nicht abschließend geklärt**. Die Prüfung belegt konkrete Zusammenführungen
 von OSM- und BVV-Gebäuden. Die unten beschriebene Ausnahme für unabhängige
 Datensammlungen lässt sich dafür nicht pauschal beanspruchen. Das ist keine
@@ -28,7 +28,7 @@ verboten; Namensnennung und weitere Lizenzpflichten bleiben bestehen.
 | Eigene prozedurale Grafik | MIT als Teil des Codes |
 | OSM-Auszüge und daraus abgeleitete Datenbestände | ODbL 1.0; © OpenStreetMap-Mitwirkende |
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung | CC BY 4.0; jeweils bearbeitet |
-| Zusammengeführte DCMAP011-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
+| Zusammengeführte DCMAP012-Karte | Enthält beide Datenquellen; keine pauschale MIT-Lizenz und keine abschließend bestätigte Gesamt-Lizenzierung |
 | Eigene Fahrzeugflächen, prozedurale Soldatensprites und KI-generierte Waffenbilder | MIT im Umfang vorhandener Rechte; [Herkunft und Prompts](assets/art/PROMPTS.md) |
 | Eigene MIDI-Titelkomposition und synthetisierte WAV-Geräusche | MIT; [Quellen und Wiedergabe](assets/audio/README.md) |
 | Schritte auf verschiedenen Untergründen von Kenney und TinyWorlds | CC0 1.0, bearbeitet; [Quellen und Änderungen](assets/audio/README.md), Lizenztext `LICENSES/CC0-1.0.txt` |
@@ -42,8 +42,8 @@ enthält weder diese Binärpakete noch die vorbereitete Karte oder Rohdaten.
 
 ## Tatsächlich geprüfte Datenmischungen
 
-Geprüfter Kartenstand: `data/sources.json`, Format DCMAP011, SHA-256
-`b4668f7e4fae9e2c77a1a76a31d3820c553c99215844ebbafeaf24700dc4c0e3`.
+Geprüfter Kartenstand: `data/sources.json`, Format DCMAP012, SHA-256
+`4e1166d3f6acee650ef768525ab631d208679021524e4c54de8809213b36d8dd`.
 Er enthält 1.907 aus LoD2 übernommene Gebäude und 29 ergänzende OSM-Gebäude.
 
 | Verarbeitung | Stelle im Mapbuilder | Befund |

@@ -27,8 +27,9 @@ Both packs are **CC0 1.0**, separate from the original MIT effects.
 `LICENSES/CC0-1.0.txt` contains the license. `footsteps.json` records authors,
 source members, archive/output hashes and processing changes.
 
-The twelve `step-*.wav` clips provide three variations each for grass, firm
-stone/asphalt/paving, gravel and leaves. Prepared road footprints select gravel
+The fifteen `step-*.wav` clips provide three variations each for grass, firm
+stone/asphalt/paving, gravel, leaves and wet ground while wading. Wet clips use
+TinyWorlds mud footsteps. Swimming does not play ordinary walking footsteps. Prepared road footprints select gravel
 or firm surfaces; other areas fall back to woodland, road and grass raster cells.
 Steps follow travelled distance at approximately two footfalls per gait cycle,
 with stereo attenuation. Clips are trimmed, resampled, gently filtered, faded

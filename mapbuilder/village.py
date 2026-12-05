@@ -97,7 +97,7 @@ def road_mesh(a, b, width, style, ground, color=None, lift=.08):
     return pack(points, low, high, 0, 1, 0, 0, 1, color, style<<16, faces)
 
 
-def wall_segments(coords, ground, height=1.1, width=.35, gate=0):
+def wall_segments(coords, ground, height=1.1, width=.35, gate=0,maximum=6):
     """Thin solid walls. An optional opening preserves access to enclosed areas."""
     result=[]
     for index,(a,b) in enumerate(zip(coords,coords[1:])):
@@ -108,7 +108,7 @@ def wall_segments(coords, ground, height=1.1, width=.35, gate=0):
             gap=min(.4,1.8/length)
             spans=[(0,.5-gap),(.5+gap,1)]
         for start,end in spans:
-            steps=max(1,math.ceil(length*(end-start)/6))
+            steps=max(1,math.ceil(length*(end-start)/maximum))
             for i in range(steps):
                 t=start+(end-start)*i/steps;u=start+(end-start)*(i+1)/steps
                 p=(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)

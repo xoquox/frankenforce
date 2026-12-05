@@ -11,7 +11,7 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 6
+#define PROTOCOL 7
 #define FACE_COUNT 16
 #define IMPACTS 64
 #define MISSION_COUNT 3
@@ -36,7 +36,7 @@ typedef struct {
   float nx, ny, nz, plane, shade;
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
-enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE };
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE };
 #define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
@@ -115,7 +115,7 @@ typedef struct {
   unsigned patrol_point;
   float awareness, memory, known_x, known_z, known_y, sense_wait, noise;
   float voice_wait, investigate_delay, alert_time, death_time;
-  int wounds, face;
+  int wounds, face, water_state;
   int target, alert_state, voice;
   unsigned voice_serial;
   bool enemy_visible;
@@ -124,7 +124,8 @@ typedef struct {
   Input input;
 } Actor;
 enum { POSE_IDLE, POSE_WALK, POSE_AIM_WALK=9, POSE_RAISE=17,
-       POSE_AIM=20, POSE_FIRE=21, POSE_HIT=23, POSE_DIE=26, SOLDIER_FRAMES=34 };
+       POSE_AIM=20, POSE_FIRE=21, POSE_HIT=23, POSE_DIE=26, POSE_SWIM=34, SOLDIER_FRAMES=42 };
+enum { WATER_DRY, WATER_WADE, WATER_SWIM };
 enum { GUARD, SUSPICIOUS, SEARCHING, ENGAGED };
 unsigned actor_view_direction(const Actor *a,float x,float z);
 unsigned actor_visual_frame(const Actor *a);
@@ -171,9 +172,12 @@ static inline float clampf(float x, float lo, float hi) {
 }
 uint64_t game_ticks(void);
 float ground_at(float x, float z);
-enum { FOOT_GRASS, FOOT_STONE, FOOT_GRAVEL, FOOT_LEAVES, FOOT_SURFACES };
+enum { FOOT_GRASS, FOOT_STONE, FOOT_GRAVEL, FOOT_LEAVES, FOOT_WATER, FOOT_SURFACES };
 int footstep_surface(float x,float z);
 float top_at(float x, float z);
+float support_at(float x,float z,float feet);
+int water_state_at(float x,float z,float feet);
+bool solid_at(float x,float y,float z);
 const Building *building_at(float x, float z, float *height);
 int cell_at(float x, float z);
 bool map_load(const char *path);

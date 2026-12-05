@@ -197,7 +197,7 @@ bool audio_init(void) {
   const char *names[FOOTSTEP_FIRST]={"rifle","sniper","smg","hit","reload","objective","click"};
   if (!load_midi() || !bake_theme()) { audio_close();return false; }
   for (unsigned i=0;i<FOOTSTEP_FIRST;i++) if (!load_effect(i,names[i])) { audio_close();return false; }
-  const char *surfaces[FOOT_SURFACES]={"grass","stone","gravel","leaves"};
+  const char *surfaces[FOOT_SURFACES]={"grass","stone","gravel","leaves","water"};
   for(unsigned surface=0;surface<FOOT_SURFACES;surface++)for(unsigned variant=0;variant<STEP_VARIANTS;variant++) {
     char name[48];snprintf(name,sizeof name,"step-%s-%u",surfaces[surface],variant);
     if(!load_effect(FOOTSTEP_FIRST+surface*STEP_VARIANTS+variant,name)){audio_close();return false;}
@@ -275,7 +275,7 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
     if (shot && a->hp>0 && d<280) play((unsigned)a->weapon%3,gain,pan,3);
     if (a->hp<p->hp && d<50) play(HIT_SOUND,gain,pan,4);
     if (a->reload>0 && p->reload<=0 && i==listener) play(RELOAD_SOUND,.7f,0,2);
-    if (a->hp>0 && d<25 && fabsf(a->vy)<.2f) {
+    if (a->hp>0 && a->water_state!=WATER_SWIM && d<25 && fabsf(a->vy)<.2f) {
       steps[i]+=a->speed*fminf(dt,.1f);
       if (steps[i]>.77f) {
         steps[i]=fmodf(steps[i],.77f);

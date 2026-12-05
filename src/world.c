@@ -234,12 +234,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8))) {
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8) && memcmp(h,"DCMAP012",8))) {
     fprintf(stderr, "Ungueltige Karte. Ein passendes vorgefertigtes Kartenpaket wird benoetigt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8) || !memcmp(h,"DCMAP012",8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -313,7 +313,7 @@ bool map_load(const char *path) {
     b->color = le32(header + 28);
     b->variant = le32(header + 32);
     if (!surveyed_format) b->variant &= ~SURVEYED_GEOMETRY;
-    if (BUILDING_STYLE(b) > VEHICLE) { ok = false; break; }
+    if (BUILDING_STYLE(b) > BRIDGE) { ok = false; break; }
     b->point_count = le32(header + 36);
     b->face_count = le32(header + 40);
     if (!isfinite(b->base) || !isfinite(b->eaves) || !isfinite(b->rise) ||
@@ -369,7 +369,7 @@ bool map_load(const char *path) {
       Face *face = &b->faces[j];
       face->material = le32(data);
       if (face->material > 5 &&
-          !(BUILDING_STYLE(b) == VEHICLE && (face->material & 0xff000000u) == 0x01000000u)) {
+          !((BUILDING_STYLE(b) == VEHICLE || BUILDING_STYLE(b)==BRIDGE) && (face->material & 0xff000000u) == 0x01000000u)) {
         ok = false;
         break;
       }
@@ -448,7 +448,7 @@ float ground_at(float x, float z) {
 }
 int footstep_surface(float x,float z) {
   int kind=map.kind[cell_at(x,z)];
-  int material=kind==1?FOOT_LEAVES:kind==3?FOOT_STONE:FOOT_GRASS;
+  int material=kind==4?FOOT_WATER:kind==1?FOOT_LEAVES:kind==3?FOOT_STONE:FOOT_GRASS;
   if(!map.building_heads || x<0 || z<0 || x>=map.extent || z>=map.extent)return material;
   int block=((int)z/32)*map.block_n+(int)x/32;
   for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
@@ -464,76 +464,117 @@ int footstep_surface(float x,float z) {
   }
   return material;
 }
-const Building *building_at(float x, float z, float *height) {
-  if (!map.building_heads || x < 0 || z < 0 || x >= map.extent ||
-      z >= map.extent)
-    return NULL;
-  const Building *hit = NULL;
-  float highest = 0;
-  int block = ((int)z / 32) * map.block_n + (int)x / 32;
-  for (int32_t ref = map.building_heads[block]; ref >= 0;
-       ref = map.building_refs[ref].next) {
-    const Building *b = &map.buildings[map.building_refs[ref].building];
-    if (ground_surface(BUILDING_STYLE(b)))
-      continue;
-    if (x < b->xmin || x > b->xmax || z < b->zmin || z > b->zmax)
-      continue;
-    bool inside = false;
-    for (uint32_t i = 0, j = b->point_count - 1; i < b->point_count; j = i++) {
-      Point a = b->points[i], c = b->points[j];
-      float cross = (x - a.x) * (c.z - a.z) - (z - a.z) * (c.x - a.x);
-      if (fabsf(cross) < .0001f && x >= fminf(a.x, c.x) &&
-          x <= fmaxf(a.x, c.x) && z >= fminf(a.z, c.z) &&
-          z <= fmaxf(a.z, c.z)) {
-        inside = true;
-        break;
-      }
-      if ((a.z > z) != (c.z > z) &&
-          x < (c.x - a.x) * (z - a.z) / (c.z - a.z) + a.x)
-        inside = !inside;
-    }
-    if (inside) {
-      float h =
-          b->eaves +
-          b->rise *
-              fmaxf(0, 1 - fabsf(-x * b->uz + z * b->ux - b->middle) / b->half);
-      if (b->variant & SURVEYED_GEOMETRY) {
-        h = b->base;
-        for (uint32_t j = 0; j < b->face_count; j++) {
-          const Face *f = &b->faces[j];
-          if (f->material != 1 || f->ny <= .00001f)
-            continue;
-          bool positive = false, negative = false;
-          for (int k = 0; k < 3; k++) {
-            Vertex a = f->v[k], c = f->v[(k + 1) % 3];
-            float cross = (c.x - a.x) * (z - a.z) - (c.z - a.z) * (x - a.x);
-            positive |= cross > .0001f;
-            negative |= cross < -.0001f;
-          }
-          if (!(positive && negative))
-            h = fmaxf(h, (f->plane - f->nx * x - f->nz * z) / f->ny);
-        }
-      }
-      if (h >= highest) {
-        highest = h;
-        hit = b;
-      }
+static bool in_footprint(const Building *b,float x,float z) {
+  if(x<b->xmin || x>b->xmax || z<b->zmin || z>b->zmax)return false;
+  bool inside=false;
+  for(uint32_t i=0,j=b->point_count-1;i<b->point_count;j=i++) {
+    Point a=b->points[i],c=b->points[j];
+    float cross=(x-a.x)*(c.z-a.z)-(z-a.z)*(c.x-a.x);
+    if(fabsf(cross)<.0001f && x>=fminf(a.x,c.x) && x<=fmaxf(a.x,c.x) && z>=fminf(a.z,c.z) && z<=fmaxf(a.z,c.z))return true;
+    if((a.z>z)!=(c.z>z) && x<(c.x-a.x)*(z-a.z)/(c.z-a.z)+a.x)inside=!inside;
+  }
+  return inside;
+}
+static bool face_above(const Face *f,float x,float z) {
+  bool positive=false,negative=false;
+  for(int k=0;k<3;k++) {
+    Vertex a=f->v[k],b=f->v[(k+1)%3];float cross=(b.x-a.x)*(z-a.z)-(b.z-a.z)*(x-a.x);
+    positive|=cross>.0001f;negative|=cross<-.0001f;
+  }
+  return !(positive && negative);
+}
+static float building_top(const Building *b,float x,float z) {
+  float height=b->eaves+b->rise*fmaxf(0,1-fabsf(-x*b->uz+z*b->ux-b->middle)/b->half);
+  if((b->variant&SURVEYED_GEOMETRY) || BUILDING_STYLE(b)==BRIDGE) {
+    height=b->base;
+    for(uint32_t j=0;j<b->face_count;j++) {
+      const Face *f=&b->faces[j];
+      if(f->ny<=.00001f || (BUILDING_STYLE(b)!=BRIDGE && f->material!=1) || !face_above(f,x,z))continue;
+      height=fmaxf(height,(f->plane-f->nx*x-f->nz*z)/f->ny);
     }
   }
-  if (hit && height)
-    *height = highest;
+  return height;
+}
+static float building_bottom(const Building *b,float x,float z) {
+  if(BUILDING_STYLE(b)!=BRIDGE)return b->base;
+  for(uint32_t j=0;j<b->face_count;j++) {
+    const Face *f=&b->faces[j];
+    if(f->ny<-.1f && face_above(f,x,z))return (f->plane-f->nx*x-f->nz*z)/f->ny;
+  }
+  return b->base;
+}
+const Building *building_at(float x,float z,float *height) {
+  if(!map.building_heads || x<0 || z<0 || x>=map.extent || z>=map.extent)return NULL;
+  const Building *hit=NULL;float highest=0;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    if(ground_surface(BUILDING_STYLE(b)) || !in_footprint(b,x,z))continue;
+    float top=building_top(b,x,z);if(top>=highest){highest=top;hit=b;}
+  }
+  if(hit && height)*height=highest;
   return hit;
 }
-float top_at(float x, float z) {
-  float height;
-  return building_at(x, z, &height) ? height : ground_at(x, z);
+float support_at(float x,float z,float feet) {
+  float highest=ground_at(x,z);
+  if(!map.building_heads || x<0 || z<0 || x>=map.extent || z>=map.extent)return highest;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    if(ground_surface(BUILDING_STYLE(b)) || !in_footprint(b,x,z))continue;
+    float top=building_top(b,x,z);if(top<=feet+.45f && top>highest)highest=top;
+  }
+  return highest;
 }
-static bool walkable(float x, float z) {
-  return x > 5 && z > 5 && x < map.extent - 5 && z < map.extent - 5 &&
-         hypotf(x - 2048, z - 2048) < 1995 &&
-         (map.building_count ? building_at(x, z, NULL) == NULL
-                             : map.kind[cell_at(x, z)] != 5) &&
-         map.kind[cell_at(x, z)] != 4;
+bool solid_at(float x,float y,float z) {
+  if(y<ground_at(x,z)-.01f)return true;
+  if(!map.building_heads || x<0 || z<0 || x>=map.extent || z>=map.extent)return false;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    if(!ground_surface(BUILDING_STYLE(b)) && in_footprint(b,x,z) &&
+       y>=building_bottom(b,x,z)-.005f && y<building_top(b,x,z)-.005f)return true;
+  }
+  return false;
+}
+float top_at(float x,float z) {
+  float height;return building_at(x,z,&height)?height:ground_at(x,z);
+}
+static bool can_place(float x,float z,float feet,float height) {
+  if(!(x>5 && z>5 && x<map.extent-5 && z<map.extent-5 && hypotf(x-2048,z-2048)<1995))return false;
+  if(!map.building_heads)return !map.building_count?map.kind[cell_at(x,z)]!=5:true;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    if(!ground_surface(BUILDING_STYLE(b)) && in_footprint(b,x,z) &&
+       feet+height>building_bottom(b,x,z)+.02f && feet<building_top(b,x,z)-.05f && building_top(b,x,z)>feet+.45f)return false;
+  }
+  return true;
+}
+static bool walkable(float x,float z) {
+  return map.kind[cell_at(x,z)]!=4 && can_place(x,z,ground_at(x,z),1.75f);
+}
+int water_state_at(float x,float z,float feet) {
+  if(map.kind[cell_at(x,z)]!=4 || feet>ground_at(x,z)+.6f || support_at(x,z,feet)>ground_at(x,z)+.25f)return WATER_DRY;
+  int cx=(int)(x/map.cell),cz=(int)(z/map.cell);
+  float nearest=1e9f;
+  for(int j=cz-2;j<=cz+2;j++)for(int i=cx-2;i<=cx+2;i++) {
+    if(i<0 || j<0 || i>=map.n || j>=map.n || map.kind[j*map.n+i]==4)continue;
+    float dx=fmaxf(fmaxf(i*map.cell-x,x-(i+1)*map.cell),0);
+    float dz=fmaxf(fmaxf(j*map.cell-z,z-(j+1)*map.cell),0);
+    nearest=fminf(nearest,dx*dx+dz*dz);
+  }
+  return nearest>4.00001f?WATER_SWIM:WATER_WADE;
+}
+static float ceiling_at(float x,float z,float feet) {
+  float lowest=1e9f;if(!map.building_heads)return lowest;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    if(BUILDING_STYLE(b)!=BRIDGE || !in_footprint(b,x,z))continue;
+    float bottom=building_bottom(b,x,z);if(bottom>feet+.1f)lowest=fminf(lowest,bottom);
+  }
+  return lowest;
 }
 void free_spot(float *x, float *z) {
   float ox = clampf(*x, 50, map.extent - 50),
@@ -615,12 +656,16 @@ void game_init_mission(int mission) {
     actor_spawn(i);
   for(int i=PLAYERS;i<ACTORS;i++)game.actors[i].face=(i-PLAYERS)*7%FACE_COUNT;
 }
+static bool ray_world(const Actor *a,float dx,float dy,float dz,float *best,float *nx,float *ny,float *nz);
 bool visible(float x, float y, float z, float tx, float ty, float tz) {
-  float d = hypotf(tx - x, tz - z);
+  float d = hypotf(hypotf(tx-x,tz-z),ty-y);
+  if(d<.03f)return true;
+  Actor ray={.x=x,.y=y,.z=z};float closest=d-.02f,nx=0,ny=0,nz=0;
+  if(ray_world(&ray,(tx-x)/d,(ty-y)/d,(tz-z)/d,&closest,&nx,&ny,&nz))return false;
   int steps = (int)(d / 1.2f) + 1;
   for (int s = 1; s < steps; s++) {
     float t = (float)s / steps;
-    if (top_at(x + (tx - x) * t, z + (tz - z) * t) > y + (ty - y) * t)
+    if (solid_at(x+(tx-x)*t,y+(ty-y)*t,z+(tz-z)*t))
       return false;
   }
   return true;
@@ -647,6 +692,19 @@ int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,floa
     {.15f,1.08f,.16f,.10f,.08f,.12f,HIT_ARM},
     {-.13f,.49f,0,.105f,.47f,.12f,HIT_LEG},
     {.13f,.49f,0,.105f,.47f,.12f,HIT_LEG}};
+  if(a->water_state==WATER_SWIM) {
+    static const float swimming[][7]={
+      {0,1.66f,.65f,.14f,.16f,.14f,HIT_HEAD},
+      {0,1.35f,0,.24f,.16f,.44f,HIT_TORSO},
+      {-.4f,1.4f,.25f,.24f,.14f,.46f,HIT_ARM},{.4f,1.4f,.25f,.24f,.14f,.46f,HIT_ARM},
+      {-.13f,1.22f,-.65f,.11f,.10f,.38f,HIT_LEG},{.13f,1.22f,-.65f,.11f,.10f,.38f,HIT_LEG}};
+    for(unsigned i=0;i<sizeof swimming/sizeof *swimming;i++) {
+      const float *v=swimming[i];float t=ellipsoid(lx,ly,lz,ldx,dy,ldz,v[0],v[1],v[2],v[3],v[4],v[5]);
+      if(t>0 && t<best){best=t;zone=(int)v[6];}
+    }
+    if(zone)*distance=best;
+    return zone;
+  }
   for(unsigned i=0;i<sizeof zones/sizeof *zones;i++) {
     const float *v=zones[i];float cx=v[0],cy=v[1],cz=v[2],rz=v[5];
     float bob=a->speed>.15f?.014f*cosf(a->stride*4*PI):0;
@@ -740,6 +798,7 @@ static void damage(int victim,int source,int zone) {
 }
 void combat_shoot(int id) {
   Actor *a=&game.actors[id];
+  if(a->water_state==WATER_SWIM || water_state_at(a->x,a->z,a->y-1.75f)==WATER_SWIM)return;
   if(a->hp<=0 || a->cooldown>0 || a->reload>0 || a->ammo<=0)return;
   a->ammo--;a->cooldown=weapons[a->weapon].interval;a->flash=.075f;a->shot_anim=.22f;a->noise=.4f;
   float dx=sinf(a->yaw)*cosf(a->pitch),dz=cosf(a->yaw)*cosf(a->pitch),dy=sinf(a->pitch);
@@ -762,26 +821,32 @@ static void movement(Actor *a, float dt) {
     f /= len;
     s /= len;
   }
-  float speed = ((a->input.buttons & SPRINT) ? 8 : 4.2f) * kits[a->kit].speed;
-  float dx = (sinf(a->yaw) * f - cosf(a->yaw) * s) * speed * dt,
-        dz = (cosf(a->yaw) * f + sinf(a->yaw) * s) * speed * dt;
-  float old = ground_at(a->x, a->z), nx = a->x + dx, nz = a->z + dz;
-  if (walkable(nx, a->z) && walkable(nx + copysignf(.45f, dx), a->z) &&
-      fabsf(ground_at(nx, a->z) - old) < .9f)
-    a->x = nx;
-  if (walkable(a->x, nz) && walkable(a->x, nz + copysignf(.45f, dz)) &&
-      fabsf(ground_at(a->x, nz) - old) < .9f)
-    a->z = nz;
-  a->speed = hypotf(a->x-start_x,a->z-start_z) / dt;
-  float floor = ground_at(a->x, a->z) + 1.75f;
-  if ((a->input.buttons & JUMP) && a->y <= floor + .03f)
-    a->vy = 4.2f;
-  a->vy -= 9.81f * dt;
-  a->y += a->vy * dt;
-  if (a->y < floor) {
-    a->y = floor;
-    a->vy = 0;
+  float speed=((a->input.buttons&SPRINT)?8:4.2f)*kits[a->kit].speed;
+  if(a->water_state==WATER_WADE)speed=2.4f*kits[a->kit].speed;
+  if(a->water_state==WATER_SWIM)speed=1.6f*kits[a->kit].speed;
+  float feet=a->y-1.75f,body_height=1.75f;
+  float dx=(sinf(a->yaw)*f-cosf(a->yaw)*s)*speed*dt,dz=(cosf(a->yaw)*f+sinf(a->yaw)*s)*speed*dt;
+  float old=support_at(a->x,a->z,feet),nx=a->x+dx,nz=a->z+dz;
+  bool npc=a>=game.actors+PLAYERS;
+  if(can_place(nx,a->z,feet,body_height) && can_place(nx+copysignf(.4f,dx),a->z,feet,body_height) &&
+     support_at(nx,a->z,feet)-old<.9f && (!npc || map.kind[cell_at(nx,a->z)]!=4))a->x=nx;
+  if(can_place(a->x,nz,feet,body_height) && can_place(a->x,nz+copysignf(.4f,dz),feet,body_height) &&
+     support_at(a->x,nz,feet)-old<.9f && (!npc || map.kind[cell_at(a->x,nz)]!=4))a->z=nz;
+  a->speed=hypotf(a->x-start_x,a->z-start_z)/dt;
+  a->water_state=npc?WATER_DRY:water_state_at(a->x,a->z,feet);
+  if(a->water_state!=WATER_DRY) {
+    float target=ground_at(a->x,a->z)+(a->water_state==WATER_SWIM?.45f:1.15f);
+    a->y+=clampf(target-a->y,-2*dt,2*dt);a->vy=0;
+  } else {
+    float floor=support_at(a->x,a->z,feet)+1.75f;
+    if((a->input.buttons&JUMP) && a->y<=floor+.03f)a->vy=4.2f;
+    a->vy-=9.81f*dt;a->y+=a->vy*dt;
+    float ceiling=ceiling_at(a->x,a->z,feet)-.04f;
+    if(a->vy>0 && a->y>ceiling){a->y=ceiling;a->vy=0;}
+    if(a->y<floor){a->y=floor;a->vy=0;}
   }
+  if(a->water_state==WATER_SWIM){a->aiming=false;a->shot_anim=a->flash=a->reload=0;}
+
 }
 unsigned actor_view_direction(const Actor *a,float x,float z) {
   float facing=atan2f(x-a->x,z-a->z)-a->yaw;
@@ -808,7 +873,7 @@ static void perceive(Actor *a,float dt) {
       p->speed>.8f && fabsf(p->vy)<.2f ? ((p->input.buttons&SPRINT)?18:7) : 0;
     if(a->alert_time>0)radius*=1.15f;
     bool clear=false;
-    if (in_view || d<radius) clear=visible(a->x,a->y,a->z,p->x,p->y-.5f,p->z);
+    if (in_view || d<radius) clear=visible(a->x,a->y,a->z,p->x,p->y-(p->water_state==WATER_SWIM?.05f:.5f),p->z);
     if (in_view && clear) { seen=j;near=d; }
     if (d<radius*(clear?1:.25f) && d<heard_distance) { heard=j;heard_distance=d; }
   }
@@ -818,12 +883,12 @@ static void perceive(Actor *a,float dt) {
     a->awareness=fminf(1,a->awareness+.1f/(a->alert_time>0?.18f:near<35?.25f:.6f));
     if (a->awareness>=1 || (a->alert_state==ENGAGED && a->target==seen)) {
       a->target=seen;a->alert_state=ENGAGED;a->memory=12;a->enemy_visible=true;
-      a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-.7f;
+      a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-(p->water_state==WATER_SWIM?.05f:.7f);
     }
   } else a->awareness=fmaxf(0,a->awareness-.12f);
   if (!a->enemy_visible && heard>=0) {
     const Actor *p=&game.actors[heard];
-    a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-.7f;
+    a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-(p->water_state==WATER_SWIM?.05f:.7f);
     a->memory=fmaxf(a->memory,8);a->target=heard;
     if (a->alert_state==GUARD) { a->alert_state=SUSPICIOUS;a->investigate_delay=.6f; }
   }
@@ -879,6 +944,7 @@ static void enemy_step(Actor *a,int i,float dt) {
   }
 }
 unsigned actor_visual_frame(const Actor *a) {
+  if(a->hp>0 && a->water_state==WATER_SWIM)return POSE_SWIM+(unsigned)(clampf(a->stride,0,.9999f)*8);
   if(a->hp<=0)return POSE_DIE+(unsigned)clampf(a->death_time/1.1f*7,0,7);
   if(a->hit>0)return POSE_HIT+(unsigned)clampf((.36f-a->hit)/.36f*3,0,2);
   if (a->shot_anim > 0) return POSE_FIRE + (a->shot_anim < .11f);
@@ -896,7 +962,7 @@ void game_animate(float dt) {
     if (!a->active) continue;
     a->hit=fmaxf(0,a->hit-dt);
     if(a->hp<=0){a->death_time=fminf(1.1f,a->death_time+dt);a->speed=0;continue;}
-    a->stride = fmodf(a->stride + a->speed * dt * .65f,1);
+    a->stride = fmodf(a->stride + dt*(a->water_state==WATER_SWIM?(a->speed>.1f?1.2f:.55f):a->speed*.65f),1);
     a->aim = clampf(a->aim + (a->aiming ? 3.5f : -2.5f)*dt,0,1);
     a->shot_anim = fmaxf(0,a->shot_anim-dt);
   }
@@ -918,6 +984,8 @@ void game_step(float dt) {
       if(i<PLAYERS) { a->respawn-=dt;if(a->respawn<=0)actor_spawn(i); }
       continue;
     }
+    if(i<PLAYERS)a->water_state=water_state_at(a->x,a->z,a->y-1.75f);
+    if(a->water_state==WATER_SWIM){a->input.buttons&=~(FIRE|RELOAD);a->reload=0;}
     if (i >= PLAYERS) {
       enemy_step(a,i,dt);
     } else {

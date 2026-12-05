@@ -2,11 +2,11 @@
 import math
 import numpy as np
 from PIL import Image
-from .gait import ankle as foot_position
+from .gait import ankle as foot_position, view_right
 
 TAU=math.tau
 DIRS=8
-FRAMES=34
+FRAMES=42
 FACE_COUNT=16
 CAMO=((91,100,66),(65,76,51),(113,115,78),(57,66,47))
 
@@ -76,7 +76,7 @@ def bake(mesh,width,height,direction=0,perspective=False):
                 z=max(z,.07)
                 projected.append((w*.44+x/z*w*.43,h*.42-y/z*w*.43,1/z))
             else:
-                projected.append((w*.5+(-x*ca+z*sa)*h/2.08,h*.975-y*h/2.08,x*sa+z*ca))
+                projected.append((w*.5+view_right(x,z,sa,ca)*h/2.08,h*.975-y*h/2.08,x*sa+z*ca))
         p,q,r=projected
         x0=max(0,math.floor(min(p[0],q[0],r[0])));x1=min(w,math.ceil(max(p[0],q[0],r[0]))+1)
         y0=max(0,math.floor(min(p[1],q[1],r[1])));y1=min(h,math.ceil(max(p[1],q[1],r[1]))+1)
@@ -221,3 +221,42 @@ def face_mesh(face,bob=0,aim=0,recoil=0):
     mesh.ball((0,1.755+bob,0),(.122,.088,.12),(86,94,62),sides=12,rings=5,camo=True)
     mesh.ball((0,1.713+bob,.018),(.132,.012,.132),(57,66,44),sides=10,rings=3)
     return mesh
+
+
+def swimming_mesh(frame):
+    phase=frame/8*TAU;mesh=Mesh();bob=.025*math.cos(phase*2)
+    mesh.ball((0,1.35+bob,0),(.24,.16,.44),CAMO[0],sides=12,rings=5,camo=True)
+    mesh.ball((0,1.37+bob,-.13),(.23,.13,.28),(62,72,48),rings=4)
+    for side in (-1,1):
+        kick=.10*math.sin(phase+(math.pi if side<0 else 0))
+        hip=(side*.13,1.29+bob,-.33);knee=(side*.15,1.23+kick,-.62);foot=(side*.18,1.19-kick,-.96)
+        mesh.beam(hip,knee,.085,CAMO[0],camo=True);mesh.beam(knee,foot,.062,CAMO[0],camo=True)
+        mesh.ball(foot,(.07,.06,.12),(41,43,35),rings=3)
+        stroke=phase+(math.pi if side<0 else 0)
+        shoulder=(side*.22,1.39+bob,.28)
+        elbow=(side*(.35+.12*math.sin(stroke)),1.37+.10*max(0,math.sin(stroke)),.25+.30*math.cos(stroke))
+        hand=(side*(.27+.28*math.sin(stroke)),1.36+.14*max(0,math.sin(stroke)),.25+.58*math.cos(stroke))
+        mesh.beam(shoulder,elbow,.075,CAMO[0],camo=True);mesh.beam(elbow,hand,.055,CAMO[0],camo=True)
+        mesh.ball(hand,(.045,.04,.075),(163,142,101),rings=4)
+    # The normal directional head layer is translated forward onto the swimmer.
+    return mesh
+
+
+def swimming_hands(frame):
+    from PIL import ImageDraw
+    image=Image.new('RGBA',(384,256));d=ImageDraw.Draw(image)
+    phase=frame/8*TAU
+    for side in (-1,1):
+        stroke=phase+(math.pi if side<0 else 0)
+        reach=(1+math.cos(stroke))*.5
+        wrist_x=192+side*(85-35*reach+25*math.sin(stroke));wrist_y=228-100*reach
+        start_x=192+side*220
+        d.polygon([(start_x,270),(start_x-side*70,270),(wrist_x-side*21,wrist_y+38),(wrist_x+side*23,wrist_y+18)],fill=(64,77,52,255))
+        d.polygon([(start_x-side*9,270),(wrist_x+side*16,wrist_y+20),(wrist_x+side*8,wrist_y+34),(start_x-side*38,270)],fill=(103,111,75,255))
+        d.polygon([(wrist_x-18,wrist_y+23),(wrist_x+18,wrist_y+23),(wrist_x+17,wrist_y-8),(wrist_x+8,wrist_y-19),(wrist_x-12,wrist_y-16),(wrist_x-23,wrist_y+1)],fill=(169,148,108,255))
+        d.polygon([(wrist_x-11,wrist_y+17),(wrist_x+15,wrist_y+13),(wrist_x+12,wrist_y-8),(wrist_x-9,wrist_y-12)],fill=(191,167,122,255))
+        for finger in range(4):
+            x=wrist_x-13+finger*8;y=wrist_y-12-5*(1-abs(finger-1.5)/2)
+            d.rounded_rectangle((x-3,y-17,x+3,y+8),radius=3,fill=(178,156,114,255))
+        d.ellipse((wrist_x-26,wrist_y-3,wrist_x-12,wrist_y+17),fill=(160,139,101,255))
+    return image

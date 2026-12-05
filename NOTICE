@@ -31,14 +31,17 @@ https://opendatacommons.org/licenses/odbl/1-0/
 Modified: regional extraction, coordinate conversion, multipolygon assembly,
 land-cover/road rasterization, CPU road strips, building geometry and usage
 profiles, mapped walls and benches, inferred cemetery decoration, vegetation
-and parked vehicles.
+and parked vehicles, connected inferred garden boundaries and the
+Bahnhofstrasse extension bridge across the A70 (OSM way 31395371). Bridge deck
+elevation uses terrain endpoint heights; structural dimensions are approximate.
 
 Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 (Daten verändert), Lizenz: CC BY 4.0.
 https://creativecommons.org/licenses/by/4.0/
 https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1
 Modified: clipping, projection, 2m resampling, height quantization, shading,
-building-footprint-dependent foundation flattening and building base elevations.
+building-footprint-dependent foundation flattening, building base elevations
+and bridge endpoint elevations.
 LoD2 building models: footprint and wall/roof surface extraction, triangulation,
 coordinate conversion and foundation adjustment. DOP20 orthophotos: 2m resampling
 and reduced roof-colour classification.

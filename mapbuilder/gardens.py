@@ -71,3 +71,33 @@ def street_gardens(houses, roads, clear, green, existing, centre=(2048,2048), ra
                     result.append((x,z,size,rng.choice((7,8)) if tree else rng.randrange(3,6)))
                     occupied.append((x,z,space))
     return result
+
+
+def boundary_walls(houses,clear,street_distance,centre=(2048,2048),radius=600):
+    """Connected inferred garden boundaries; street-facing access remains open."""
+    result=[]
+    for points,seed in houses:
+        cx=sum(p[0] for p in points)/len(points);cz=sum(p[1] for p in points)/len(points)
+        if math.hypot(cx-centre[0],cz-centre[1])>radius or seed%5==0:continue
+        a,b=max(zip(points,points[1:]+points[:1]),key=lambda e:math.dist(*e))
+        length=math.dist(a,b)
+        if length<4:continue
+        ux,uz=(b[0]-a[0])/length,(b[1]-a[1])/length;vx,vz=-uz,ux
+        us=[x*ux+z*uz for x,z in points];vs=[x*vx+z*vz for x,z in points]
+        lo,hi=min(us)-3.4,max(us)+3.4;low,high=min(vs)-3.4,max(vs)+3.4
+        corners=[(u*ux+v*vx,u*uz+v*vz) for u,v in ((lo,low),(hi,low),(hi,high),(lo,high))]
+        edges=list(zip(corners,corners[1:]+corners[:1]))
+        front=min(range(4),key=lambda i:street_distance((edges[i][0][0]+edges[i][1][0])*.5,(edges[i][0][1]+edges[i][1][1])*.5))
+        for index,(p,q) in enumerate(edges):
+            n=max(1,math.ceil(math.dist(p,q)/.6));run=[]
+            for i in range(n+1):
+                t=i/n;x=p[0]+(q[0]-p[0])*t;z=p[1]+(q[1]-p[1])*t
+                opening=index==front and abs(t-.5)*math.dist(p,q)<2
+                allowed=not opening and clear(x,z,.65) and street_distance(x,z)>1.3
+                if allowed:run.append((x,z))
+                if (not allowed or i==n) and run:
+                    if len(run)>1 and math.dist(run[0],run[-1])>3:
+                        mid=((run[0][0]+run[-1][0])*.5,(run[0][1]+run[-1][1])*.5)
+                        if not any(math.dist(mid,((a[0]+b[0])*.5,(a[1]+b[1])*.5))<1 for a,b in result):result.append([run[0],run[-1]])
+                    run=[]
+    return result

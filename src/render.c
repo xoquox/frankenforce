@@ -264,7 +264,7 @@ static void make_sprites(void) {
 static void sprite(View *v, const uint32_t *src, int sw, int sh,
                    uint8_t (*bounds)[2], float x, float base, float z,
                    float width, float height, const Actor *cam, float yaw,
-                   float pitch,const Visual *indexed,const Visual *head,int head_shift,int face) {
+                   float pitch,const Visual *indexed,const Visual *head,int head_shift,int face,int head_x) {
   const uint32_t *colors=visual_colors(face),*head_colors=visual_colors(-1);
   float dx = x - cam->x, dz = z - cam->z,
         dist = dx * sinf(yaw) + dz * cosf(yaw);
@@ -319,7 +319,7 @@ static void sprite(View *v, const uint32_t *src, int sw, int sh,
         continue;
       int tx = texture_x[sx];
       uint32_t c = indexed?visual_texel(indexed,(unsigned)(ty*sw+tx),colors):src[ty*sw+tx];
-      int hx=tx-sw/2+16,hy=ty-head_shift;
+      int hx=tx-sw/2+16-head_x,hy=ty-head_shift;
       if(head && hx>=0 && hx<32 && hy>=0 && hy<40) {
         uint32_t h=visual_texel(head,(unsigned)(hy*32+hx),head_colors);if(h)c=h;
       }
@@ -573,6 +573,13 @@ static uint32_t ground_color(float x, float z, int idx) {
              mix(color32(map.color[c]), color32(map.color[c + 1]), fx - ix),
              fz - iz);
 }
+static uint32_t water_color(float x,float z,int tick) {
+  static int wave[64];static bool ready;
+  if(!ready){for(int i=0;i<64;i++)wave[i]=(int)(sinf(i*2*PI/64)*30);ready=true;}
+  int a=((int)(x*19+z*31)-tick)&63,b=((int)(x*43-z*17)+tick/2)&63;
+  int shimmer=(wave[a]+wave[b])/4,glint=wave[a]+wave[b]>49?15:0;
+  return RGB(47+shimmer/2+glint,94+shimmer+glint,108+shimmer+glint);
+}
 static void clear_view(View *v, float pitch) {
   float focal = v->focal, hor = v->h * .5f + tanf(pitch) * focal;
   for (int y = 0; y < v->h; y++) {
@@ -587,8 +594,11 @@ static void clear_view(View *v, float pitch) {
   }
 }
 static void terrain(View *v, const Actor *cam, float yaw, float pitch) {
+  int water_tick=(int)(game.time*14);
+  float water_rows[4096];
   float focal = v->focal, hor = v->h * .5f + tanf(pitch) * focal,
         sy = sinf(yaw), cy = cosf(yaw);
+  for(int y=0;y<v->h;y++){float delta=y+.5f-hor;water_rows[y]=fabsf(delta)>.001f?v->focal/delta:0;}
   int ceiling[4096], block[4096];
   float dx[4096], dz[4096], invx[4096], invz[4096], exit[4096], maximum[4096],
       skip[4096];
@@ -658,12 +668,19 @@ static void terrain(View *v, const Actor *cam, float yaw, float pitch) {
         continue;
       uint32_t color = d < 100 * v->zoom ? ground_color(wx, wz, cell_at(wx, wz))
                                          : color32(m->color[index]);
+      bool water=map.kind[cell_at(wx,wz)]==4;
+      if(water)color=water_color(wx,wz,water_tick);
       color = fogged(color, fog_weight);
       uint32_t *p = v->pixels + (size_t)y0 * v->w + x;
       float *z = v->depth + (size_t)y0 * v->w + x;
+      uint32_t fragment=color;
       for (int y = y0; y < limit_y; y++) {
+        if(water && (y==y0 || !(y&3))) {
+          float distance=(cam->y-height*.01f)*water_rows[y];
+          if(distance>0)fragment=fogged(water_color(cam->x+dx[x]*distance,cam->z+dz[x]*distance,water_tick),fog_weight);
+        }
         if (inverse > *z) {
-          *p = color;
+          *p = fragment;
           *z = inverse;
         }
         p += v->w;
@@ -729,7 +746,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
-  if (profile == VEHICLE) flat = 0xff000000u | (face->material & 0xffffffu);
+  if (profile == VEHICLE || profile==BRIDGE) flat = 0xff000000u | (face->material & 0xffffffu);
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -1074,7 +1091,7 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   int hp=(int)(clampf(a->hp/kits[a->kit].health,0,1)*22);
   rect(v,31,33-hp,4,hp,a->hp>kits[a->kit].health*.3f?pale:0xffdd896c);
   snprintf(s,sizeof s,"%03d",(int)a->hp);text_draw(v,41,11,s,pale,1);
-  text_draw(v,41,25,a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
+  text_draw(v,41,25,a->water_state==WATER_SWIM?"SCHWIMMEN":a->water_state==WATER_WADE?"WATEN":a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
   text_draw(v,102,11,weapons[a->weapon].name,pale,1);
   snprintf(s,sizeof s,"%02d / %02d",a->ammo,weapons[a->weapon].magazine);
   text_draw(v,102,25,s,gold,1);
@@ -1153,6 +1170,15 @@ static void weapon(View *v, Actor *a) {
     disc(v, x, y, 3, 0xffffefac);
   }
 }
+static void swimming_hands(View *v,const Actor *a) {
+  const Visual *image=visual_swimming_hands((unsigned)(clampf(a->stride,0,.9999f)*8));
+  const uint32_t *colors=visual_colors(a->face);
+  int height=(int)(v->h*.43f),width=height*3/2,x0=(v->w-width)/2,y0=v->h-height;
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+    uint32_t c=visual_texel(image,(unsigned)(y*image->h/height*image->w+x*image->w/width),colors);
+    if(c)v->pixels[(y0+y)*v->w+x0+x]=c;
+  }
+}
 static void sprite_occlusion(View *v) {
   for (int by = 0; by < v->cover_h; by++)
     for (int bx = 0; bx < v->cover_w; bx++) {
@@ -1214,7 +1240,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       if (!p->garden && d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 25) {
         sprite(v, forest_sprite[(x * 7 + z) % 3], 128, 96,
                forest_bounds[(x * 7 + z) % 3], wx, p->low, wz, 38,
-               p->high - p->low, &cam, yaw, pitch,NULL,NULL,0,-1);
+               p->high - p->low, &cam, yaw, pitch,NULL,NULL,0,-1,0);
         continue;
       }
       for (uint32_t i = p->first; i < p->first + p->count; i++) {
@@ -1226,7 +1252,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
         sprite(v, shrub ? shrub_sprite[variant] : tree_sprite[variant], 64, 64,
                shrub ? shrub_bounds[variant] : tree_bounds[variant],
                t->x, map.tree_ground[i], t->z,
-               t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch,NULL,NULL,0,-1);
+               t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch,NULL,NULL,0,-1,0);
       }
     }
   for (int i = 0; i < ACTORS; i++) {
@@ -1239,8 +1265,10 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     const Visual *image = visual_soldier((unsigned)dir, frame);
     sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
            b->z, 2.08f*image->w/112, 2.08f, &cam, yaw, pitch,image,
-           frame<POSE_HIT?visual_head((unsigned)b->face,dir):NULL,
-           b->speed>.15f?(int)roundf(-.014f*cosf(b->stride*4*PI)*112/2.08f):0,b->face);
+           (frame<POSE_HIT || frame>=POSE_SWIM)?visual_head((unsigned)b->face,dir):NULL,
+           b->water_state==WATER_SWIM?(int)roundf(-.025f*cosf(b->stride*4*PI)*112/2.08f):
+             b->speed>.15f?(int)roundf(-.014f*cosf(b->stride*4*PI)*112/2.08f):0,b->face,
+           b->water_state==WATER_SWIM?(int)roundf(-.65f*sinf(dir*PI/4)*112/2.08f):0);
   }
   uint32_t flag[16 * 48];
   for (int k = 0; k < OBJECTIVES; k++) {
@@ -1252,7 +1280,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
                                ? (o->done ? 0xff55b694 : 0xffe5b653)
                                : 0;
     sprite(v, flag, 16, 48, NULL, o->x, ground_at(o->x, o->z), o->z, 1.8f, 5.4f,
-           &cam, yaw, pitch,NULL,NULL,0,-1);
+           &cam, yaw, pitch,NULL,NULL,0,-1,0);
     float dx = o->x - cam.x, dz = o->z - cam.z,
           d = dx * sinf(yaw) + dz * cosf(yaw);
     if (d > 1) {
@@ -1303,8 +1331,9 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       scale = 1;
     text_draw(v, cx - 40 * scale, cy + radius - 15 * scale, label, 0xffb5c490,
               scale);
-  } else if (a->hp > 0)
-    weapon(v, a);
+  } else if (a->hp > 0) {
+    if(a->water_state==WATER_SWIM)swimming_hands(v,a);else weapon(v,a);
+  }
   if (a->hit > 0) {
     rect(v, 0, 0, v->w, 3, 0xffc65b4a);
     rect(v, 0, v->h - 3, v->w, 3, 0xffc65b4a);
@@ -1337,7 +1366,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       rect(v, cx - 70, cy + 47, (int)(140 * o->progress / 5), 3, gold);
     }
   }
-  if (v->zoom == 1) {
+  if (v->zoom == 1 && a->water_state!=WATER_SWIM) {
     line(v, cx - 5, cy, cx - 2, cy, pale);
     line(v, cx + 2, cy, cx + 5, cy, pale);
     line(v, cx, cy - 5, cx, cy - 2, pale);
@@ -1366,6 +1395,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
               "4.0\nDETAILS: NOTICE / LICENSING.MD",
               pale, 1);
   }
+  if(a->water_state==WATER_SWIM)text_draw(v,cx-72,cy+35,"SCHWIMMEN / WAFFE VERSTAUT",gold,1);
   if (a->reload > 0)
     text_draw(v, cx - 30, cy + 20, "NACHLADEN", gold, 1);
   if (a->hp <= 0) {

@@ -48,7 +48,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN6", 4);
+  memcpy(p, "FFN7", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -155,7 +155,7 @@ static void pack_snapshot(uint8_t *p) {
                     ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
     put(p+40,(uint32_t)(clampf(a->death_time,0,1.1f)*1000) |
         ((uint32_t)(clampf(a->hit,0,.36f)*1000)<<11) | ((uint32_t)(a->face&15)<<20) |
-        ((uint32_t)(a->wounds&7)<<24));
+        ((uint32_t)(a->wounds&7)<<24) | ((uint32_t)(a->water_state&3)<<27));
     put(p + 28, (uint32_t)a->kills);
     put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19));
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
@@ -199,6 +199,7 @@ static void unpack_snapshot(const uint8_t *p) {
     uint32_t animation=get(p+40);
     a->death_time=(animation&2047)*.001f;a->hit=((animation>>11)&511)*.001f;
     a->face=(animation>>20)&15;a->wounds=(animation>>24)&7;
+    a->water_state=(animation>>27)&3;if(a->water_state>WATER_SWIM)a->water_state=WATER_DRY;
     a->kills = (int)get(p + 28);
     b = get(p + 32);
     a->reload = (b & 65535) * .001f;
@@ -256,7 +257,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN6", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FFN7", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -363,7 +364,7 @@ void net_poll(Net *n, Input input) {
       n->have_snapshot = true;
       n->received = now();
       unpack_snapshot(p + HEADER);
-      game.tick = get(p + 20);
+      game.tick = get(p + 20);game.time=game.tick*STEP;
       game.mission = p[7];
       snprintf(n->status, sizeof n->status, "LAN / SPIELER %02d", id + 1);
     }
@@ -437,7 +438,7 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
-  game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
+  game.actors[PLAYERS].water_state=WATER_SWIM;game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
   game.actors[PLAYERS].voice=7;game.actors[PLAYERS].voice_serial=65535;
   game.actors[PLAYERS].alert_state=SEARCHING;
   game.actors[PLAYERS].speed = 1.6f;
@@ -449,7 +450,7 @@ int net_self_test(void) {
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
-  int fail = fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
+  int fail = game.actors[PLAYERS].water_state!=WATER_SWIM || fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
              fabsf(game.actors[PLAYERS].hit-.23f)>.002f || game.actors[PLAYERS].face!=15 ||
              game.actors[PLAYERS].voice!=7 ||
              game.actors[PLAYERS].voice_serial!=65535 ||

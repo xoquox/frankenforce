@@ -61,10 +61,10 @@ nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
 ```
 
 Pillow and numpy are development dependencies. The tool writes `assets/visuals.ffz`:
-three 384×384 illustrated weapon views and 34 poses in eight directions for the
+three 384×384 illustrated weapon views and 42 poses in eight directions for the
 100×112 soldier sprites and wider 128×112 death poses. It also prepares sixteen
 directional heads, sixteen portraits and eight-frame previews for every weapon/kit
-combination. FFART004 uses one shared indexed palette for these sprites; the
+combination. FFART005 uses one shared indexed palette for these sprites; the
 three first-person weapon images retain RGBA pixels. The same articulated model supplies every soldier pose.
 The eight-frame walk cycles have consistent body scale and foot placement;
 raising, aiming, firing, hit reactions and falling move the figure and rifle.
@@ -77,7 +77,7 @@ prepared animation examples. Normal C builds and game launchers do not run this 
 `parking.py` prepares sparse parked vehicles near houses and residential/service
 roads, excludes road cells, buildings, water, woodland, garden plants and steep
 ground. `vehicles.py` supplies fixed world-space coloured surfaces and solid
-oriented footprints in DCMAP011. The game rasterizes these compact surfaces on
+oriented footprints in DCMAP012. The game rasterizes these compact surfaces on
 the CPU with the building renderer. Vehicles are inferred decoration, not a survey
 of actual traffic. Their body orientation is fixed in the map.
 
@@ -111,3 +111,17 @@ backward relative to the advancing body, and the forward swing is raised.
 TinyWorlds CC0 sound archives. `python3 -m mapbuilder.footsteps build` uses FFmpeg
 to prepare twelve surface clips and their provenance. Game builds and launchers
 only load the prepared WAV files.
+
+`bridges.py` prepares the Bahnhofstraße extension across the A70 from OSM way
+31395371. The deck interpolates the terrain heights at the two approaches;
+underside, parapets and piers are closed CPU surfaces in profile 12. Dimensions
+are approximate. Vegetation is excluded from the deck corridor. The heightfield
+remains the lower road; actor support and collision respect the separate deck.
+`gardens.boundary_walls` prepares connected inferred boundaries with street-facing
+access openings and clearance from roads/buildings. They are not cadastral data.
+
+The shared sprite projection uses the same horizontal handedness as the game
+camera. Swim bodies and first-person hand strokes are prepared in eight phases;
+no image acquisition or modelling tool runs during gameplay. Water animation is
+a world-space procedural colour pattern in the CPU heightfield renderer. Ufer
+proximity is queried from the prepared 2 m water mask, without another raster.

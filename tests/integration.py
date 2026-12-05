@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FFN6'+bytes([6,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FFN7'+bytes([7,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
 def receive(sock,kind):
     deadline=time.monotonic()+3

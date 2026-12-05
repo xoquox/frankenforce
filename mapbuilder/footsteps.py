@@ -46,6 +46,7 @@ def build():
     kinds={
       'grass':[('kenney',f'Audio/footstep_grass_{i:03}.ogg',1.0) for i in range(3)],
       'stone':[('kenney',f'Audio/footstep_concrete_{i:03}.ogg',1.0) for i in range(3)],
+      'water':[('tinyworlds','mud02.ogg',rate) for rate in (.96,1.0,1.04)],
       'gravel':[('tinyworlds','gravel.ogg',rate) for rate in (.96,1.0,1.04)],
       'leaves':[('tinyworlds',name,rate) for name,rate in [('leaves01.ogg',1.0),('leaves02.ogg',1.0),('leaves01.ogg',.96)]]}
     for kind,clips in kinds.items():

@@ -64,6 +64,36 @@
       "sha256": "6b1243474ba72b3d18791a05f38920080aba557886fc4d588b2c6f1099619a48"
     },
     {
+      "file": "step-water-0.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "mud02.ogg",
+      "source_file_sha256": "354682c2cb340cd787d892d31beb87c45dda94ca6e8363b16828ab2f1d129b82",
+      "playback_rate": 0.96,
+      "sha256": "84522a8fe02370e030f6403b556e28d51d3b65e1981da2c86146c7c0116dc29b"
+    },
+    {
+      "file": "step-water-1.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "mud02.ogg",
+      "source_file_sha256": "354682c2cb340cd787d892d31beb87c45dda94ca6e8363b16828ab2f1d129b82",
+      "playback_rate": 1.0,
+      "sha256": "f93fef596128b67951a1f4731202aab0bdc3a2b7287e4a61fd6a2d6fd3162ba2"
+    },
+    {
+      "file": "step-water-2.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "mud02.ogg",
+      "source_file_sha256": "354682c2cb340cd787d892d31beb87c45dda94ca6e8363b16828ab2f1d129b82",
+      "playback_rate": 1.04,
+      "sha256": "c4a39cf7433d6b503137a0c6df7e6c4cf51cb3a663c38a8851a80441d741e2f2"
+    },
+    {
       "file": "step-gravel-0.wav",
       "author": "TinyWorlds",
       "source": "https://opengameart.org/node/5701",

@@ -100,10 +100,10 @@ def rebuild_prepared_map():
     root=Path(__file__).resolve().parents[1]
     path=root/'data/stettfeld.dcm.gz';metadata=root/'data/sources.json'
     data=gzip.decompress(path.read_bytes())
-    if data[:8] not in (b'DCMAP010',b'DCMAP011'):raise ValueError('Prepared vehicle records required')
+    if data[:8] not in (b'DCMAP010',b'DCMAP011',b'DCMAP012'):raise ValueError('Prepared vehicle records required')
     n=struct.unpack_from('<I',data,8)[0];trees=struct.unpack_from('<I',data,68)[0]
     offset=72+n*n*5+trees*16;count=struct.unpack_from('<I',data,offset)[0];offset+=4
-    output=bytearray(data[:offset]);output[:8]=b'DCMAP011'
+    output=bytearray(data[:offset]);output[:8]=data[:8]
     for _ in range(count):
         h=struct.unpack_from('<7f4I',data,offset)
         size=44+h[9]*8+h[10]*64
@@ -117,7 +117,7 @@ def rebuild_prepared_map():
     if offset!=len(data):raise ValueError('Unexpected map trailer')
     staging=path.with_suffix('.tmp');staging.write_bytes(gzip.compress(output,compresslevel=9,mtime=0))
     digest=hashlib.sha256(staging.read_bytes()).hexdigest()
-    info=json.loads(metadata.read_text());info['format']='DCMAP011';info['map_sha256']=digest
+    info=json.loads(metadata.read_text());info['format']=data[:8].decode('ascii');info['map_sha256']=digest
     info['vehicle_representation']='Fixed compact CPU-rasterized surfaces from stored parking footprints.'
     staging.replace(path)
     metadata_tmp=metadata.with_suffix('.tmp');metadata_tmp.write_text(json.dumps(info,indent=2)+'\n');metadata_tmp.replace(metadata)

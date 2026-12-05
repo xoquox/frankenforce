@@ -372,10 +372,10 @@ static int self_test(void) {
     CHECK(actor_visual_frame(guard)==POSE_DIE);
   }
   /* A corpse reaches its last pose and persists past the old respawn interval. */
-  game_animate(1.2f);CHECK(actor_visual_frame(guard)==SOLDIER_FRAMES-1);
+  game_animate(1.2f);CHECK(actor_visual_frame(guard)==POSE_SWIM-1);
   for(int n=0;n<2400;n++)game_step(STEP);
   CHECK(guard->active && guard->hp==0 && guard->respawn==0);
-  CHECK(actor_visual_frame(guard)==SOLDIER_FRAMES-1);
+  CHECK(actor_visual_frame(guard)==POSE_SWIM-1);
   /* A distant missed shot strikes a wall near a guard, revealing only impact. */
   house->face_count=2;
   house->faces[0]=(Face){.v={{2058,0,2015,0,0},{2058,4,2015,0,0},{2058,4,2025,0,0}}};
@@ -447,6 +447,72 @@ static int self_test(void) {
     else for(int i=0;i<4;i++)CHECK(fabsf(bounds[i]-reference[i])<.12f);
   }
   free(background);view.hide_hud=false;
+  /* A bridge has a walkable upper deck and a separate clear lower passage. */
+  memset(game.actors,0,sizeof game.actors);player=&game.actors[0];guard=&game.actors[PLAYERS];
+  house->variant=BRIDGE<<16;house->base=3.5f;house->eaves=4;house->rise=0;house->face_count=2;
+  house->faces[0]=(Face){.v={{2056.125f,4,2016.125f,0,0},{2062.125f,4,2016.125f,0,0},{2062.125f,4,2022.125f,0,0}},.ny=1,.plane=4};
+  house->faces[1]=(Face){.v={{2056.125f,4,2016.125f,0,0},{2062.125f,4,2022.125f,0,0},{2056.125f,4,2022.125f,0,0}},.ny=1,.plane=4};
+  CHECK(!solid_at(2059,2,2019) && solid_at(2059,3.8f,2019));
+  CHECK(visible(2053,1.75f,2019,2065,1.75f,2019));
+  CHECK(!visible(2059,1,2019,2059,5,2019));
+  CHECK(fabsf(support_at(2059,2019,0))<.01f);
+  CHECK(fabsf(support_at(2059,2019,4)-4)<.01f);
+  *player=(Actor){.x=2053,.z=2019,.y=1.75f,.hp=100,.active=1,.input={.yaw=PI/2,.forward=1}};
+  for(int n=0;n<120;n++)game_step(STEP);
+  CHECK(player->x>2060 && fabsf(player->y-1.75f)<.01f);
+  *player=(Actor){.x=2057,.z=2019,.y=5.75f,.hp=100,.active=1,.input={.yaw=PI/2,.forward=1}};
+  for(int n=0;n<30;n++)game_step(STEP);
+  CHECK(player->x>2059 && fabsf(player->y-5.75f)<.01f);
+  for(int n=0;n<150;n++)game_step(STEP);
+  CHECK(player->x>2067 && player->y<2 && player->y>=1.75f);
+  /* A jump below a low deck stops at its underside, without jumping upstairs. */
+  house->base=2.3f;house->eaves=2.8f;
+  for(int i=0;i<2;i++){house->faces[i].plane=2.8f;for(int j=0;j<3;j++)house->faces[i].v[j].y=2.8f;}
+  *player=(Actor){.x=2059,.z=2019,.y=1.75f,.hp=100,.active=1,.input={.buttons=JUMP}};
+  float jump_peak=0;
+  for(int n=0;n<90;n++){game_step(STEP);jump_peak=fmaxf(jump_peak,player->y);}
+  CHECK(jump_peak>2.2f && jump_peak<=2.301f);
+  /* Distance is measured to dry cell boundaries, not to the cell centres. */
+  for(int z=1000;z<1010;z++)for(int x=1000;x<1010;x++)map.kind[z*map.n+x]=4;
+  for(int z=980;z<1000;z++)map.kind[z*map.n+1020]=4;
+  CHECK(water_state_at(2000.5f,2010,0)==WATER_WADE);
+  CHECK(water_state_at(2002,2010,0)==WATER_WADE);
+  CHECK(water_state_at(2002.1f,2010,0)==WATER_SWIM);
+  CHECK(water_state_at(2010,2010,0)==WATER_SWIM);
+  CHECK(water_state_at(2041,1985,0)==WATER_WADE);
+  *player=(Actor){.x=2001,.z=2010,.y=1.15f,.hp=100,.active=1,.ammo=30,.input={.buttons=FIRE}};
+  game_step(STEP);CHECK(player->water_state==WATER_WADE && player->ammo==29);
+  *player=(Actor){.x=2010,.z=2010,.y=.45f,.hp=100,.active=1,.ammo=20,.reload=1,.input={.buttons=FIRE|RELOAD}};
+  for(int n=0;n<90;n++)game_step(STEP);
+  CHECK(player->water_state==WATER_SWIM && player->ammo==20 && player->reload==0 && !player->aiming);
+  CHECK(actor_visual_frame(player)>=POSE_SWIM && actor_visual_frame(player)<SOLDIER_FRAMES);
+  player->input=(Input){.yaw=-PI/2,.forward=1};
+  for(int n=0;n<420;n++)game_step(STEP);
+  CHECK(player->x<2000 && player->water_state==WATER_DRY && fabsf(player->y-1.75f)<.02f);
+  /* A narrow stream permits fire; swimming stows every first-person weapon. */
+  *player=(Actor){.x=2041,.z=1985,.y=1.15f,.hp=100,.active=1,.ammo=30,.input={.buttons=FIRE}};
+  game_step(STEP);CHECK(player->water_state==WATER_WADE && player->ammo==29);
+  *player=(Actor){.x=2010,.z=2010,.y=.45f,.hp=100,.active=1,.water_state=WATER_SWIM};
+  game.time=0;view.hide_hud=true;render(&view,0,0,-.2f,false,false,"",60);
+  uint32_t *swim_picture=malloc((size_t)view.w*view.h*4);CHECK(swim_picture);
+  memcpy(swim_picture,view.pixels,(size_t)view.w*view.h*4);
+  player->weapon=1;render(&view,0,0,-.2f,false,false,"",60);
+  CHECK(!memcmp(swim_picture,view.pixels,(size_t)view.w*view.h*4));
+  player->stride=.5f;render(&view,0,0,-.2f,false,false,"",60);
+  int hand_pixels=0;for(int i=view.w*view.h*2/3;i<view.w*view.h;i++)hand_pixels+=swim_picture[i]!=view.pixels[i];
+  CHECK(hand_pixels>100);
+  memcpy(swim_picture,view.pixels,(size_t)view.w*view.h*4);game.time=1;
+  render(&view,0,0,-.2f,false,false,"",60);
+  int water_pixels=0;for(int i=0;i<view.w*view.h*2/3;i++)water_pixels+=swim_picture[i]!=view.pixels[i];
+  CHECK(water_pixels>100);
+  /* Other players receive an unmistakable horizontal stroke animation. */
+  *player=(Actor){.x=2010,.z=1996,.y=1.75f,.active=1};
+  game.actors[1]=(Actor){.x=2010,.z=2004,.y=.45f,.hp=100,.active=1,.water_state=WATER_SWIM};
+  game.time=0;render(&view,0,0,-.05f,false,false,"",60);
+  memcpy(swim_picture,view.pixels,(size_t)view.w*view.h*4);
+  game.actors[1].stride=.25f;render(&view,0,0,-.05f,false,false,"",60);
+  int swimmer_pixels=0;for(int i=0;i<view.w*view.h;i++)swimmer_pixels+=swim_picture[i]!=view.pixels[i];
+  CHECK(swimmer_pixels>10);free(swim_picture);view.hide_hud=false;
   view_free(&view);
   map_free();
   map = real_map;
@@ -477,7 +543,7 @@ typedef struct {
 static void scope_toggle(App *a) {
   int id = net_id(a->net);
   Actor *actor = &game.actors[id >= 0 ? id : 0];
-  if (a->active && actor->weapon == 1 && actor->hp > 0) {
+  if (a->active && actor->weapon == 1 && actor->water_state!=WATER_SWIM && actor->hp > 0) {
     a->scoped = !a->scoped;
     view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
   }
@@ -1265,7 +1331,7 @@ int main(int argc, char **argv) {
         if (dt > 0)
           frame_period = frame_period * .95f + (float)dt * .05f;
         app.view.hide_hud = app.menu.page != UI_CLOSED;
-        if (saved.hp <= 0 || saved.weapon != 1) {
+        if (saved.hp <= 0 || saved.weapon != 1 || saved.water_state==WATER_SWIM) {
           app.scoped = false;
           view_zoom(&app.view, 1);
         }
@@ -1335,7 +1401,7 @@ int main(int argc, char **argv) {
                                     : 0),
           v->w, v->h);
       fprintf(f, ",\"audio_bytes\":%lu,\"audio_backend\":\"%s\"",(unsigned long)audio_bytes(),audio_backend());
-      fprintf(f, ",\"visual_bytes\":%lu,\"face\":%d", (unsigned long)visuals_bytes(),app.active?a->face:app.settings.face);
+      fprintf(f, ",\"visual_bytes\":%lu,\"face\":%d,\"water_state\":%d", (unsigned long)visuals_bytes(),app.active?a->face:app.settings.face,app.active?a->water_state:WATER_DRY);
       fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d,\"mouse_captured\":%s",
               v->zoom, peak_players, app.captured ? "true" : "false");
       fprintf(f,
