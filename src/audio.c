@@ -28,6 +28,7 @@ static size_t memory;
 static Actor previous[ACTORS];
 static float steps[ACTORS],speech_gap;
 static bool was_active,tracked;
+static uint32_t last_impact;
 static int last_page=-1,last_selection=-1,last_objectives;
 static unsigned be32(const unsigned char *p) { return ((unsigned)p[0]<<24)|((unsigned)p[1]<<16)|((unsigned)p[2]<<8)|p[3]; }
 static bool variable(const unsigned char **p,const unsigned char *end,unsigned *n) {
@@ -243,7 +244,7 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
   if (last_page>=0 && (page!=last_page || selection!=last_selection)) play(CLICK_SOUND,.55f,0,1);
   last_page=page;last_selection=selection;
   if (!active || !tracked || !was_active) {
-    memcpy(previous,game.actors,sizeof previous);memset(steps,0,sizeof steps);tracked=true;was_active=active;
+    memcpy(previous,game.actors,sizeof previous);last_impact=game.impact_serial;memset(steps,0,sizeof steps);tracked=true;was_active=active;
     last_objectives=0;for (int k=0;k<OBJECTIVES;k++) last_objectives+=game.objectives[k].done;
     return;
   }
@@ -271,6 +272,17 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
       if (steps[i]>1.65f) { steps[i]=fmodf(steps[i],1.65f);play(STEP_SOUND,gain*.45f,pan,1); }
     }
   }
+  for(int i=0;i<IMPACTS;i++) {
+    Impact *hit=&game.impacts[i];if(!hit->serial || hit->age>.25f || (int32_t)(hit->serial-last_impact)<=0)continue;
+    float dx=hit->x-camera->x,dz=hit->z-camera->z,d=hypotf(dx,dz);
+    if(d<40) {
+      float gain=.6f/(1+d*d/144);
+      if(!visible(camera->x,camera->y,camera->z,hit->x+hit->nx*.08f,hit->y+hit->ny*.08f,hit->z+hit->nz*.08f))gain*=.3f;
+      float pan=d>1?clampf((-dx*cosf(camera->yaw)+dz*sinf(camera->yaw))/d,-1,1):0;
+      play(HIT_SOUND,gain,pan,2);
+    }
+  }
+  last_impact=game.impact_serial;
   int complete=0;for (int k=0;k<OBJECTIVES;k++) complete+=game.objectives[k].done;
   if (complete>last_objectives) play(OBJECTIVE_SOUND,.65f,0,3);
   last_objectives=complete;memcpy(previous,game.actors,sizeof previous);

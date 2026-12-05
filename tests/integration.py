@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FFN5'+bytes([5,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FFN6'+bytes([6,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
 def receive(sock,kind):
     deadline=time.monotonic()+3
@@ -33,12 +33,16 @@ def run():
                     probe.send(b'invalid')
                     probe.send(header(1,255,1,123,map_hash^1));reply=receive(probe,4)
                     assert struct.unpack_from('!I',reply,20)[0]==1,'Wrong-map handshake must be rejected'
-                    probe.send(header(1,255,2,123,map_hash));reply=receive(probe,3)
-                    assert len(reply)==1072,'Snapshot must stay below MTU'
+                    hello=bytearray(header(1,255,2,123,map_hash));hello[7]=15<<4
+                    probe.send(hello);reply=receive(probe,3)
+                    assert len(reply)==1172,'Snapshot must stay below MTU'
                     assert reply[7]==1,'Host mission must be in snapshots'
-                    player=reply[6];offset=24+player*40
+                    player=reply[6];offset=24+player*44
+                    assert (struct.unpack_from('!I',reply,offset+40)[0]>>20)&15==15,'Selected face must reach the server and snapshots'
                     initial=struct.unpack_from('!iii',reply,offset)
-                    def command(seq,forward,buttons=0):return header(2,player,seq,123,map_hash)+struct.pack('!iiiiI',0,0,forward,0,buttons)
+                    def command(seq,forward,buttons=0):
+                        packet=bytearray(header(2,player,seq,123,map_hash));packet[7]=15
+                        return packet+struct.pack('!iiiiI',0,-9000 if buttons else 0,forward,0,buttons)
                     probe.send(command(100,0));probe.send(command(99,1000))
                     # Correct token from another UDP endpoint must not control this player.
                     with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as spoof:
@@ -50,6 +54,10 @@ def run():
                         if struct.unpack_from('!I',reply,20)[0]>12:break
                     position=struct.unpack_from('!iii',reply,offset)
                     assert position[:2]==initial[:2],(initial,position,'stale/spoofed input moved player')
+                    probe.send(command(103,0,1))
+                    impacts=receive(probe,6)
+                    assert impacts[7]>0 and len(impacts)==24+impacts[7]*20,'Impact state must be bounded and delivered separately'
+                    assert struct.unpack_from('!I',impacts,40)[0]>0,'Impact serial must survive the wire'
                 logs=[]
                 for i in range(2):
                     log_client=(tmp/f'client{i}.log').open('w');logs.append(log_client)

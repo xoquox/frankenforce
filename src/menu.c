@@ -1,5 +1,6 @@
 #include "menu.h"
 #include "audio.h"
+#include "visuals.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -49,6 +50,7 @@ bool settings_load(Settings *s) {
     else if (sscanf(line,"sound_volume=%d",&value)==1) loaded.sound_volume=value;
     else if (sscanf(line,"music_volume=%d",&value)==1) loaded.music_volume=value;
     else if (sscanf(line,"voice_volume=%d",&value)==1) loaded.voice_volume=value;
+    else if(sscanf(line,"face=%d",&value)==1) loaded.face=value;
     else if (sscanf(line,"midi_output=%d",&value)==1) loaded.midi_output=value;
     else if (sscanf(line, "sensitivity=%f", &factor) == 1)
       loaded.sensitivity = factor;
@@ -59,7 +61,7 @@ bool settings_load(Settings *s) {
       loaded.fullscreen > 1 || loaded.invert < 0 || loaded.invert > 1 ||
       !isfinite(loaded.sensitivity) || loaded.sensitivity < .5f ||
       loaded.sensitivity > 3 || loaded.sound_volume<0 || loaded.sound_volume>100 ||
-      loaded.music_volume<0 || loaded.music_volume>100 || loaded.voice_volume<0 || loaded.voice_volume>100 || loaded.midi_output<0 || loaded.midi_output>1)
+      loaded.music_volume<0 || loaded.music_volume>100 || loaded.voice_volume<0 || loaded.voice_volume>100 || loaded.midi_output<0 || loaded.midi_output>1 || loaded.face<0 || loaded.face>=FACE_COUNT)
     return false;
   *s = loaded;
   return true;
@@ -77,9 +79,9 @@ bool settings_save(const Settings *s) {
   bool ok = fprintf(f,
                     "# Frankenforce "
                     "settings\nprofile=%d\nwidth=%d\nheight=%d\nfullscreen=%"
-                    "d\ninvert=%d\nsensitivity=%.2f\nsound_volume=%d\nmusic_volume=%d\nvoice_volume=%d\nmidi_output=%d\n",
+                    "d\ninvert=%d\nsensitivity=%.2f\nsound_volume=%d\nmusic_volume=%d\nvoice_volume=%d\nmidi_output=%d\nface=%d\n",
                     s->profile, s->width, s->height, s->fullscreen, s->invert,
-                    s->sensitivity,s->sound_volume,s->music_volume,s->voice_volume,s->midi_output) > 0;
+                    s->sensitivity,s->sound_volume,s->music_volume,s->voice_volume,s->midi_output,s->face) > 0;
   if (fclose(f) != 0)
     ok = false;
   if (ok && ff_replace_file(temp, path))
@@ -89,7 +91,7 @@ bool settings_save(const Settings *s) {
 }
 void menu_open(Menu *u, UiPage page) {
   u->page = page;
-  u->selected = page == UI_MISSIONS ? u->mission : 0;
+  u->selected = page == UI_MISSIONS ? u->mission : page==UI_FACE?u->settings.face:0;
   u->editing = false;
   u->message[0] = 0;
 }
@@ -111,7 +113,7 @@ typedef struct {
 } Row;
 typedef struct {
   int scale, w, h, x, y;
-  Row rows[8];
+  Row rows[20];
   int count;
 } Layout;
 static void row(Layout *l, int y, int width, const char *label) {
@@ -165,9 +167,9 @@ static void layout(const Menu *u, const View *v, Layout *l) {
   case UI_LOADOUT:
     snprintf(label, sizeof label, "PRIMAERWAFFE   < %s >",
              weapons[u->weapon].name);
-    row(l, 91, 556, label);
+    row(l, 91, 330, label);
     snprintf(label, sizeof label, "AUSRUESTUNG    < %s >", kits[u->kit].name);
-    row(l, 126, 556, label);
+    row(l, 126, 330, label);
     row(l, 242, 265,
         u->mode == MODE_JOIN   ? "VERBINDEN"
         : u->mode == MODE_HOST ? "EINSATZ HOSTEN"
@@ -195,6 +197,14 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l, 222, 556, "TON UND MIDI-MUSIK");
     row(l, 252, 265, "ANWENDEN UND SPEICHERN");
     row(l, 283, 265, "ZURUECK");
+    row(l,283,244,"GESICHT UND FIGUR");l->rows[8].x=l->x+312;
+    break;
+  case UI_FACE:
+    for(int i=0;i<FACE_COUNT;i++) {
+      row(l,80+(i/4)*51,52,"");
+      l->rows[i].x=l->x+20+(i%4)*58;l->rows[i].h=46;
+    }
+    row(l,275,280,"ZURUECK ZU EINSTELLUNGEN");l->rows[16].x=l->x+280;
     break;
   case UI_AUDIO:
     snprintf(label,sizeof label,"GERAEUSCHE     < %d %% >",u->settings.sound_volume);
@@ -216,6 +226,7 @@ static void layout(const Menu *u, const View *v, Layout *l) {
   }
 }
 static void adjust(Menu *u, int delta) {
+  if(u->page==UI_FACE){u->settings.face=(u->settings.face+delta+FACE_COUNT)%FACE_COUNT;u->selected=u->settings.face;return;}
   if (u->page==UI_AUDIO) {
     int *volume=u->selected==0?&u->settings.sound_volume:u->selected==1?&u->settings.music_volume:&u->settings.voice_volume;
     if (u->selected<3) *volume=(int)clampf(*volume+delta*10,0,100);
@@ -278,6 +289,8 @@ static UiAction back(Menu *u) {
   case UI_INGAME:
     menu_open(u, UI_CLOSED);
     return UI_RESUME;
+  case UI_FACE:
+    menu_open(u,UI_SETTINGS);u->selected=8;break;
   case UI_AUDIO:
     menu_open(u,UI_SETTINGS);u->selected=5;break;
   case UI_SETTINGS:
@@ -382,8 +395,12 @@ static UiAction activate(Menu *u) {
     else if (selected == 5) menu_open(u,UI_AUDIO);
     else if (selected == 6)
       return UI_APPLY;
+    else if(selected==8)menu_open(u,UI_FACE);
     else
       return back(u);
+    break;
+  case UI_FACE:
+    if(selected<FACE_COUNT)u->settings.face=selected;else return back(u);
     break;
   case UI_AUDIO:
     if (selected<4) adjust(u,1);else return back(u);
@@ -519,6 +536,29 @@ static void paragraph(View *v, int x, int y, const char *text, int columns,
   if (used)
     text_draw(v, x, y, line, color, 1);
 }
+static void picture(View *v,const Visual *image,int x0,int y0,int width,int height,int face) {
+  const uint32_t *colors=visual_colors(face);
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+    uint32_t c=visual_texel(image,(unsigned)(y*image->h/height*image->w+x*image->w/width),colors);
+    if(c>>24)fill(v,x0+x,y0+y,1,1,c);
+  }
+}
+static void figure_preview(View *v,const Menu *u,int x0,int y0,int width,int height) {
+  float phase=(game_ticks()%1000)/1000.f;
+  const Visual *body=visual_preview((unsigned)u->weapon,(unsigned)u->kit,(unsigned)(phase*8));
+  const Visual *head=visual_head((unsigned)u->settings.face,1);
+  const uint32_t *colors=visual_colors(u->settings.face),*head_colors=visual_colors(-1);
+  int shift=(int)roundf(-.014f*cosf(floorf(phase*8)/8*4*PI)*160/2.08f);
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++) {
+    int tx=x*128/width,ty=y*160/height;
+    uint32_t c=visual_texel(body,(unsigned)(ty*128+tx),colors);
+    int hx=(int)floorf((tx-64)*112.f/160+16),hy=(int)floorf((ty-shift)*112.f/160);
+    if(hx>=0 && hx<32 && hy>=0 && hy<40) {
+      uint32_t h=visual_texel(head,(unsigned)(hy*32+hx),head_colors);if(h)c=h;
+    }
+    if(c>>24)fill(v,x0+x,y0+y,1,1,c);
+  }
+}
 void menu_draw(View *view, const Menu *u, const char *status) {
   if (u->page == UI_CLOSED)
     return;
@@ -546,6 +586,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       : u->page == UI_MULTI      ? "MULTIPLAYER / LOKALES NETZ"
       : u->page == UI_MISSIONS   ? "MISSIONSWAHL / STETTFELD"
       : u->page == UI_LOADOUT    ? "EINSATZVORBEREITUNG / AUSRUESTUNG"
+      : u->page == UI_FACE       ? "GESICHT UND FIGUR"
       : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
       : u->page == UI_SETTINGS   ? "EINSTELLUNGEN"
       : u->page == UI_CONNECTING ? "VERBINDUNG WIRD AUFGEBAUT"
@@ -578,18 +619,23 @@ void menu_draw(View *view, const Menu *u, const char *status) {
               42, muted);
   }
   if (u->page == UI_LOADOUT) {
-    char stats[160];
-    const Weapon *w = &weapons[u->weapon];
-    snprintf(stats, sizeof stats,
-             "MAGAZIN %d / SCHADEN %.0f / REICHWEITE %.0f M", w->magazine,
-             w->damage, w->range);
-    text_draw(v, l.x + 20, l.y + 169, stats, gold, 1);
-    paragraph(v, l.x + 20, l.y + 186, w->description, 88, pale);
-    paragraph(v, l.x + 20, l.y + 205, kits[u->kit].description, 88, muted);
-    text_draw(v, l.x + 312, l.y + 250,
-              u->mode == MODE_JOIN ? "MISSION BESTIMMT DER HOST"
-                                   : missions[u->mission].name,
-              gold, 1);
+    char stats[100];const Weapon *w=&weapons[u->weapon];
+    snprintf(stats,sizeof stats,"MAGAZIN %d / %04d M",w->magazine,(int)w->range);
+    text_draw(v,l.x+20,l.y+161,stats,gold,1);
+    paragraph(v,l.x+20,l.y+177,w->description,35,pale);
+    paragraph(v,l.x+20,l.y+204,kits[u->kit].description,35,muted);
+    picture(v,visual_weapon((unsigned)u->weapon),l.x+247,l.y+155,96,80,-1);
+    fill(v,l.x+369,l.y+77,210,226,0xff121c17);
+    figure_preview(v,u,l.x+385,l.y+78,176,220);
+    text_draw(v,l.x+378,l.y+295,"WAFFE / AUSRUESTUNG",muted,1);
+  }
+  if(u->page==UI_FACE) {
+    picture(v,visual_portrait((unsigned)u->settings.face),l.x+282,l.y+83,108,126,-1);
+    figure_preview(v,u,l.x+422,l.y+80,130,182);
+    char label[80];snprintf(label,sizeof label,"GESICHT %02d / %02d",u->settings.face+1,FACE_COUNT);
+    text_draw(v,l.x+282,l.y+220,label,gold,1);
+    text_draw(v,l.x+282,l.y+234,u->settings.face<8?"MAENNLICH":"WEIBLICH",muted,1);
+    text_draw(v,l.x+282,l.y+250,"LINKS / RECHTS: AUSWAHL",muted,1);
   }
   if (u->page==UI_AUDIO) {
     text_draw(v,l.x+20,l.y+248,audio_backend(),muted,1);
@@ -624,6 +670,10 @@ void menu_draw(View *view, const Menu *u, const char *status) {
     if (chosen)
       fill(v, r->x, r->y, 3, r->h, gold);
     text_draw(v, r->x + 10, r->y + 9, r->label, chosen ? pale : muted, 1);
+    if(u->page==UI_FACE && i<FACE_COUNT) {
+      picture(v,visual_portrait((unsigned)i),r->x+8,r->y+2,36,42,-1);
+      if(i==u->settings.face)fill(v,r->x+r->w-3,r->y,3,r->h,gold);
+    }
     if (u->page == UI_MISSIONS && i == u->mission)
       text_draw(v, r->x + r->w - 14, r->y + 9, "+", gold, 1);
   }
@@ -677,6 +727,13 @@ int menu_self_test(void) {
   menu_event(&u, &e, &v, 0, 0);
   if (u.page != UI_SETTINGS || u.parent != UI_INGAME)
     return 1;
+  u.selected=8;menu_event(&u,&e,&v,0,0);
+  if(u.page!=UI_FACE)return 1;
+  u.selected=15;menu_event(&u,&e,&v,0,0);
+  if(u.settings.face!=15)return 1;
+  e.data.key.keysym.sym=SDLK_ESCAPE;menu_event(&u,&e,&v,0,0);
+  if(u.page!=UI_SETTINGS)return 1;
+  e.data.key.keysym.sym=SDLK_RETURN;
   u.selected=5;
   menu_event(&u,&e,&v,0,0);
   if (u.page!=UI_AUDIO) return 1;

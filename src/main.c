@@ -354,6 +354,67 @@ static int self_test(void) {
   game_step(STEP);CHECK(guard->alert_state==GUARD);
   for(int n=0;n<35;n++)game_step(STEP);
   CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
+  /* Zone counts are independent of weapon: head 1, torso 2, limbs 3. */
+  for(int weapon=0;weapon<WEAPON_COUNT;weapon++)for(int zone=HIT_HEAD;zone<=HIT_LEG;zone++) {
+    float ox=zone==HIT_ARM?.30f:zone==HIT_LEG?.13f:0;
+    float height=zone==HIT_HEAD?1.66f:zone==HIT_TORSO?1.20f:zone==HIT_ARM?1.25f:.45f;
+    *player=(Actor){.x=2000+ox,.z=2000,.y=height,.hp=100,.active=1,.weapon=weapon,.ammo=30};
+    *guard=(Actor){.x=2000,.z=2010,.y=1.75f,.hp=100,.active=1};
+    float distance=100;
+    CHECK(actor_hit_zone(guard,player->x,player->y,player->z,0,0,1,&distance)==zone);
+    int count=zone==HIT_HEAD?1:zone==HIT_TORSO?2:3;
+    for(int shot=0;shot<count;shot++) {
+      player->cooldown=0;combat_shoot(0);
+      CHECK((guard->hp<=0)==(shot==count-1));
+      if(guard->hp>0)CHECK(actor_visual_frame(guard)>=POSE_HIT && actor_visual_frame(guard)<POSE_DIE);
+    }
+    CHECK(player->kills==1 && player->ammo==30-count);
+    CHECK(actor_visual_frame(guard)==POSE_DIE);
+  }
+  /* A corpse reaches its last pose and persists past the old respawn interval. */
+  game_animate(1.2f);CHECK(actor_visual_frame(guard)==SOLDIER_FRAMES-1);
+  for(int n=0;n<2400;n++)game_step(STEP);
+  CHECK(guard->active && guard->hp==0 && guard->respawn==0);
+  CHECK(actor_visual_frame(guard)==SOLDIER_FRAMES-1);
+  /* A distant missed shot strikes a wall near a guard, revealing only impact. */
+  house->face_count=2;
+  house->faces[0]=(Face){.v={{2058,0,2015,0,0},{2058,4,2015,0,0},{2058,4,2025,0,0}}};
+  house->faces[1]=(Face){.v={{2058,0,2015,0,0},{2058,4,2025,0,0},{2058,0,2025,0,0}}};
+  memset(game.impacts,0,sizeof game.impacts);game.impact_serial=0;
+  *player=(Actor){.x=2300,.z=2019,.y=1.65f,.yaw=-PI/2,.hp=100,.active=1,.ammo=30};
+  *guard=(Actor){.x=2064,.z=2022,.y=1.75f,.yaw=PI,.hp=100,.active=1};
+  combat_shoot(0);
+  CHECK(game.impact_serial==1);
+  Impact impact=game.impacts[1];
+  CHECK(fabsf(impact.x-2058)<.01f && fabsf(impact.z-2019)<.01f && impact.nx>.99f);
+  CHECK(guard->alert_state==SUSPICIOUS && guard->alert_time>0 && guard->target==-1);
+  float yaw_before=guard->yaw;game_step(STEP);
+  CHECK(guard->yaw!=yaw_before && guard->alert_state==SUSPICIOUS);
+  CHECK(fabsf(guard->known_x-2058)<.01f && guard->known_x!=player->x);
+  /* The same surface must block an actor behind it. */
+  guard->x=2054;guard->z=2019;guard->wounds=0;guard->hp=100;
+  player->cooldown=0;player->yaw=-PI/2;combat_shoot(0);CHECK(guard->hp==100 && game.impact_serial==2);
+  /* Impact chips must visibly alter the wall, with normal depth testing. */
+  for(int j=0;j<2;j++){house->faces[j].nx=1;house->faces[j].plane=2058;house->faces[j].shade=1;}
+  guard->active=0;player->x=2066;player->z=2019;player->y=1.75f;
+  Impact saved_marks[IMPACTS];memcpy(saved_marks,game.impacts,sizeof saved_marks);
+  memset(game.impacts,0,sizeof game.impacts);view.hide_hud=true;
+  render(&view,0,-PI/2,0,false,false,"",60);
+  uint32_t patch[32*32];int at=0;
+  for(int y=view.h/2-16;y<view.h/2+16;y++)for(int x=view.w/2-16;x<view.w/2+16;x++)patch[at++]=view.pixels[y*view.w+x];
+  memcpy(game.impacts,saved_marks,sizeof saved_marks);render(&view,0,-PI/2,0,false,false,"",60);
+  int changed=0;at=0;
+  for(int y=view.h/2-16;y<view.h/2+16;y++)for(int x=view.w/2-16;x<view.w/2+16;x++)changed+=patch[at++]!=view.pixels[y*view.w+x];
+  CHECK(changed>4);view.hide_hud=false;
+  /* Alertness extends sight to 180m and shortens the recognition delay. */
+  *guard=(Actor){.x=2030,.z=2030,.y=1.75f,.hp=100,.active=1,
+                 .goal_x=2030,.goal_z=2300,.patrol_wait=20,.cooldown=100};
+  *player=(Actor){.x=2030,.z=2190,.y=1.75f,.hp=100,.active=1};
+  for(int n=0;n<20;n++)game_step(STEP);
+  CHECK(guard->alert_state==GUARD && guard->awareness==0);
+  guard->alert_time=10;guard->sense_wait=0;
+  for(int n=0;n<25;n++)game_step(STEP);
+  CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
   view_free(&view);
   map_free();
   map = real_map;
@@ -415,7 +476,7 @@ static bool start_session(App *a) {
     return false;
   game_init_mission(u->mode == MODE_JOIN ? 0 : u->mission);
   game.actors[0].weapon = u->weapon;
-  game.actors[0].kit = u->kit;
+  game.actors[0].kit = u->kit;game.actors[0].face=u->settings.face;
   actor_spawn(0);
   a->net = u->mode == MODE_HOST   ? net_server(port)
            : u->mode == MODE_JOIN ? net_client(u->address, port)
@@ -426,7 +487,7 @@ static bool start_session(App *a) {
     memset(&game, 0, sizeof game);
     return false;
   }
-  net_loadout(a->net, u->weapon, u->kit);
+  net_loadout(a->net, u->weapon, u->kit,u->settings.face);
   a->mode = u->mode;
   a->active = true;
   u->active = true;
@@ -468,6 +529,8 @@ static bool apply_settings(App *a, const Settings *requested, bool persist) {
     }
   }
   a->settings = *requested;
+  int local=net_id(a->net);if(local>=0 && local<PLAYERS)game.actors[local].face=requested->face;
+  net_face(a->net,requested->face);
   if (a->view.surface)
     view_distance(&a->view, requested->profile == 0 ? 1200 : 1700);
   a->menu.settings = a->settings;
@@ -1240,7 +1303,7 @@ int main(int argc, char **argv) {
                                     : 0),
           v->w, v->h);
       fprintf(f, ",\"audio_bytes\":%lu,\"audio_backend\":\"%s\"",(unsigned long)audio_bytes(),audio_backend());
-      fprintf(f, ",\"visual_bytes\":%lu", (unsigned long)visuals_bytes());
+      fprintf(f, ",\"visual_bytes\":%lu,\"face\":%d", (unsigned long)visuals_bytes(),app.active?a->face:app.settings.face);
       fprintf(f, ",\"zoom\":%.0f,\"peak_players\":%d,\"mouse_captured\":%s",
               v->zoom, peak_players, app.captured ? "true" : "false");
       fprintf(f,

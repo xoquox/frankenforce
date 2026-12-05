@@ -534,7 +534,7 @@ void free_spot(float *x, float *z) {
 }
 void actor_spawn(int id) {
   Actor *a = &game.actors[id];
-  int score = a->kills, weapon = a->weapon, kit = a->kit;
+  int score = a->kills, weapon = a->weapon, kit = a->kit, face=a->face;
   if (weapon < 0 || weapon >= WEAPON_COUNT)
     weapon = 0;
   if (kit < 0 || kit >= KIT_COUNT)
@@ -544,6 +544,7 @@ void actor_spawn(int id) {
   a->target=-1;a->sense_wait=(id%5)*.02f;a->voice_wait=4+id%7;
   a->weapon = weapon;
   a->kit = kit;
+  a->face = (face>=0 && face<FACE_COUNT)?face:0;
   a->hp = kits[kit].health;
   a->ammo = weapons[weapon].magazine;
   a->kills = score;
@@ -594,6 +595,7 @@ void game_init_mission(int mission) {
   }
   for (int i = PLAYERS; i < ACTORS; i++)
     actor_spawn(i);
+  for(int i=PLAYERS;i<ACTORS;i++)game.actors[i].face=(i-PLAYERS)*7%FACE_COUNT;
 }
 bool visible(float x, float y, float z, float tx, float ty, float tz) {
   float d = hypotf(tx - x, tz - z);
@@ -605,49 +607,135 @@ bool visible(float x, float y, float z, float tx, float ty, float tz) {
   }
   return true;
 }
-static void damage(int victim, int source, float amount) {
-  Actor *a = &game.actors[victim];
-  a->hp = fmaxf(0, a->hp - amount);
-  a->hit = .25f;
-  a->recover = 3;
-  if (victim>=PLAYERS && source<PLAYERS) {
+/* Anatomical ellipsoids in the actor's local space; nearest intersection wins. */
+static float ellipsoid(float x,float y,float z,float dx,float dy,float dz,
+                       float cx,float cy,float cz,float rx,float ry,float rz) {
+  x=(x-cx)/rx;y=(y-cy)/ry;z=(z-cz)/rz;dx/=rx;dy/=ry;dz/=rz;
+  float a=dx*dx+dy*dy+dz*dz,b=x*dx+y*dy+z*dz,c=x*x+y*y+z*z-1;
+  float d=b*b-a*c;if(d<0 || a<1e-10f)return -1;
+  float t=(-b-sqrtf(d))/a;if(t<.001f)t=(-b+sqrtf(d))/a;
+  return t>.001f?t:-1;
+}
+int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,float dz,float *distance) {
+  float sy=sinf(a->yaw),cy=cosf(a->yaw),vx=x-a->x,vz=z-a->z;
+  float lx=vx*cy-vz*sy,lz=vx*sy+vz*cy,ldx=dx*cy-dz*sy,ldz=dx*sy+dz*cy;
+  float ly=y-(a->y-1.75f),best=*distance;int zone=HIT_NONE;
+  static const float zones[][7]={
+    {0,1.66f,.02f,.135f,.16f,.14f,HIT_HEAD},
+    {0,1.18f,0,.235f,.32f,.17f,HIT_TORSO},
+    {-.29f,1.23f,.04f,.09f,.23f,.12f,HIT_ARM},
+    {.29f,1.23f,.04f,.09f,.23f,.12f,HIT_ARM},
+    {-.15f,1.08f,.23f,.13f,.08f,.17f,HIT_ARM},
+    {.15f,1.08f,.16f,.10f,.08f,.12f,HIT_ARM},
+    {-.13f,.49f,0,.105f,.47f,.12f,HIT_LEG},
+    {.13f,.49f,0,.105f,.47f,.12f,HIT_LEG}};
+  for(unsigned i=0;i<sizeof zones/sizeof *zones;i++) {
+    const float *v=zones[i];float cx=v[0],cy=v[1],cz=v[2],rz=v[5];
+    float bob=a->speed>.15f?.014f*cosf(a->stride*4*PI):0;
+    if((int)v[6]!=HIT_LEG)cy+=bob;
+    if((int)v[6]==HIT_ARM) {cy+=a->aim*.16f;cz+=a->aim*.08f;}
+    if((int)v[6]==HIT_LEG && a->speed>.15f){cz+=.10f*cosf(a->stride*2*PI+(cx<0?PI:0));rz=.19f;}
+    if(a->hit>0)cx+=sinf(.12f)*(cy-.8f);
+    float t=ellipsoid(lx,ly,lz,ldx,dy,ldz,cx,cy,cz,v[3],v[4],rz);
+    if(t>0 && t<best){best=t;zone=(int)v[6];}
+  }
+  if(zone)*distance=best;
+  return zone;
+}
+static bool ray_face(float x,float y,float z,float dx,float dy,float dz,
+                     const Face *f,float *best,float *nx,float *ny,float *nz) {
+  Vertex a=f->v[0],b=f->v[1],c=f->v[2];
+  float ex=b.x-a.x,ey=b.y-a.y,ez=b.z-a.z,fx=c.x-a.x,fy=c.y-a.y,fz=c.z-a.z;
+  float px=dy*fz-dz*fy,py=dz*fx-dx*fz,pz=dx*fy-dy*fx;
+  float determinant=ex*px+ey*py+ez*pz;if(fabsf(determinant)<1e-7f)return false;
+  float inverse=1/determinant,tx=x-a.x,ty=y-a.y,tz=z-a.z;
+  float u=(tx*px+ty*py+tz*pz)*inverse;if(u<0 || u>1)return false;
+  float qx=ty*ez-tz*ey,qy=tz*ex-tx*ez,qz=tx*ey-ty*ex;
+  float v=(dx*qx+dy*qy+dz*qz)*inverse;if(v<0 || u+v>1)return false;
+  float t=(fx*qx+fy*qy+fz*qz)*inverse;if(t<.02f || t>=*best)return false;
+  float ax=ey*fz-ez*fy,ay=ez*fx-ex*fz,az=ex*fy-ey*fx;
+  float length=sqrtf(ax*ax+ay*ay+az*az);if(length<1e-8f)return false;
+  float side=ax*dx+ay*dy+az*dz>0?-1:1;
+  *best=t;*nx=ax/length*side;*ny=ay/length*side;*nz=az/length*side;return true;
+}
+/* Traverse the existing 32 m building index before testing terrain along the ray. */
+static bool ray_world(const Actor *a,float dx,float dy,float dz,float *best,float *nx,float *ny,float *nz) {
+  bool hit=false;
+  int bx=(int)floorf(a->x/32),bz=(int)floorf(a->z/32),sx=dx>=0?1:-1,sz=dz>=0?1:-1;
+  float tx=fabsf(dx)>1e-7f?((bx+(sx>0))*32-a->x)/dx:1e30f;
+  float tz=fabsf(dz)>1e-7f?((bz+(sz>0))*32-a->z)/dz:1e30f;
+  float stepx=fabsf(dx)>1e-7f?fabsf(32/dx):1e30f,stepz=fabsf(dz)>1e-7f?fabsf(32/dz):1e30f;
+  float travel=0;
+  while(map.building_heads && bx>=0 && bz>=0 && bx<map.block_n && bz<map.block_n && travel<*best) {
+    for(int32_t ref=map.building_heads[bz*map.block_n+bx];ref>=0;ref=map.building_refs[ref].next) {
+      const Building *b=&map.buildings[map.building_refs[ref].building];
+      for(uint32_t f=0;f<b->face_count;f++)
+        if(ray_face(a->x,a->y,a->z,dx,dy,dz,&b->faces[f],best,nx,ny,nz))hit=true;
+    }
+    if(tx<tz){travel=tx;tx+=stepx;bx+=sx;}else{travel=tz;tz+=stepz;bz+=sz;}
+  }
+  for(float t=.25f;t<*best;t+=.5f) {
+    float x=a->x+dx*t,z=a->z+dz*t,y=a->y+dy*t;
+    if(x<0 || z<0 || x>=map.extent || z>=map.extent)break;
+    if(y<=ground_at(x,z)) {
+      float lo=fmaxf(0,t-.5f),hi=t;
+      for(int k=0;k<8;k++){float m=(lo+hi)*.5f;if(a->y+dy*m<=ground_at(a->x+dx*m,a->z+dz*m))hi=m;else lo=m;}
+      *best=hi;*nx=0;*ny=1;*nz=0;hit=true;break;
+    }
+  }
+  return hit;
+}
+static void bullet_impact(float x,float y,float z,float nx,float ny,float nz) {
+  if(++game.impact_serial==0)++game.impact_serial;
+  game.impacts[game.impact_serial%IMPACTS]=(Impact){x,y,z,nx,ny,nz,game.impact_serial,0};
+  for(int i=PLAYERS;i<ACTORS;i++) {
+    Actor *a=&game.actors[i];if(!a->active || a->hp<=0)continue;
+    float distance=hypotf(a->x-x,a->z-z),radius=a->alert_time>0?20.7f:18;
+    if(distance>=radius)continue;
+    if(!visible(a->x,a->y,a->z,x+nx*.08f,y+ny*.08f,z+nz*.08f) && distance>radius*.35f)continue;
+    a->alert_time=20;a->memory=fmaxf(a->memory,10);
+    if(a->alert_state!=ENGAGED) {
+      a->known_x=x;a->known_y=y;a->known_z=z;a->target=-1;
+      a->alert_state=SUSPICIOUS;a->investigate_delay=.6f;a->voice_wait=0;
+      a->sense_wait=0;
+    }
+  }
+}
+static void damage(int victim,int source,int zone) {
+  Actor *a=&game.actors[victim];
+  if(victim>=PLAYERS) {
+    a->wounds+=zone==HIT_HEAD?6:zone==HIT_TORSO?3:2;
+    a->hp=fmaxf(0,100-a->wounds*(100.f/6));
+    if(a->wounds>=6)a->hp=0;
+  } else a->hp=fmaxf(0,a->hp-8);
+  a->hit=.36f;a->recover=3;a->alert_time=20;
+  if(victim>=PLAYERS && source<PLAYERS) {
     a->known_x=game.actors[source].x;a->known_z=game.actors[source].z;
     a->known_y=game.actors[source].y-.7f;a->memory=12;
     a->alert_state=SEARCHING;a->target=source;a->voice_wait=0;
   }
-  if (a->hp <= 0 && a->respawn == 0) {
-    a->respawn = victim < PLAYERS ? 5 : 35;
+  if(a->hp<=0) {
+    a->death_time=0;a->respawn=victim<PLAYERS?5:0;
+    a->speed=0;a->aiming=false;a->shot_anim=0;
     game.actors[source].kills++;
   }
 }
-static void shoot(int id) {
-  Actor *a = &game.actors[id];
-  if (a->cooldown > 0 || a->reload > 0 || a->ammo <= 0)
-    return;
-  a->ammo--;
-  a->cooldown = weapons[a->weapon].interval;
-  a->flash = .075f;
-  a->shot_anim = .22f;
-  a->noise = .4f;
-  float best = weapons[a->weapon].range;
-  int target = -1;
-  float dx = sinf(a->yaw) * cosf(a->pitch), dz = cosf(a->yaw) * cosf(a->pitch),
-        dy = sinf(a->pitch);
-  for (int i = 0; i < ACTORS; i++) {
-    Actor *b = &game.actors[i];
-    if (i == id || !b->active || b->hp <= 0 || (i < PLAYERS) == (id < PLAYERS))
-      continue;
-    float vx = b->x - a->x, vy = b->y - .75f - a->y, vz = b->z - a->z,
-          t = vx * dx + vy * dy + vz * dz;
-    float radius = .65f, ex = vx - dx * t, ey = vy - dy * t, ez = vz - dz * t;
-    if (t > 0 && t < best && ex * ex + ez * ez < radius * radius &&
-        fabsf(ey) < .95f && visible(a->x, a->y, a->z, b->x, b->y - .6f, b->z)) {
-      best = t;
-      target = i;
-    }
+void combat_shoot(int id) {
+  Actor *a=&game.actors[id];
+  if(a->hp<=0 || a->cooldown>0 || a->reload>0 || a->ammo<=0)return;
+  a->ammo--;a->cooldown=weapons[a->weapon].interval;a->flash=.075f;a->shot_anim=.22f;a->noise=.4f;
+  float dx=sinf(a->yaw)*cosf(a->pitch),dz=cosf(a->yaw)*cosf(a->pitch),dy=sinf(a->pitch);
+  float best=weapons[a->weapon].range,nx=0,ny=1,nz=0;
+  bool world_hit=ray_world(a,dx,dy,dz,&best,&nx,&ny,&nz);
+  int target=-1,zone=HIT_NONE;
+  for(int i=0;i<ACTORS;i++) {
+    Actor *b=&game.actors[i];
+    if(i==id || !b->active || b->hp<=0 || (i<PLAYERS)==(id<PLAYERS))continue;
+    int candidate=actor_hit_zone(b,a->x,a->y,a->z,dx,dy,dz,&best);
+    if(candidate){target=i;zone=candidate;}
   }
-  if (target >= 0)
-    damage(target, id, id < PLAYERS ? weapons[a->weapon].damage : 8);
+  if(target>=0)damage(target,id,zone);
+  else if(world_hit)bullet_impact(a->x+dx*best,a->y+dy*best,a->z+dz*best,nx,ny,nz);
 }
 static void movement(Actor *a, float dt) {
   float start_x = a->x, start_z = a->z;
@@ -692,7 +780,7 @@ static void perceive(Actor *a,float dt) {
   a->memory=fmaxf(0,a->memory-dt);
   if (a->sense_wait>0) return;
   a->sense_wait+=.1f;
-  int seen=-1,heard=-1;float near=140,heard_distance=100000;
+  int seen=-1,heard=-1;float near=a->alert_time>0?180:140,heard_distance=100000;
   for (int j=0;j<PLAYERS;j++) {
     const Actor *p=&game.actors[j];
     if (!p->active || p->hp<=0) continue;
@@ -700,6 +788,7 @@ static void perceive(Actor *a,float dt) {
     bool in_view=d<near && (d<1.5f || dx*sinf(a->yaw)+dz*cosf(a->yaw)>d*.574f);
     float radius=p->noise>0 ? (p->weapon==1?190:p->weapon==2?95:140) :
       p->speed>.8f && fabsf(p->vy)<.2f ? ((p->input.buttons&SPRINT)?18:7) : 0;
+    if(a->alert_time>0)radius*=1.15f;
     bool clear=false;
     if (in_view || d<radius) clear=visible(a->x,a->y,a->z,p->x,p->y-.5f,p->z);
     if (in_view && clear) { seen=j;near=d; }
@@ -708,7 +797,7 @@ static void perceive(Actor *a,float dt) {
   a->enemy_visible=false;
   if (seen>=0) {
     const Actor *p=&game.actors[seen];
-    a->awareness=fminf(1,a->awareness+.1f/(near<35?.25f:.6f));
+    a->awareness=fminf(1,a->awareness+.1f/(a->alert_time>0?.18f:near<35?.25f:.6f));
     if (a->awareness>=1 || (a->alert_state==ENGAGED && a->target==seen)) {
       a->target=seen;a->alert_state=ENGAGED;a->memory=12;a->enemy_visible=true;
       a->known_x=p->x;a->known_z=p->z;a->known_y=p->y-.7f;
@@ -747,10 +836,10 @@ static void enemy_step(Actor *a,int i,float dt) {
         a->input.forward=dist>18?.32f:0;a->input.strafe=(i%2?1:-1)*.22f;
       }
       if (a->cooldown<=0 && a->aim>.95f && error<.12f && (maneuver>=1.8f || dist<12)) {
-        a->ammo=30;shoot(i);a->cooldown=1.5f+(i%3)*.35f;
+        a->ammo=30;combat_shoot(i);a->cooldown=1.5f+(i%3)*.35f;
       }
     } else {
-      if (a->alert_state==SUSPICIOUS && a->investigate_delay<=0) a->alert_state=SEARCHING;
+      if (a->alert_state==SUSPICIOUS && a->investigate_delay<=0 && error<.2f) a->alert_state=SEARCHING;
       if (a->alert_state==SEARCHING && dist>2 && error<.65f) a->input.forward=.42f;
       if (dist<=2) a->yaw+=sinf(game.time*1.3f+i)*dt*.55f;
     }
@@ -772,6 +861,8 @@ static void enemy_step(Actor *a,int i,float dt) {
   }
 }
 unsigned actor_visual_frame(const Actor *a) {
+  if(a->hp<=0)return POSE_DIE+(unsigned)clampf(a->death_time/1.1f*7,0,7);
+  if(a->hit>0)return POSE_HIT+(unsigned)clampf((.36f-a->hit)/.36f*3,0,2);
   if (a->shot_anim > 0) return POSE_FIRE + (a->shot_anim < .11f);
   if (a->speed > .15f)
     return (a->aim > .5f ? POSE_AIM_WALK : POSE_WALK) +
@@ -781,9 +872,12 @@ unsigned actor_visual_frame(const Actor *a) {
   return POSE_IDLE;
 }
 void game_animate(float dt) {
+  for(int i=0;i<IMPACTS;i++)if(game.impacts[i].serial)game.impacts[i].age=fminf(25.5f,game.impacts[i].age+dt);
   for (int i=0;i<ACTORS;i++) {
     Actor *a=&game.actors[i];
-    if (!a->active || a->hp <= 0) continue;
+    if (!a->active) continue;
+    a->hit=fmaxf(0,a->hit-dt);
+    if(a->hp<=0){a->death_time=fminf(1.1f,a->death_time+dt);a->speed=0;continue;}
     a->stride = fmodf(a->stride + a->speed * dt * .65f,1);
     a->aim = clampf(a->aim + (a->aiming ? 3.5f : -2.5f)*dt,0,1);
     a->shot_anim = fmaxf(0,a->shot_anim-dt);
@@ -798,18 +892,12 @@ void game_step(float dt) {
       continue;
     a->flash = fmaxf(0, a->flash - dt);
     a->noise=fmaxf(0,a->noise-dt);
-    a->hit = fmaxf(0, a->hit - dt);
+    a->alert_time=fmaxf(0,a->alert_time-dt);
     a->cooldown = fmaxf(0, a->cooldown - dt);
     a->recover = fmaxf(0, a->recover - dt);
     if (a->hp <= 0) {
-      a->respawn -= dt;
-      if (a->respawn <= 0) {
-        if (i >= PLAYERS && game.objectives[(i - PLAYERS) / 3].done) {
-          a->active = 0;
-          continue;
-        }
-        actor_spawn(i);
-      }
+      a->speed=0;a->aiming=false;a->input=(Input){0};
+      if(i<PLAYERS) { a->respawn-=dt;if(a->respawn<=0)actor_spawn(i); }
       continue;
     }
     if (i >= PLAYERS) {
@@ -828,7 +916,7 @@ void game_step(float dt) {
         a->reload <= 0)
       a->reload = weapons[a->weapon].reload;
     if (a->input.buttons & FIRE)
-      shoot(i);
+      combat_shoot(i);
     movement(a, dt);
     if (i < PLAYERS && a->recover == 0)
       a->hp = fminf(kits[a->kit].health, a->hp + dt * kits[a->kit].regen);

@@ -5,18 +5,19 @@
 #include <stdlib.h>
 #include <string.h>
 #define HEADER 24
-#define SNAP (HEADER + ACTORS * 40 + OBJECTIVES * 16)
-enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5 };
+#define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16)
+enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6 };
 typedef struct {
   FFAddress addr;
   uint32_t token, seq;
-  double seen;
+  double seen,impact_sent;
+  uint32_t impact_serial;
   int used, have_seq;
 } Peer;
 struct Net {
   FFUdp *socket;
   int server, id, loadout;
-  uint32_t token, seq, last_snapshot;
+  uint32_t token, seq, last_snapshot,last_impact;
   bool have_snapshot, ended;
   FFAddress remote;
   Peer peers[PLAYERS];
@@ -47,7 +48,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN5", 4);
+  memcpy(p, "FFN6", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -96,10 +97,11 @@ Net *net_client(const char *host, int port) {
   snprintf(n->status, sizeof n->status, "VERBINDE %s:%d", host, port);
   return n;
 }
-void net_loadout(Net *n, int weapon, int kit) {
+void net_loadout(Net *n, int weapon, int kit, int face) {
   if (n)
-    n->loadout = (weapon & 3) | ((kit & 3) << 2);
+    n->loadout = (weapon & 3) | ((kit & 3) << 2) | ((face&15)<<4);
 }
+void net_face(Net *n,int face){if(n)n->loadout=(n->loadout&15)|((face&15)<<4);}
 void net_close(Net *n) {
   if (n) {
     uint8_t packet[HEADER];
@@ -134,7 +136,7 @@ const char *net_status(Net *n) {
   return n ? n->status : "OFFLINE / LOKALE MISSION";
 }
 static void pack_snapshot(uint8_t *p) {
-  for (int i = 0; i < ACTORS; i++, p += 40) {
+  for (int i = 0; i < ACTORS; i++, p += 44) {
     Actor *a = &game.actors[i];
     fixed(p, a->x, 100);
     fixed(p + 4, a->z, 100);
@@ -151,6 +153,9 @@ static void pack_snapshot(uint8_t *p) {
                     ((a->shot_anim > 0 ? 1u : 0u) << 17) |
                     ((uint32_t)(clampf(a->aim,0,1)*63) << 18) |
                     ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
+    put(p+40,(uint32_t)(clampf(a->death_time,0,1.1f)*1000) |
+        ((uint32_t)(clampf(a->hit,0,.36f)*1000)<<11) | ((uint32_t)(a->face&15)<<20) |
+        ((uint32_t)(a->wounds&7)<<24));
     put(p + 28, (uint32_t)a->kills);
     put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19));
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
@@ -165,7 +170,7 @@ static void pack_snapshot(uint8_t *p) {
   }
 }
 static void unpack_snapshot(const uint8_t *p) {
-  for (int i = 0; i < ACTORS; i++, p += 40) {
+  for (int i = 0; i < ACTORS; i++, p += 44) {
     Actor *a = &game.actors[i];
     a->x = unfixed(p, 100);
     a->z = unfixed(p + 4, 100);
@@ -191,6 +196,9 @@ static void unpack_snapshot(const uint8_t *p) {
     a->hit = (b & (1 << 10)) ? .2f : 0;
     uint32_t speech=get(p+36);
     a->voice=speech&7;a->voice_serial=(speech>>3)&65535u;a->alert_state=(speech>>19)&3;
+    uint32_t animation=get(p+40);
+    a->death_time=(animation&2047)*.001f;a->hit=((animation>>11)&511)*.001f;
+    a->face=(animation>>20)&15;a->wounds=(animation>>24)&7;
     a->kills = (int)get(p + 28);
     b = get(p + 32);
     a->reload = (b & 65535) * .001f;
@@ -207,6 +215,36 @@ static void unpack_snapshot(const uint8_t *p) {
       game.won = 0;
   }
 }
+static void send_impacts(Net *n,int id) {
+  if(!game.impact_serial)return;
+  Peer *peer=&n->peers[id];
+  if(peer->impact_serial==game.impact_serial && now()-peer->impact_sent<1)return;
+  peer->impact_serial=game.impact_serial;peer->impact_sent=now();
+  uint8_t packet[HEADER+IMPACTS*20];int count=0;
+  header(packet,IMPACT_STATE,id,++n->seq,n->peers[id].token);
+  for(int i=0;i<IMPACTS;i++) {
+    const Impact *hit=&game.impacts[i];if(!hit->serial)continue;
+    uint8_t *p=packet+HEADER+count++*20;
+    fixed(p,hit->x,1000);fixed(p+4,hit->y,1000);fixed(p+8,hit->z,1000);
+    put(p+12,((uint32_t)(int32_t)roundf(hit->nx*127)&255) |
+        (((uint32_t)(int32_t)roundf(hit->ny*127)&255)<<8) |
+        (((uint32_t)(int32_t)roundf(hit->nz*127)&255)<<16) |
+        ((uint32_t)clampf(hit->age*10,0,255)<<24));
+    put(p+16,hit->serial);
+  }
+  packet[7]=(uint8_t)count;ff_udp_send(n->socket,packet,HEADER+count*20,n->peers[id].addr);
+}
+static void unpack_impacts(const uint8_t *p,int count) {
+  for(int i=0;i<count;i++,p+=20) {
+    uint32_t normal=get(p+12),serial=get(p+16);if(!serial)continue;
+    int nx=(int)(normal&255),ny=(int)((normal>>8)&255),nz=(int)((normal>>16)&255);
+    if(nx>127)nx-=256;
+    if(ny>127)ny-=256;
+    if(nz>127)nz-=256;
+    game.impacts[serial%IMPACTS]=(Impact){unfixed(p,1000),unfixed(p+4,1000),unfixed(p+8,1000),nx/127.f,ny/127.f,nz/127.f,serial,(normal>>24)*.1f};
+    if(!game.impact_serial || newer(serial,game.impact_serial))game.impact_serial=serial;
+  }
+}
 void net_poll(Net *n, Input input) {
   if (!n)
     return;
@@ -218,7 +256,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN5", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FFN6", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -234,8 +272,8 @@ void net_poll(Net *n, Input input) {
         continue;
       }
       if (type == HELLO && len == HEADER) {
-        int weapon = p[7] & 3, kit = (p[7] >> 2) & 3;
-        if (weapon >= WEAPON_COUNT || kit >= KIT_COUNT || (p[7] & 0xf0))
+        int weapon = p[7] & 3, kit = (p[7] >> 2) & 3,face=p[7]>>4;
+        if (weapon >= WEAPON_COUNT || kit >= KIT_COUNT || face>=FACE_COUNT)
           continue;
         int slot = -1;
         for (int i = 1; i < PLAYERS; i++)
@@ -262,7 +300,7 @@ void net_poll(Net *n, Input input) {
           *peer =
               (Peer){.addr = from, .token = token, .seen = now(), .used = 1};
           game.actors[slot].weapon = weapon;
-          game.actors[slot].kit = kit;
+          game.actors[slot].kit = kit;game.actors[slot].face=face;
           actor_spawn(slot);
           printf("PLAYER JOIN %d\n", slot);
           fflush(stdout);
@@ -272,6 +310,7 @@ void net_poll(Net *n, Input input) {
         header(reply, SNAPSHOT, slot, ++n->seq, token);
         pack_snapshot(reply + HEADER);
         ff_udp_send(n->socket, reply, (int)(sizeof reply), from);
+        send_impacts(n,slot);
       } else if (type == COMMAND && len == HEADER + 20 && id > 0 &&
                  id < PLAYERS && get(p + 16) == map.hash) {
         Peer *peer = &n->peers[id];
@@ -282,6 +321,7 @@ void net_poll(Net *n, Input input) {
         peer->have_seq = 1;
         peer->seen = now();
         Actor *a = &game.actors[id];
+        if(p[7]<FACE_COUNT)a->face=p[7];
         a->input = (Input){.yaw = remainderf(unfixed(p + 24, 10000), 2 * PI),
                            .pitch = clampf(unfixed(p + 28, 10000), -.9f, .9f),
                            .forward = clampf(unfixed(p + 32, 1000), -1, 1),
@@ -300,6 +340,10 @@ void net_poll(Net *n, Input input) {
         snprintf(n->status, sizeof n->status, "ABGELEHNT: %s",
                  get(p + 20) == 1 ? "ANDERE KARTE" : "SERVER VOLL");
         continue;
+      }
+      if(type==IMPACT_STATE && n->have_snapshot && p[7]<=IMPACTS &&
+         len==HEADER+p[7]*20 && get(p+16)==map.hash && (!n->last_impact || newer(seq,n->last_impact))) {
+        n->last_impact=seq;unpack_impacts(p+HEADER,p[7]);continue;
       }
       if (type != SNAPSHOT || len != SNAP || p[7] >= MISSION_COUNT || id < 1 ||
           id >= PLAYERS || get(p + 16) != map.hash ||
@@ -349,6 +393,7 @@ void net_poll(Net *n, Input input) {
       command[7] = (uint8_t)n->loadout;
     int size = HEADER;
     if (n->id >= 0) {
+      command[7]=(uint8_t)(n->loadout>>4);
       fixed(command + 24, input.yaw, 10000);
       fixed(command + 28, input.pitch, 10000);
       fixed(command + 32, input.forward, 1000);
@@ -379,6 +424,7 @@ void net_tick(Net *n, float dt) {
     header(p, SNAPSHOT, i, ++n->seq, peer->token);
     pack_snapshot(p + HEADER);
     ff_udp_send(n->socket, p, (int)(sizeof p), peer->addr);
+    send_impacts(n,i);
   }
 }
 int net_self_test(void) {
@@ -391,6 +437,7 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
+  game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
   game.actors[PLAYERS].voice=7;game.actors[PLAYERS].voice_serial=65535;
   game.actors[PLAYERS].alert_state=SEARCHING;
   game.actors[PLAYERS].speed = 1.6f;
@@ -402,7 +449,9 @@ int net_self_test(void) {
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
-  int fail = game.actors[PLAYERS].voice!=7 ||
+  int fail = fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
+             fabsf(game.actors[PLAYERS].hit-.23f)>.002f || game.actors[PLAYERS].face!=15 ||
+             game.actors[PLAYERS].voice!=7 ||
              game.actors[PLAYERS].voice_serial!=65535 ||
              game.actors[PLAYERS].alert_state!=SEARCHING || fabsf(game.actors[PLAYERS].x - before.actors[PLAYERS].x) > .011f ||
              game.actors[PLAYERS].ammo != before.actors[PLAYERS].ammo ||

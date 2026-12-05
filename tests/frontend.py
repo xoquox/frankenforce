@@ -15,8 +15,9 @@ def run():
         assert 'UI TEST PASS' in output,output
         r=json.loads((folder/'single.json').read_text());assert r['ui_test_stage']==13 and not r['session_active'],r
         assert 'width=1280' in config.read_text()
+        config.write_text(config.read_text().replace('face=0','face=15'))
         execute(['--menu','--frames','2','--report',str(folder/'reload.json')])
-        r=json.loads((folder/'reload.json').read_text());assert (r['width'],r['height'])==(1280,720) and r['tick']==0,r
+        r=json.loads((folder/'reload.json').read_text());assert (r['width'],r['height'])==(1280,720) and r['tick']==0 and r['face']==15,r
         config.write_text('width=1\nheight=-1\nsensitivity=nan\n')
         execute(['--menu','--frames','1','--report',str(folder/'invalid.json')])
         r=json.loads((folder/'invalid.json').read_text());assert (r['width'],r['height'])==(960,540),r

@@ -5,7 +5,8 @@ from PIL import Image
 
 TAU=math.tau
 DIRS=8
-FRAMES=23
+FRAMES=34
+FACE_COUNT=16
 CAMO=((91,100,66),(65,76,51),(113,115,78),(57,66,47))
 
 
@@ -95,10 +96,10 @@ def knee(hip,ankle):
     return a+axis*along+bend*math.sqrt(max(0,.47**2-along**2))
 
 
-def soldier_mesh(frame):
+def soldier_mesh(frame,weapon=0,kit=0,face=0,include_head=True):
     mesh=Mesh();walking=1<=frame<=16
     phase=((frame-1)%8)/8*TAU if walking else 0
-    aim=1 if 9<=frame<=16 or frame>=20 else (frame-16)/4 if 17<=frame<=19 else 0
+    aim=1 if 9<=frame<=16 or 20<=frame<=22 else (frame-16)/4 if 17<=frame<=19 else 0
     recoil=.045 if frame==22 else 0
     bob=.014*math.cos(phase*2) if walking else 0
     sway=.012*math.sin(phase) if walking else 0
@@ -118,18 +119,19 @@ def soldier_mesh(frame):
     for side in (-1,1):
         mesh.ball((side*.14,1.10+bob,.16),(.065,.085,.045),(96,100,66),rings=3)
         mesh.beam((side*.13,1.40+bob,.13),(side*.15,1.13+bob,.17),.018,(117,116,79),sides=4)
-    mesh.ball((0,1.29+bob,-.15),(.165,.20,.11),(81,87,59),rings=4)
-    mesh.beam((0,1.44+bob,0),(0,1.58+bob,0),.065,(153,132,94))
-    mesh.ball((.012*aim,1.64+bob-recoil*.25,.015),(.096,.132,.102),(169,148,108),sides=12,rings=7)
-    # Nose, shaded eye line, chin and a modest helmet brim establish direction.
-    mesh.ball((.01,1.66+bob,.115),(.025,.037,.04),(165,141,102),sides=6,rings=3)
-    for side in (-1,1):mesh.ball((side*.042,1.69+bob,.102),(.015,.008,.012),(49,49,37),sides=6,rings=3)
-    mesh.ball((0,1.755+bob,0),(.122,.088,.12),(86,94,62),sides=12,rings=5,camo=True)
-    mesh.ball((0,1.713+bob,.018),(.132,.012,.132),(57,66,44),sides=10,rings=3)
-    for side in (-1,1):
-        mesh.ball((side*.095,1.645+bob,.005),(.022,.04,.019),(147,126,91),sides=8,rings=4)
-        mesh.beam((side*.096,1.70+bob,.02),(side*.071,1.55+bob,.065),.008,(48,54,39),sides=4)
-    mesh.ball((.012,1.575+bob,.095),(.048,.014,.014),(123,104,75),sides=8,rings=3)
+    if kit==1:
+        mesh.ball((0,1.25+bob,.11),(.235,.245,.09),(49,59,46),rings=4)
+        mesh.ball((0,1.25+bob,-.11),(.225,.25,.085),(49,59,46),rings=4)
+        for side in (-1,1):mesh.ball((side*.22,1.40+bob,0),(.07,.08,.14),(67,75,54),rings=3)
+    else:
+        mesh.ball((0,1.29+bob,-.15),(.165,.20,.11),(81,87,59),rings=4)
+    if kit==2:
+        mesh.ball((-.24,1.08+bob,-.10),(.10,.14,.08),(177,176,151),rings=4)
+        mesh.ball((-.12,1.12+bob,.19),(.072,.095,.045),(184,182,156),rings=4)
+        for side in (-1,1):
+            mesh.beam((side*.035,1.28+bob,.19),(side*.035,1.36+bob,.19),.022,(194,191,167),sides=8)
+    if include_head:
+        mesh.faces.extend(face_mesh(face,bob,aim,recoil).faces)
     def pose(low,high):return tuple(low[i]*(1-aim)+high[i]*aim+(bob if i==1 else 0)-(recoil if i==2 else 0) for i in range(3))
     grip=pose((.16,1.09,.12),(.15,1.34,.10));support=pose((.10,1.055,.33),(.12,1.425,.34))
     elbows=[pose((-.27,1.10,.06),(-.20,1.18,.10)),pose((.30,1.10,-.04),(.32,1.26,-.04))]
@@ -140,7 +142,17 @@ def soldier_mesh(frame):
         mesh.beam(elbow,hand,.062,CAMO[0],camo=True,end_radius=.04)
         mesh.ball(hand,(.044,.045,.045),(163,142,101),rings=3)
     butt=pose((.17,1.17,-.07),(.18,1.46,-.07));front=pose((.08,1.01,.50),(.10,1.45,.52));muzzle=pose((.05,.97,.72),(.07,1.45,.75))
-    mesh.beam(butt,front,.033,(41,46,39),sides=6)
+    if weapon==1:
+        butt=tuple(vector(butt)+vector((0,-.015,-.07)))
+        muzzle=tuple(vector(muzzle)+vector((0,0,.24)))
+        mesh.beam(butt,front,.042,(83,88,58),sides=6)
+        scope=vector(front)*.35+vector(butt)*.65+vector((0,.085,0))
+        mesh.beam(scope+vector((0,0,-.10)),scope+vector((0,0,.16)),.033,(32,37,33),sides=8)
+    elif weapon==2:
+        muzzle=tuple(vector(front)+vector((0,.012,.09)))
+        mesh.beam(butt,front,.027,(41,46,39),sides=6)
+        mesh.beam(vector(grip)+vector((0,-.02,.08)),vector(grip)+vector((0,-.18,.08)),.025,(30,35,31),sides=4)
+    else:mesh.beam(butt,front,.033,(41,46,39),sides=6)
     mesh.beam(front,muzzle,.012,(30,35,31),sides=6)
     mesh.beam(grip,tuple(grip[i]+(0,-.12,.01)[i] for i in range(3)),.024,(36,41,34),sides=4)
     if frame==21:
@@ -148,4 +160,60 @@ def soldier_mesh(frame):
         for side in (-1,1):
             mesh.polygon([center+(-.025,-.025,0),center+(.025,.025,0),center+(side*.11,0,.035)],(255,202,75))
             mesh.polygon([center+(0,-.09,.02),center+(.025,.025,0),center+(-.025,.025,0)],(255,232,140))
+    if 23<=frame<=25:
+        angle=(.08,.14,.04)[frame-23]
+        transformed=[]
+        for points,color in mesh.faces:
+            transformed.append((tuple(vector((p[0]+math.sin(angle)*(p[1]-.8),p[1],p[2]-.06)) for p in points),color))
+        mesh.faces=transformed
+    if frame>=26:
+        t=(frame-26)/7;angle=t*math.pi/2
+        transformed=[]
+        for points,color in mesh.faces:
+            transformed.append((tuple(vector((p[0],p[1]*math.cos(angle)-(p[2] if p[2]<=.20 else .20+(p[2]-.20)*(1-.95*t))*math.sin(angle),p[1]*math.sin(angle)+(p[2] if p[2]<=.20 else .20+(p[2]-.20)*(1-.95*t))*math.cos(angle)-.8*t)) for p in points),color))
+        floor=min(p[1] for points,_ in transformed for p in points)
+        mesh.faces=[(tuple(p+vector((0,.035-floor,0)) for p in points),color) for points,color in transformed]
+    return mesh
+
+
+# skin, hair, jaw width, eye spacing, nose width, brow weight, female, hair style
+FACES=(
+ ((190,153,119),(49,35,25),1.04,1.00,1.0,1.0,False,0),
+ ((122,83,60),(30,24,21),1.10,1.05,1.1,1.2,False,1),
+ ((218,180,145),(132,89,47),.95,.94,.85,.85,False,2),
+ ((157,111,78),(36,29,25),1.00,1.08,1.18,1.0,False,3),
+ ((96,65,49),(25,23,22),1.08,.95,1.08,.9,False,0),
+ ((201,161,119),(59,43,29),.98,1.08,.9,1.1,False,1),
+ ((177,132,95),(101,66,34),1.12,1.02,1.04,.8,False,2),
+ ((230,192,161),(72,56,43),1.0,.90,.96,1.3,False,3),
+ ((214,171,139),(42,31,26),.88,1.04,.82,.6,True,1),
+ ((132,89,65),(28,24,22),.93,1.12,1.0,.65,True,2),
+ ((232,195,160),(142,102,56),.90,.96,.80,.6,True,3),
+ ((174,125,89),(37,28,24),.94,1.08,.90,.7,True,0),
+ ((103,69,52),(25,23,22),.91,1.03,1.04,.65,True,1),
+ ((204,162,117),(56,36,24),.86,.98,.85,.7,True,2),
+ ((188,143,107),(111,64,35),.95,1.10,.88,.6,True,3),
+ ((225,185,158),(64,52,43),.89,.94,.82,.65,True,0))
+
+
+def face_mesh(face,bob=0,aim=0,recoil=0):
+    skin,hair,jaw,eyes,nose,brow,female,style=FACES[face%FACE_COUNT]
+    mesh=Mesh();dark=tuple(int(c*.65) for c in skin)
+    mesh.beam((0,1.44+bob,0),(0,1.58+bob,0),.059 if female else .065,skin)
+    mesh.ball((.012*aim,1.64+bob-recoil*.25,.015),(.096*jaw,.132,.102),skin,sides=12,rings=7)
+    mesh.ball((0,1.58+bob,.025),(.082*jaw,.056,.084),skin,sides=12,rings=4)
+    mesh.ball((.005,1.66+bob,.113),(.025*nose,.034 if female else .039,.035*nose),skin,sides=8,rings=4)
+    for side in (-1,1):
+        x=side*.042*eyes
+        mesh.ball((x,1.683+bob,.107),(.019,.007 if female else .006,.010),(198,190,163),sides=8,rings=3)
+        mesh.ball((x,1.684+bob,.116),(.007,.006,.003),(36,37,30),sides=6,rings=3)
+        mesh.beam((x-.017,1.706+bob,.101),(x+.017,1.708+bob,.101),.004*brow,hair,sides=4)
+        mesh.ball((side*.095*jaw,1.645+bob,.005),(.020,.036,.019),skin,sides=8,rings=4)
+        mesh.beam((side*.096,1.70+bob,.02),(side*.071,1.55+bob,.065),.007,(48,54,39),sides=4)
+        if female or style==2:mesh.ball((side*.085,1.64+bob,-.052),(.024,.088,.055),hair,sides=8,rings=5)
+    mesh.ball((.006,1.588+bob,.105),(.036 if female else .043,.006 if female else .005,.005),dark,sides=8,rings=3)
+    if not female and style==3:mesh.ball((0,1.565+bob,.07),(.065,.032,.03),hair,sides=10,rings=4)
+    if style==1:mesh.ball((0,1.60+bob,-.10),(.065,.066,.055),hair,sides=10,rings=4)
+    mesh.ball((0,1.755+bob,0),(.122,.088,.12),(86,94,62),sides=12,rings=5,camo=True)
+    mesh.ball((0,1.713+bob,.018),(.132,.012,.132),(57,66,44),sides=10,rings=3)
     return mesh

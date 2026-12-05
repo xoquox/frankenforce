@@ -264,7 +264,8 @@ static void make_sprites(void) {
 static void sprite(View *v, const uint32_t *src, int sw, int sh,
                    uint8_t (*bounds)[2], float x, float base, float z,
                    float width, float height, const Actor *cam, float yaw,
-                   float pitch) {
+                   float pitch,const Visual *indexed,const Visual *head,int head_shift,int face) {
+  const uint32_t *colors=visual_colors(face),*head_colors=visual_colors(-1);
   float dx = x - cam->x, dz = z - cam->z,
         dist = dx * sinf(yaw) + dz * cosf(yaw);
   if (dist < .7f || dist > v->draw_distance)
@@ -317,7 +318,11 @@ static void sprite(View *v, const uint32_t *src, int sw, int sh,
       if (v->depth[i] >= inverse)
         continue;
       int tx = texture_x[sx];
-      uint32_t c = src[ty * sw + tx];
+      uint32_t c = indexed?visual_texel(indexed,(unsigned)(ty*sw+tx),colors):src[ty*sw+tx];
+      int hx=tx-sw/2+16,hy=ty-head_shift;
+      if(head && hx>=0 && hx<32 && hy>=0 && hy<40) {
+        uint32_t h=visual_texel(head,(unsigned)(hy*32+hx),head_colors);if(h)c=h;
+      }
       if (c) {
         v->pixels[i] = fogged(c, fog_weight);
         v->depth[i] = inverse;
@@ -913,6 +918,34 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
     }
   }
 }
+/* Small oriented chips on the hit surface, sharing the world's depth buffer. */
+static void impact_marks(View *v,const Actor *cam,float yaw,float pitch) {
+  float sy=sinf(yaw),cy=cosf(yaw),hor=v->h*.5f+tanf(pitch)*v->focal;
+  Building stamp={.variant=VEHICLE<<16};Face paint={.shade=1};
+  for(int i=0;i<IMPACTS;i++) {
+    const Impact *hit=&game.impacts[i];if(!hit->serial)continue;
+    float dx=hit->x-cam->x,dz=hit->z-cam->z,forward=dx*sy+dz*cy;
+    if(forward<.4f || forward>fminf(v->draw_distance,180*v->zoom))continue;
+    float length=sqrtf(hit->nx*hit->nx+hit->nz*hit->nz);
+    float ux=length>.01f?hit->nz/length:1,uy=0,uz=length>.01f?-hit->nx/length:0;
+    float vx=hit->ny*uz,vy=hit->nz*ux-hit->nx*uz,vz=-hit->ny*ux;
+    for(int layer=0;layer<2;layer++) {
+      float radius=layer?.026f:.065f,offset=.018f+layer*.002f;
+      paint.material=0x01000000u|(layer?0x24241fu:0x9b9683u);
+      ScreenVertex screen[8];bool clipped=false;
+      for(int k=0;k<8;k++) {
+        float angle=k*2*PI/8,r=radius*(k%2?.78f:1);
+        float x=hit->x+hit->nx*offset+(ux*cosf(angle)+vx*sinf(angle))*r-cam->x;
+        float y=hit->y+hit->ny*offset+(uy*cosf(angle)+vy*sinf(angle))*r;
+        float z=hit->z+hit->nz*offset+(uz*cosf(angle)+vz*sinf(angle))*r-cam->z;
+        float depth=x*sy+z*cy;if(depth<.2f){clipped=true;break;}
+        screen[k]=(ScreenVertex){v->w*.5f+(-x*cy+z*sy)*v->focal/depth,
+          hor+(cam->y-y)*v->focal/depth,1/depth,0,0};
+      }
+      if(!clipped)for(int k=1;k<7;k++)triangle(v,screen[0],screen[k],screen[k+1],&stamp,&paint,0);
+    }
+  }
+}
 static void disc(View *v, int cx, int cy, int radius, uint32_t c) {
   for (int y = -radius; y <= radius; y++)
     for (int x = -radius; x <= radius; x++)
@@ -1111,6 +1144,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   now = ff_perf_counter();
   v->terrain_ms += clear_ms + (now - phase) * ms;
   phase = now;
+  impact_marks(v,&cam,yaw,pitch);
   sprite_occlusion(v);
   float syaw = sinf(yaw), cyaw = cosf(yaw),
         cone = (v->w * .5f - world_left(v)) / v->focal;
@@ -1132,7 +1166,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
       if (!p->garden && d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 25) {
         sprite(v, forest_sprite[(x * 7 + z) % 3], 128, 96,
                forest_bounds[(x * 7 + z) % 3], wx, p->low, wz, 38,
-               p->high - p->low, &cam, yaw, pitch);
+               p->high - p->low, &cam, yaw, pitch,NULL,NULL,0,-1);
         continue;
       }
       for (uint32_t i = p->first; i < p->first + p->count; i++) {
@@ -1144,18 +1178,20 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
         sprite(v, shrub ? shrub_sprite[variant] : tree_sprite[variant], 64, 64,
                shrub ? shrub_bounds[variant] : tree_bounds[variant],
                t->x, map.tree_ground[i], t->z,
-               t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch);
+               t->size * (shrub ? 1.6f : .8f), t->size, &cam, yaw, pitch,NULL,NULL,0,-1);
       }
     }
   for (int i = 0; i < ACTORS; i++) {
     Actor *b = &game.actors[i];
-    if (i == player || !b->active || b->hp <= 0)
+    if (i == player || !b->active)
       continue;
     unsigned dir=actor_view_direction(b,cam.x,cam.z);
     unsigned frame = actor_visual_frame(b);
     const Visual *image = visual_soldier((unsigned)dir, frame);
     sprite(v, image->pixels, image->w, image->h, NULL, b->x, b->y - 1.77f,
-           b->z, 2.08f*100/112, 2.08f, &cam, yaw, pitch);
+           b->z, 2.08f*image->w/112, 2.08f, &cam, yaw, pitch,image,
+           frame<POSE_HIT?visual_head((unsigned)b->face,dir):NULL,
+           b->speed>.15f?(int)roundf(-.014f*cosf(b->stride*4*PI)*112/2.08f):0,b->face);
   }
   uint32_t flag[16 * 48];
   for (int k = 0; k < OBJECTIVES; k++) {
@@ -1167,7 +1203,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
                                ? (o->done ? 0xff55b694 : 0xffe5b653)
                                : 0;
     sprite(v, flag, 16, 48, NULL, o->x, ground_at(o->x, o->z), o->z, 1.8f, 5.4f,
-           &cam, yaw, pitch);
+           &cam, yaw, pitch,NULL,NULL,0,-1);
     float dx = o->x - cam.x, dz = o->z - cam.z,
           d = dx * sinf(yaw) + dz * cosf(yaw);
     if (d > 1) {

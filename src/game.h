@@ -11,7 +11,9 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 5
+#define PROTOCOL 6
+#define FACE_COUNT 16
+#define IMPACTS 64
 #define MISSION_COUNT 3
 #define WEAPON_COUNT 3
 #define KIT_COUNT 3
@@ -112,7 +114,8 @@ typedef struct {
   bool aiming;
   unsigned patrol_point;
   float awareness, memory, known_x, known_z, known_y, sense_wait, noise;
-  float voice_wait, investigate_delay;
+  float voice_wait, investigate_delay, alert_time, death_time;
+  int wounds, face;
   int target, alert_state, voice;
   unsigned voice_serial;
   bool enemy_visible;
@@ -121,7 +124,7 @@ typedef struct {
   Input input;
 } Actor;
 enum { POSE_IDLE, POSE_WALK, POSE_AIM_WALK=9, POSE_RAISE=17,
-       POSE_AIM=20, POSE_FIRE=21, SOLDIER_FRAMES=23 };
+       POSE_AIM=20, POSE_FIRE=21, POSE_HIT=23, POSE_DIE=26, SOLDIER_FRAMES=34 };
 enum { GUARD, SUSPICIOUS, SEARCHING, ENGAGED };
 unsigned actor_view_direction(const Actor *a,float x,float z);
 unsigned actor_visual_frame(const Actor *a);
@@ -130,8 +133,12 @@ typedef struct {
   float x, z, progress;
   int done;
 } Objective;
+enum { HIT_NONE, HIT_HEAD, HIT_TORSO, HIT_ARM, HIT_LEG };
+typedef struct { float x,y,z,nx,ny,nz; uint32_t serial; float age; } Impact;
 typedef struct {
   Actor actors[ACTORS];
+  Impact impacts[IMPACTS];
+  uint32_t impact_serial;
   Objective objectives[OBJECTIVES];
   float time;
   uint32_t tick;
@@ -173,12 +180,15 @@ void game_init(void);
 void game_init_mission(int mission);
 void actor_spawn(int id);
 void game_step(float dt);
+void combat_shoot(int id);
+int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,float dz,float *distance);
+void net_face(Net *net,int face);
 bool visible(float x, float y, float z, float tx, float ty, float tz);
 void free_spot(float *x, float *z);
 Net *net_server(int port);
 Net *net_client(const char *host, int port);
 void net_close(Net *net);
-void net_loadout(Net *net, int weapon, int kit);
+void net_loadout(Net *net, int weapon, int kit, int face);
 void net_poll(Net *net, Input input);
 void net_tick(Net *net, float dt);
 int net_id(Net *net);

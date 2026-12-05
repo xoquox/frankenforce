@@ -1,7 +1,7 @@
 # Plattformen und Builds
 
 Frankenforce verwendet eine SDL-1.2-Anbindung für Software-Fenster, Eingaben und
-Pixel-Ausgabe. Der C99-Spielkern, das Kartenformat und das UDP-Protokoll FFN5 sind
+Pixel-Ausgabe. Der C99-Spielkern, das Kartenformat und das UDP-Protokoll FFN6 sind
 plattformübergreifend. Geodaten werden auf einem Importrechner aufbereitet; Python
 und GIS-Bibliotheken sind keine Laufzeitabhängigkeiten des Spiels.
 Vorbereitete Sprite-Grafiken liegen unter `assets/visuals.ffz`; die Laufzeit

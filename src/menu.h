@@ -4,7 +4,7 @@
 typedef struct {
   int profile, width, height, fullscreen, invert;
   float sensitivity;
-  int sound_volume, music_volume, voice_volume, midi_output;
+  int sound_volume, music_volume, voice_volume, midi_output, face;
 } Settings;
 typedef enum {
   UI_CLOSED,
@@ -17,7 +17,8 @@ typedef enum {
   UI_LEAVE,
   UI_QUIT_CONFIRM,
   UI_CONNECTING,
-  UI_AUDIO
+  UI_AUDIO,
+  UI_FACE
 } UiPage;
 typedef enum { MODE_SINGLE, MODE_HOST, MODE_JOIN } SessionMode;
 typedef enum {

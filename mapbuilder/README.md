@@ -61,10 +61,13 @@ nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
 ```
 
 Pillow and numpy are development dependencies. The tool writes `assets/visuals.ffz`:
-three 384×384 illustrated weapon views and 23 poses in eight directions for the
-100×112 soldier sprites. The same articulated model supplies every soldier pose.
+three 384×384 illustrated weapon views and 34 poses in eight directions for the
+100×112 soldier sprites and wider 128×112 death poses. It also prepares sixteen
+directional heads, sixteen portraits and eight-frame previews for every weapon/kit
+combination. FFART003 uses one shared indexed palette for these sprites; the
+three first-person weapon images retain RGBA pixels. The same articulated model supplies every soldier pose.
 The eight-frame walk cycles have consistent body scale and foot placement;
-raising, aiming and firing move the arms and rifle. No model is animated or
+raising, aiming, firing, hit reactions and falling move the figure and rifle. No model is animated or
 rasterized for actors at runtime. GIFs and a pose sheet under `assets/art/` show
 prepared animation examples. Normal C builds and game launchers do not run this tool.
 
