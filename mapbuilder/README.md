@@ -64,11 +64,14 @@ Pillow and numpy are development dependencies. The tool writes `assets/visuals.f
 three 384×384 illustrated weapon views and 34 poses in eight directions for the
 100×112 soldier sprites and wider 128×112 death poses. It also prepares sixteen
 directional heads, sixteen portraits and eight-frame previews for every weapon/kit
-combination. FFART003 uses one shared indexed palette for these sprites; the
+combination. FFART004 uses one shared indexed palette for these sprites; the
 three first-person weapon images retain RGBA pixels. The same articulated model supplies every soldier pose.
 The eight-frame walk cycles have consistent body scale and foot placement;
-raising, aiming, firing, hit reactions and falling move the figure and rifle. No model is animated or
-rasterized for actors at runtime. GIFs and a pose sheet under `assets/art/` show
+raising, aiming, firing, hit reactions and falling move the figure and rifle.
+The eight falling poses additionally supply compact fixed CPU surfaces, with
+1,100 triangles per pose, prepared from the same model at reduced detail. Their
+position and yaw are map-relative, independent of the viewing camera. Living actors use finished sprite images at runtime. Falling bodies use the
+prepared fixed surface poses, rasterized on the CPU without skeletal animation. GIFs and a pose sheet under `assets/art/` show
 prepared animation examples. Normal C builds and game launchers do not run this tool.
 
 `parking.py` prepares sparse parked vehicles near houses and residential/service
@@ -101,3 +104,10 @@ uses FFmpeg to prepare eight short mono WAV excerpts and `voices.json` provenanc
 FFmpeg and raw Ogg recordings are development inputs only. Normal C builds and
 launchers do not run either command. Credits and changes are in
 [assets/audio/README.md](../assets/audio/README.md).
+
+`mapbuilder/gait.py` defines foot placement: during ground contact a boot moves
+backward relative to the advancing body, and the forward swing is raised.
+`python3 -m mapbuilder.footsteps fetch` explicitly acquires the pinned Kenney and
+TinyWorlds CC0 sound archives. `python3 -m mapbuilder.footsteps build` uses FFmpeg
+to prepare twelve surface clips and their provenance. Game builds and launchers
+only load the prepared WAV files.

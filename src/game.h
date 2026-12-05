@@ -171,6 +171,8 @@ static inline float clampf(float x, float lo, float hi) {
 }
 uint64_t game_ticks(void);
 float ground_at(float x, float z);
+enum { FOOT_GRASS, FOOT_STONE, FOOT_GRAVEL, FOOT_LEAVES, FOOT_SURFACES };
+int footstep_surface(float x,float z);
 float top_at(float x, float z);
 const Building *building_at(float x, float z, float *height);
 int cell_at(float x, float z);

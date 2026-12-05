@@ -9,6 +9,9 @@ typedef struct {
   uint8_t *indices;
   unsigned w,h;
 } Visual;
+typedef struct { float p[3][3],nx,ny,nz; uint32_t color; } CorpseFace;
+const CorpseFace *visual_corpse(unsigned frame,unsigned *count);
+uint32_t visual_skin_color(uint32_t color,int face);
 bool visuals_load(void);
 size_t visuals_bytes(void);
 const Visual *visual_weapon(unsigned weapon);

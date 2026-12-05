@@ -446,6 +446,24 @@ float ground_at(float x, float z) {
           (p[map.n] * (1 - u) + p[map.n + 1] * u) * v) *
          .01f;
 }
+int footstep_surface(float x,float z) {
+  int kind=map.kind[cell_at(x,z)];
+  int material=kind==1?FOOT_LEAVES:kind==3?FOOT_STONE:FOOT_GRASS;
+  if(!map.building_heads || x<0 || z<0 || x>=map.extent || z>=map.extent)return material;
+  int block=((int)z/32)*map.block_n+(int)x/32;
+  for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
+    const Building *b=&map.buildings[map.building_refs[ref].building];
+    unsigned style=BUILDING_STYLE(b);
+    if(!ground_surface(style) || b->point_count<3 || x<b->xmin || x>b->xmax || z<b->zmin || z>b->zmax)continue;
+    bool inside=false;
+    for(uint32_t i=0,j=b->point_count-1;i<b->point_count;j=i++) {
+      Point a=b->points[i],c=b->points[j];
+      if((a.z>z)!=(c.z>z) && x<(c.x-a.x)*(z-a.z)/(c.z-a.z)+a.x)inside=!inside;
+    }
+    if(inside)return style==GRAVEL?FOOT_GRAVEL:FOOT_STONE;
+  }
+  return material;
+}
 const Building *building_at(float x, float z, float *height) {
   if (!map.building_heads || x < 0 || z < 0 || x >= map.extent ||
       z >= map.extent)

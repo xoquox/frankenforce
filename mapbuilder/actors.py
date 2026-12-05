@@ -2,6 +2,7 @@
 import math
 import numpy as np
 from PIL import Image
+from .gait import ankle as foot_position
 
 TAU=math.tau
 DIRS=8
@@ -14,6 +15,7 @@ def vector(p):return np.array(p,dtype=float)
 
 
 class Mesh:
+    low_detail=False
     def __init__(self):self.faces=[]
     def polygon(self,points,color,center=None):
         if center is not None:
@@ -22,6 +24,7 @@ class Mesh:
         for k in range(1,len(points)-1):
             self.faces.append((tuple(map(vector,(points[0],points[k],points[k+1]))),color))
     def ball(self,center,radii,color,sides=8,rings=5,camo=False):
+        if self.low_detail:sides=min(sides,6);rings=min(rings,3)
         center=vector(center)
         for row in range(rings):
             for col in range(sides):
@@ -32,6 +35,7 @@ class Mesh:
                 tint=CAMO[((row//2)*3+col//2)%len(CAMO)] if camo else color
                 self.polygon(points,tint,center)
     def beam(self,a,b,radius,color,sides=8,camo=False,end_radius=None):
+        if self.low_detail:sides=min(sides,5)
         a,b=vector(a),vector(b);axis=b-a;axis/=np.linalg.norm(axis)
         across=np.cross(axis,(0,1,0) if abs(axis[1])<.9 else (0,0,1));across/=np.linalg.norm(across)
         other=np.cross(axis,across)
@@ -47,7 +51,7 @@ class Mesh:
                 tint=CAMO[(k//2+row*3)%len(CAMO)] if camo else color
                 self.polygon([rings[row][k],rings[row][(k+1)%sides],rings[row+1][(k+1)%sides],rings[row+1][k]],tint,center)
     def torso(self,bob,sway):
-        rings=[];sides=12
+        rings=[];sides=8 if self.low_detail else 12
         for y,rx,rz in ((.95,.17,.12),(1.08,.20,.14),(1.29,.245,.15),(1.40,.23,.135),(1.48,.085,.075)):
             rings.append([vector((sway+rx*math.sin(k*TAU/sides),y+bob,rz*math.cos(k*TAU/sides))) for k in range(sides)])
         for row in range(len(rings)-1):
@@ -106,7 +110,7 @@ def soldier_mesh(frame,weapon=0,kit=0,face=0,include_head=True):
     hip_height=.96+bob
     for side in (-1,1):
         stride=phase+(math.pi if side<0 else 0)
-        ankle=(side*.13,.105+max(0,math.sin(stride))*.08 if walking else .105,.23*math.cos(stride) if walking else side*.025)
+        ankle=foot_position(phase,side,walking)
         hip=(side*.13+sway,hip_height,0);joint=knee(hip,ankle)
         mesh.beam(hip,joint,.102,CAMO[0],camo=True,end_radius=.082)
         mesh.ball(joint,(.086,.08,.08),CAMO[1],rings=3)

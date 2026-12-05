@@ -1,8 +1,9 @@
-"""Offline preparation of original, articulated game sprites and loadout previews."""
+"""Offline preparation of original, articulated game sprites, fixed body poses and loadout previews."""
 import gzip,struct,math
+import numpy as np
 from pathlib import Path
 from PIL import Image
-from .actors import bake,soldier_mesh,face_mesh,DIRS,FRAMES,FACE_COUNT,vector
+from .actors import bake,soldier_mesh,face_mesh,DIRS,FRAMES,FACE_COUNT,vector,Mesh
 ROOT=Path(__file__).resolve().parents[1]
 
 def build():
@@ -31,7 +32,7 @@ def build():
     palette=sample.quantize(colors=255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
     colors=palette.getpalette()[:255*3];colors+= [0]*(768-len(colors));palette.putpalette(colors)
     rgba=[(0,0,0,0)]+[tuple(colors[i*3:i*3+3])+(255,) for i in range(255)]
-    data=bytearray(struct.pack('<8sI',b'FFART003',len(records)))
+    data=bytearray(struct.pack('<8sI',b'FFART004',len(records)))
     for r,g,b,a in rgba:data+=bytes((b,g,r,a))
     for i,image in enumerate(records):
         data+=struct.pack('<HH',*image.size)
@@ -39,7 +40,19 @@ def build():
         indexed=image.convert('RGB').quantize(palette=palette,dither=Image.Dither.NONE)
         indices=bytes((min(p,254)+1 if alpha>=128 else 0) for p,alpha in zip(indexed.tobytes(),image.getchannel('A').tobytes()))
         data+=indices
-    target=ROOT/'assets/visuals.ffz';staging=target.with_suffix('.tmp')
+    Mesh.low_detail=True
+    for frame in range(26,34):
+        faces=[]
+        for points,color in soldier_mesh(frame).faces:
+            a,b,c=points;normal=np.cross(b-a,c-a)
+            if float(normal@normal)<1e-12:continue
+            faces.append((points,color))
+        data+=struct.pack('<I',len(faces))
+        for points,color in faces:
+            data+=struct.pack('<9fI',*(float(c) for p in points for c in p),0xff000000|(color[0]<<16)|(color[1]<<8)|color[2])
+        print('Prepared fixed body pose',frame,len(faces),'triangles',flush=True)
+    Mesh.low_detail=False
+    target=ROOT/'assets/visuals.ffz' ;staging=target.with_suffix('.tmp')
     staging.write_bytes(gzip.compress(data,compresslevel=9,mtime=0));staging.replace(target)
     gallery=Image.new('RGB',(DIRS*128,FRAMES*112),(123,132,115))
     for frame in range(FRAMES):

@@ -1,0 +1,127 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "Trimmed, resampled to mono 22050 Hz, gently filtered, faded and level-balanced. Some variants use small playback-rate changes.",
+  "clips": [
+    {
+      "file": "step-grass-0.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_grass_000.ogg",
+      "source_file_sha256": "9d49497777405d78d7cf7f2888e28277f3a23192300cfd1d79d54876b20f479f",
+      "playback_rate": 1.0,
+      "sha256": "7f49d9372d8e63297d34ffec311a3f8047fa6a4eba6d8ca48bdba8e88802bacb"
+    },
+    {
+      "file": "step-grass-1.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_grass_001.ogg",
+      "source_file_sha256": "fb28781bd22b2eefdc14077f1adf5c94d7fe9c3a130194633b55f3e0d39d9f04",
+      "playback_rate": 1.0,
+      "sha256": "c8bb6cdc075b8d3d907a640153543cd36ecf362dca925f4d5dd59f5985bf0d6f"
+    },
+    {
+      "file": "step-grass-2.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_grass_002.ogg",
+      "source_file_sha256": "73a520139f5be716a403bfe9c80e0e94d1e61d8e9de04a354b336392164b53dc",
+      "playback_rate": 1.0,
+      "sha256": "a3eb06a3a19c58d8c4468b10e9128a5adcabff1406c55b33581daf6682a0cfb9"
+    },
+    {
+      "file": "step-stone-0.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_concrete_000.ogg",
+      "source_file_sha256": "d7267e183067757c92c169de2a379abea592cfca6b39bb2e8feea15221ad79fe",
+      "playback_rate": 1.0,
+      "sha256": "cd0b6beb247adccb30c866fd388f21d0253a381a8c0632f4be9277ad8579a517"
+    },
+    {
+      "file": "step-stone-1.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_concrete_001.ogg",
+      "source_file_sha256": "507a75eb19b897087855a3be3cf11a12d7fa37d143ad535eeebe0b8031c7325d",
+      "playback_rate": 1.0,
+      "sha256": "25675b624d9fbf03030ffb24820824798db5db1cfa5f3acbb037b9ef7a82be63"
+    },
+    {
+      "file": "step-stone-2.wav",
+      "author": "Kenney",
+      "source": "https://kenney.nl/assets/impact-sounds",
+      "source_archive_sha256": "029d734af1582474edf3a694d1b0cebc97c1c152f2f39fa34d4c2bafc5de77f8",
+      "source_file": "Audio/footstep_concrete_002.ogg",
+      "source_file_sha256": "b21fa546d74941196b25da8a20b7010abd8c05c4fcf93545d1f344e66a664e13",
+      "playback_rate": 1.0,
+      "sha256": "6b1243474ba72b3d18791a05f38920080aba557886fc4d588b2c6f1099619a48"
+    },
+    {
+      "file": "step-gravel-0.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "gravel.ogg",
+      "source_file_sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+      "playback_rate": 0.96,
+      "sha256": "5f6eacd79e18122cb4a1caf3e96fb2b0e9619e04856e40078727c0051b3e04b0"
+    },
+    {
+      "file": "step-gravel-1.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "gravel.ogg",
+      "source_file_sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+      "playback_rate": 1.0,
+      "sha256": "758bb599536daa4eb19748ec3d60a61b8b908baa9bcb944bd12a33a3d044cf48"
+    },
+    {
+      "file": "step-gravel-2.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "gravel.ogg",
+      "source_file_sha256": "34e6057ec1581b5cb8802e4942952b00b1dac235bfcb0ed8cff0ceb15a3ebbbf",
+      "playback_rate": 1.04,
+      "sha256": "b1995b30584053eb6fedd2b32e269009541ec305272d2514fb2720bb88046856"
+    },
+    {
+      "file": "step-leaves-0.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "leaves01.ogg",
+      "source_file_sha256": "93b3bbcd06380eec54335d1869924db6ff2cc6c1cb103502133d78484c5ca836",
+      "playback_rate": 1.0,
+      "sha256": "f9fcdcdb6141076774fc69c4b90e5e29b1c17000262da46b80b4449b94e6095b"
+    },
+    {
+      "file": "step-leaves-1.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "leaves02.ogg",
+      "source_file_sha256": "477c35bfd3f740915b24f93cb66364523217692d2749057f9b8be162eb8209f4",
+      "playback_rate": 1.0,
+      "sha256": "e11890bb9339250984e466c39b5f071def44ddd97326492582ac28fe16baff3d"
+    },
+    {
+      "file": "step-leaves-2.wav",
+      "author": "TinyWorlds",
+      "source": "https://opengameart.org/node/5701",
+      "source_archive_sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "source_file": "leaves01.ogg",
+      "source_file_sha256": "93b3bbcd06380eec54335d1869924db6ff2cc6c1cb103502133d78484c5ca836",
+      "playback_rate": 0.96,
+      "sha256": "a27d057eaf464ae460ba4a0af4035608bd4403da7c95bfdd47b1dff6a0afb80a"
+    }
+  ]
+}

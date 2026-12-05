@@ -6,8 +6,8 @@ MIDI file, 96 ticks per quarter note, approximately 108 BPM. It loops in the
 front end and fades out when an operation starts. In-game menus keep the
 simulation and effects running and do not start title music.
 
-The eight named effect WAV files are original synthesized effects: rifle, precision rifle, SMG,
-footstep, impact, reload, objective completion and menu selection. Sources and
+The seven named effect WAV files are original synthesized effects: rifle, precision rifle, SMG,
+impact, reload, objective completion and menu selection. Sources and
 composition are in `mapbuilder/audio.py`, under MIT, like these original assets.
 The eight `voice-0.wav` through `voice-7.wav` recordings are human English
 soldier acknowledgements from **Soldier Voice Acting**, by **kurt**, under
@@ -18,6 +18,31 @@ They retain real speech, with quiet, muffled delivery through distance and cover
 `voices.json` records sources, excerpt times, changes and hashes. The license text
 is in `LICENSES/CC-BY-3.0.txt`; these recordings are separate from MIT assets.
 No external soundtrack or SoundFont is included.
+
+Surface footsteps are prepared from **Impact Sounds** by **Kenney**
+([source](https://kenney.nl/assets/impact-sounds)) and **Different steps on wood,
+stone, leaves, gravel and mud** by **TinyWorlds**, using edited public-domain
+recordings from pdsounds.org ([source](https://opengameart.org/node/5701)).
+Both packs are **CC0 1.0**, separate from the original MIT effects.
+`LICENSES/CC0-1.0.txt` contains the license. `footsteps.json` records authors,
+source members, archive/output hashes and processing changes.
+
+The twelve `step-*.wav` clips provide three variations each for grass, firm
+stone/asphalt/paving, gravel and leaves. Prepared road footprints select gravel
+or firm surfaces; other areas fall back to woodland, road and grass raster cells.
+Steps follow travelled distance at approximately two footfalls per gait cycle,
+with stereo attenuation. Clips are trimmed, resampled, gently filtered, faded
+and level-balanced; some variations use small playback-rate changes.
+
+Explicit development preparation (FFmpeg is a development dependency only):
+
+```sh
+python3 -m mapbuilder.footsteps fetch
+python3 -m mapbuilder.footsteps build
+```
+
+Only prepared WAVs, provenance and licenses ship. Neither the game nor the
+normal C build downloads sound archives or runs this tool.
 
 Enemy voices occur occasionally during patrol and when alertness changes, within
 35 metres. Distance, stereo placement and intervening cover attenuate playback.

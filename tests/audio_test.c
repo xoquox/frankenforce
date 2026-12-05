@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 Game game;
+int footstep_surface(float x,float z){(void)x;(void)z;return FOOT_GRASS;}
 bool visible(float x,float y,float z,float tx,float ty,float tz) { (void)x;(void)y;(void)z;(void)tx;(void)ty;(void)tz;return true; }
 static bool available=true,failed;
 static unsigned notes,programs,stops,controls;

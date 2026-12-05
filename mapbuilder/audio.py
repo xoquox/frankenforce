@@ -11,16 +11,16 @@ def vlq(n):
 
 def build():
     root=ROOT/'assets/audio';root.mkdir(parents=True,exist_ok=True)
-    names=('rifle','sniper','smg','step','hit','reload','objective','click')
-    for kind,name in enumerate(names):
-        duration=(.42,.65,.25,.13,.18,.50,.65,.05)[kind];rng=random.Random(137+kind)
+    names=((0,'rifle',.42),(1,'sniper',.65),(2,'smg',.25),(4,'hit',.18),
+           (5,'reload',.50),(6,'objective',.65),(7,'click',.05))
+    for kind,name,duration in names:
+        rng=random.Random(137+kind)
         samples=[];low=0
         for i in range(int(RATE*duration)):
             t=i/RATE;n=rng.uniform(-1,1);low=low*.72+n*.28
             if kind<3:
                 x=(.55*n*math.exp(-t*75)+.40*low*math.exp(-t*10)+.30*math.sin(2*math.pi*(85-25*t)*t)*math.exp(-t*15))
                 x*=1 if kind==0 else 1.15 if kind==1 else .8
-            elif kind==3:x=(low*.9+n*.10)*math.exp(-t*28)*min(1,t*500)
             elif kind==4:x=(low*.7+math.sin(2*math.pi*140*t)*.3)*math.exp(-t*35)
             elif kind==5:
                 x=0
@@ -31,7 +31,7 @@ def build():
             samples.append(int(max(-1,min(1,x)) * 22000))
         with wave.open(str(root/f'{name}.wav'),'wb') as f:
             f.setparams((1,2,RATE,0,'NONE','not compressed'));f.writeframes(struct.pack('<'+'h'*len(samples),*samples))
-    # Eight-bar restrained march in D minor: brass motif, strings, bass and snare.
+    # Restrained march in D minor: brass motif, strings, bass and snare.
     events=[]
     def event(t,data):events.append((t,data))
     def note(ch,pitch,t,length,velocity):

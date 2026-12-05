@@ -49,3 +49,14 @@ ein-/ausgeblendet und normalisiert. Einzelquellen und Prüfsummen:
 [assets/audio/voices.json](assets/audio/voices.json). FFmpeg wird nur zur
 expliziten Vorbereitung auf dem Entwicklungsrechner verwendet und nicht
 mit dem Spiel ausgeliefert.
+
+Schrittgeräusche: **Kenney, „Impact Sounds“**, [Quelle](https://kenney.nl/assets/impact-sounds),
+und **TinyWorlds, „Different steps on wood, stone, leaves, gravel and mud“**,
+[Quelle](https://opengameart.org/node/5701), jeweils **CC0 1.0**. TinyWorlds nennt
+bearbeitete Public-Domain-Aufnahmen von pdsounds.org als Grundlage. Zwölf
+vorbereitete WAVs sind gekürzt, auf Mono/22050 Hz umgerechnet, leicht gefiltert,
+ein-/ausgeblendet und im Pegel angepasst; einzelne Varianten verwenden kleine
+Geschwindigkeitsänderungen. Quellen, Änderungen und Prüfsummen stehen in
+[assets/audio/footsteps.json](assets/audio/footsteps.json), der Lizenztext in
+[LICENSES/CC0-1.0.txt](LICENSES/CC0-1.0.txt). FFmpeg und Roharchive gehören nur zur
+expliziten Vorbereitung und werden nicht mit dem Spiel ausgeliefert.

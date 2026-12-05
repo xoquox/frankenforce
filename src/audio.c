@@ -5,13 +5,15 @@
 #include <stdlib.h>
 #include <string.h>
 #define RATE 22050
-#define EFFECTS 8
+#define STEP_VARIANTS 3
+#define FOOTSTEP_FIRST 7
+#define EFFECTS (FOOTSTEP_FIRST+FOOT_SURFACES*STEP_VARIANTS)
 #define VOICES 12
 #define SPEECH 8
 #define SAMPLES (EFFECTS+SPEECH)
 #define EVENTS 4096
 #define MAX_FRAMES (RATE*90u)
-enum { RIFLE, SNIPER, SMG, STEP_SOUND, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND };
+enum { RIFLE, SNIPER, SMG, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND };
 typedef struct { int16_t *pcm; unsigned count; } Sample;
 typedef struct { Sample *sample; unsigned pos; int left,right,priority; } Voice;
 typedef struct { uint32_t frame; unsigned char status,a,b; } Event;
@@ -27,6 +29,7 @@ static unsigned channel_volume[16];
 static size_t memory;
 static Actor previous[ACTORS];
 static float steps[ACTORS],speech_gap;
+static unsigned step_number[ACTORS];
 static bool was_active,tracked;
 static uint32_t last_impact;
 static int last_page=-1,last_selection=-1,last_objectives;
@@ -191,9 +194,14 @@ void audio_configure(int sound,int music,int voice,int midi) {
 bool audio_init(void) {
   if (ready) return opened || hardware;
   for (int i=0;i<1024;i++) sine[i]=(int16_t)(sinf(i*6.28318530718f/1024)*16384);
-  const char *names[EFFECTS]={"rifle","sniper","smg","step","hit","reload","objective","click"};
+  const char *names[FOOTSTEP_FIRST]={"rifle","sniper","smg","hit","reload","objective","click"};
   if (!load_midi() || !bake_theme()) { audio_close();return false; }
-  for (unsigned i=0;i<EFFECTS;i++) if (!load_effect(i,names[i])) { audio_close();return false; }
+  for (unsigned i=0;i<FOOTSTEP_FIRST;i++) if (!load_effect(i,names[i])) { audio_close();return false; }
+  const char *surfaces[FOOT_SURFACES]={"grass","stone","gravel","leaves"};
+  for(unsigned surface=0;surface<FOOT_SURFACES;surface++)for(unsigned variant=0;variant<STEP_VARIANTS;variant++) {
+    char name[48];snprintf(name,sizeof name,"step-%s-%u",surfaces[surface],variant);
+    if(!load_effect(FOOTSTEP_FIRST+surface*STEP_VARIANTS+variant,name)){audio_close();return false;}
+  }
   for (unsigned i=0;i<SPEECH;i++) {
     char name[24];snprintf(name,sizeof name,"voice-%u",i);
     if (!load_effect(EFFECTS+i,name)) { audio_close();return false; }
@@ -244,7 +252,7 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
   if (last_page>=0 && (page!=last_page || selection!=last_selection)) play(CLICK_SOUND,.55f,0,1);
   last_page=page;last_selection=selection;
   if (!active || !tracked || !was_active) {
-    memcpy(previous,game.actors,sizeof previous);last_impact=game.impact_serial;memset(steps,0,sizeof steps);tracked=true;was_active=active;
+    memcpy(previous,game.actors,sizeof previous);last_impact=game.impact_serial;memset(steps,0,sizeof steps);memset(step_number,0,sizeof step_number);tracked=true;was_active=active;
     last_objectives=0;for (int k=0;k<OBJECTIVES;k++) last_objectives+=game.objectives[k].done;
     return;
   }
@@ -269,7 +277,12 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
     if (a->reload>0 && p->reload<=0 && i==listener) play(RELOAD_SOUND,.7f,0,2);
     if (a->hp>0 && d<25 && fabsf(a->vy)<.2f) {
       steps[i]+=a->speed*fminf(dt,.1f);
-      if (steps[i]>1.65f) { steps[i]=fmodf(steps[i],1.65f);play(STEP_SOUND,gain*.45f,pan,1); }
+      if (steps[i]>.77f) {
+        steps[i]=fmodf(steps[i],.77f);
+        unsigned surface=(unsigned)footstep_surface(a->x,a->z);
+        unsigned variant=(++step_number[i]+(unsigned)i*2)%STEP_VARIANTS;
+        play(FOOTSTEP_FIRST+surface*STEP_VARIANTS+variant,gain*.45f,pan,1);
+      }
     }
   }
   for(int i=0;i<IMPACTS;i++) {
@@ -316,6 +329,13 @@ int audio_self_test(void) {
   title=false;music_gain=0;play(RIFLE,1,-1,3);mix(NULL,(Uint8 *)output,sizeof output);
   uint64_t left=0,right=0;for (unsigned i=0;i<2048;i++) { left+=(unsigned)abs(output[i*2]);right+=(unsigned)abs(output[i*2+1]); }
   fail|=left<=right || !right;
+  audio_configure(100,0,0,0);
+  for(unsigned i=FOOTSTEP_FIRST;i<EFFECTS;i++) {
+    fail|=!samples[i].pcm || !samples[i].count || samples[i].count>RATE;
+    memset(voices,0,sizeof voices);play(i,.45f,0,1);mix(NULL,(Uint8 *)output,sizeof output);
+    uint64_t energy=0;for(unsigned j=0;j<4096;j++)energy+=(unsigned)abs(output[j]);
+    fail|=!energy;
+  }
   /* Speech stays audible with effects muted, and has an independent mute. */
   memset(voices,0,sizeof voices);audio_configure(0,0,100,0);
   for(unsigned clip=0;clip<SPEECH;clip++) {

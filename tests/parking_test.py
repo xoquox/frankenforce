@@ -64,7 +64,7 @@ class ParkingTests(unittest.TestCase):
     def test_prepared_art_has_directions_transparency_and_two_distinct_strides(self):
         data=gzip.decompress((ROOT/'assets/visuals.ffz').read_bytes())
         magic,count=struct.unpack_from('<8sI',data)
-        self.assertEqual((magic,count),(b'FFART003',491))
+        self.assertEqual((magic,count),(b'FFART004',491))
         offset=12+1024;images=[]
         for i in range(count):
             w,h=struct.unpack_from('<HH',data,offset);offset+=4
@@ -74,6 +74,12 @@ class ParkingTests(unittest.TestCase):
             self.assertGreater(alpha.count(0),len(alpha)//5)
             self.assertGreater(sum(a>0 for a in alpha),15)
             images.append(pixels)
+        for pose in range(8):
+            count,=struct.unpack_from('<I',data,offset);offset+=4
+            self.assertGreater(count,100);self.assertLess(count,2000)
+            for face in range(count):
+                values=struct.unpack_from('<9fI',data,offset);offset+=40
+                self.assertTrue(all(math.isfinite(v) and abs(v)<4 for v in values[:9]))
         self.assertEqual(offset,len(data))
         self.assertNotEqual(images[3+26*8],images[3+33*8])
         self.assertEqual(len(set(images[-16:])),16)

@@ -415,6 +415,38 @@ static int self_test(void) {
   guard->alert_time=10;guard->sense_wait=0;
   for(int n=0;n<25;n++)game_step(STEP);
   CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
+  /* Surface selection uses real road footprints, with raster land-cover fallback. */
+  int foot_cell=cell_at(2030,2030);map.kind[foot_cell]=0;
+  CHECK(footstep_surface(2030,2030)==FOOT_GRASS);
+  map.kind[foot_cell]=1;CHECK(footstep_surface(2030,2030)==FOOT_LEAVES);
+  map.kind[foot_cell]=3;CHECK(footstep_surface(2030,2030)==FOOT_STONE);map.kind[foot_cell]=0;
+  uint32_t old_style=house->variant;house->variant=GRAVEL<<16;
+  CHECK(footstep_surface(2059,2019)==FOOT_GRAVEL);
+  house->variant=ASPHALT<<16;CHECK(footstep_surface(2059,2019)==FOOT_STONE);house->variant=old_style;
+  /* Turning the camera in place must preserve the body's map-space footprint. */
+  *player=(Actor){.x=2030,.z=2024,.y=1.75f,.active=1};
+  *guard=(Actor){.x=2030,.z=2030,.y=1.75f,.active=1,.yaw=PI/2,.death_time=1.1f};
+  uint32_t *background=malloc((size_t)view.w*view.h*sizeof *background);CHECK(background);
+  float reference[4]={0};view.hide_hud=true;
+  for(int angle=0;angle<3;angle++) {
+    float yaw=angle==0?0:angle==1?.2f:-.2f;
+    guard->active=0;render(&view,0,yaw,0,false,false,"",60);
+    memcpy(background,view.pixels,(size_t)view.w*view.h*sizeof *background);
+    guard->active=1;render(&view,0,yaw,0,false,false,"",60);
+    float bounds[4]={1e6f,-1e6f,1e6f,-1e6f};int pixels=0;
+    for(int y=0;y<view.h;y++)for(int x=0;x<view.w;x++) {
+      int i=y*view.w+x;if(background[i]==view.pixels[i] || view.depth[i]<=0)continue;
+      float distance=1/view.depth[i],right=(x+.5f-view.w*.5f)/view.focal*distance;
+      float wx=player->x+distance*sinf(yaw)-right*cosf(yaw);
+      float wz=player->z+distance*cosf(yaw)+right*sinf(yaw);
+      bounds[0]=fminf(bounds[0],wx);bounds[1]=fmaxf(bounds[1],wx);
+      bounds[2]=fminf(bounds[2],wz);bounds[3]=fmaxf(bounds[3],wz);pixels++;
+    }
+    CHECK(pixels>100);
+    if(angle==0)memcpy(reference,bounds,sizeof bounds);
+    else for(int i=0;i<4;i++)CHECK(fabsf(bounds[i]-reference[i])<.12f);
+  }
+  free(background);view.hide_hud=false;
   view_free(&view);
   map_free();
   map = real_map;

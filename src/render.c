@@ -918,6 +918,54 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
     }
   }
 }
+/* Prepared body surfaces retain map-space position and yaw through every view. */
+static void fallen_body(View *v,const Actor *body,const Actor *cam,float yaw,float pitch) {
+  float sy=sinf(yaw),cy=cosf(yaw),dx=body->x-cam->x,dz=body->z-cam->z;
+  float forward=dx*sy+dz*cy,right=-dx*cy+dz*sy;
+  if(forward< -2 || forward>fminf(v->draw_distance,250*v->zoom) ||
+     fabsf(right)>fmaxf(0,forward)*(v->w*.5f/v->focal)+2)return;
+  unsigned count;const CorpseFace *faces=visual_corpse(actor_visual_frame(body)-POSE_DIE,&count);
+  float bs=sinf(body->yaw),bc=cosf(body->yaw),base=body->y-1.75f;
+  float gx=clampf(ground_at(body->x+.5f,body->z)-ground_at(body->x-.5f,body->z),-.7f,.7f);
+  float gz=clampf(ground_at(body->x,body->z+.5f)-ground_at(body->x,body->z-.5f),-.7f,.7f);
+  float horizon=v->h*.5f+tanf(pitch)*v->focal;
+  Building prop={.variant=VEHICLE<<16};Face paint={0};
+  int fog=(int)(clampf(forward/v->draw_distance,0,1)*clampf(forward/v->draw_distance,0,1)*256);
+  for(unsigned i=0;i<count;i++) {
+    const CorpseFace *face=&faces[i];CameraVertex source[3],clipped[4];
+    float nx=face->nx*bc+face->nz*bs,ny=face->ny,nz=-face->nx*bs+face->nz*bc;
+    nx-=gx*ny;nz-=gz*ny;
+    for(int k=0;k<3;k++) {
+      const float *p=face->p[k];float wx=p[0]*bc+p[2]*bs,wz=-p[0]*bs+p[2]*bc;
+      float x=body->x+wx-cam->x,z=body->z+wz-cam->z,y=base+p[1]+gx*wx+gz*wz;
+      source[k]=(CameraVertex){-x*cy+z*sy,cam->y-y,x*sy+z*cy,0,0};
+    }
+    float wx=body->x+face->p[0][0]*bc+face->p[0][2]*bs;
+    float wz=body->z-face->p[0][0]*bs+face->p[0][2]*bc;
+    float wy=base+face->p[0][1]+gx*(wx-body->x)+gz*(wz-body->z);
+    if(nx*(cam->x-wx)+ny*(cam->y-wy)+nz*(cam->z-wz)<=0)continue;
+    int n=0;
+    for(int k=0;k<3;k++) {
+      CameraVertex a=source[k],b=source[(k+1)%3];
+      if(a.z>=.2f)clipped[n++]=a;
+      if((a.z<.2f)!=(b.z<.2f)) {
+        float t=(.2f-a.z)/(b.z-a.z);
+        clipped[n++]=(CameraVertex){a.right+(b.right-a.right)*t,a.up+(b.up-a.up)*t,.2f,0,0};
+      }
+    }
+    if(n<3)continue;
+    float length=sqrtf(nx*nx+ny*ny+nz*nz);
+    paint.shade=.62f+.38f*fmaxf(0,(-.35f*nx+.80f*ny+.48f*nz)/length);
+    paint.material=0x01000000u|(visual_skin_color(face->color,body->face)&0xffffffu);
+    ScreenVertex screen[4];
+    for(int k=0;k<n;k++) {
+      float inverse=1/clipped[k].z;
+      screen[k]=(ScreenVertex){v->w*.5f+clipped[k].right*v->focal*inverse,
+         horizon+clipped[k].up*v->focal*inverse,inverse,0,0};
+    }
+    for(int k=1;k+1<n;k++)triangle(v,screen[0],screen[k],screen[k+1],&prop,&paint,fog);
+  }
+}
 /* Small oriented chips on the hit surface, sharing the world's depth buffer. */
 static void impact_marks(View *v,const Actor *cam,float yaw,float pitch) {
   float sy=sinf(yaw),cy=cosf(yaw),hor=v->h*.5f+tanf(pitch)*v->focal;
@@ -1185,6 +1233,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     Actor *b = &game.actors[i];
     if (i == player || !b->active)
       continue;
+    if(b->hp<=0){fallen_body(v,b,&cam,yaw,pitch);continue;}
     unsigned dir=actor_view_direction(b,cam.x,cam.z);
     unsigned frame = actor_visual_frame(b);
     const Visual *image = visual_soldier((unsigned)dir, frame);

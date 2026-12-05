@@ -11,6 +11,15 @@ https://creativecommons.org/licenses/by/3.0/
 Modified: intact excerpts trimmed, resampled, band-limited, faded and normalized.
 Files: assets/audio/voice-0.wav through voice-7.wav; provenance: voices.json.
 License text: LICENSES/CC-BY-3.0.txt. Separate from the MIT-licensed own audio.
+Surface footsteps: "Impact Sounds" by Kenney, CC0 1.0.
+https://kenney.nl/assets/impact-sounds
+"Different steps on wood, stone, leaves, gravel and mud" by TinyWorlds,
+using edited public-domain recordings from pdsounds.org, CC0 1.0.
+https://opengameart.org/node/5701
+https://creativecommons.org/publicdomain/zero/1.0/
+Modified: trimmed, mono/22050 Hz conversion, gentle filtering, fades, level
+balancing and small playback-rate variations. Files: assets/audio/step-*.wav.
+Provenance: assets/audio/footsteps.json; license: LICENSES/CC0-1.0.txt.
 Geographic data are excluded from this software/artwork license.
 
 PREPARED MAP DATA SOURCES

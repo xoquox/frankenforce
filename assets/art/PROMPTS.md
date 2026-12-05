@@ -21,7 +21,11 @@ portrait photographs or faces copied from other games. `soldier-poses.png` and t
 show the generated images. Soldier artwork and its generation code are MIT.
 
 Vehicles are original compact surfaces in `mapbuilder/vehicles.py`, MIT.
-All game rendering uses the CPU. `assets/visuals.ffz` contains the prepared
+Falling bodies use eight compact surface poses prepared from the same model,
+with fixed world position and yaw. They are rasterized on the CPU with normal
+perspective and depth testing. Living actors and menu figures use the prepared
+sprite images. Feet travel backward relative to the body while planted; the
+forward swing is raised. All game rendering uses the CPU. `assets/visuals.ffz` contains the prepared
 weapon and soldier images; no image-generation service is used by the game.
 
 ## Weapon prompt set
