@@ -1,10 +1,12 @@
 # Frankenforce audio
 
-Original composition: **Fränkische Wacht**, 16 bars in D minor, General MIDI
-brass, strings, bass and restrained snare. `title.mid` is a standard format-0
-MIDI file, 96 ticks per quarter note, approximately 108 BPM. It loops in the
-front end and fades out when an operation starts. In-game menus keep the
-simulation and effects running and do not start title music.
+Original compositions: **Mainlinie** (`title.mid`), a sixteen-bar E-minor rock
+arrangement with General MIDI guitars and bass at 128 BPM, and **Fränkische
+Wacht** (`pause.mid`), a sixteen-bar D-minor brass/string march at 108 BPM.
+Both are standard format-0 MIDI files with 96 ticks per quarter note.
+The title menus play Mainlinie. An open menu during an active operation plays
+Fränkische Wacht while simulation and effects continue. Closing the menu fades
+music out. Both compositions and their generator are MIT.
 
 The seven named effect WAV files are original synthesized effects: rifle, precision rifle, SMG,
 impact, reload, objective completion and menu selection. Sources and
@@ -110,3 +112,12 @@ from running on Windows 2000 or Classic Mac OS hardware.
 API references: [SDL 1.2 audio](https://www.libsdl.org/release/SDL-1.2.15/docs/html/sdlopenaudio.html),
 [WinMM MIDI devices](https://learn.microsoft.com/en-us/windows/win32/multimedia/querying-midi-output-devices),
 [ALSA sequencer](https://www.alsa-project.org/alsa-doc/alsa-lib/seq.html).
+
+`title.mid` is the original composition **Mainlinie**: a sixteen-bar E-minor
+rock arrangement at 128 BPM, overdriven/distorted General MIDI guitars, bass,
+kick, snare and hi-hat. It plays in the title menus. `pause.mid` is the original
+**Fränkische Wacht** composition (D minor, 108 BPM), played in menus during an
+active mission. The simulation continues behind the menu. Both compositions
+and their generator are MIT; no melody, recording or MIDI data from another
+game is included. Internal synthesis supports guitar timbres; hardware MIDI
+receives the original program changes and notes for the selected piece.

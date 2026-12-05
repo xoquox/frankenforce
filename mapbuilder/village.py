@@ -73,7 +73,7 @@ def ribbon(a, b, width):
     return [(a[0]+nx,a[1]+nz),(a[0]-nx,a[1]-nz),(b[0]-nx,b[1]-nz),(b[0]+nx,b[1]+nz)]
 
 
-def road_mesh(a, b, width, style, ground, color=None, lift=.08):
+def road_mesh(a, b, width, style, ground, color=None, lift=.08,markings=False,seed=0,chainage=0):
     """Two metre subdivisions follow the heightfield; strip edges stay sub-cell precise."""
     length = math.dist(a,b)
     if length < .05:
@@ -90,11 +90,11 @@ def road_mesh(a, b, width, style, ground, color=None, lift=.08):
             z = a[1]+(b[1]-a[1])*t+nz*width*.5*side
             y = ground(x,z)+lift
             low, high = min(low,y), max(high,y)
-            quad.append((x,y,z, x, z))
+            quad.append((x,y,z, side*width*.5, chainage+t*length))
         for j,k,l in ((0,1,2),(0,2,3)):
             faces.append((3,quad[j],quad[k],quad[l]))
     color = color if color is not None else {ASPHALT:0x55595b,GRAVEL:0xada18b,PAVING:0x9b998e}[style]
-    return pack(points, low, high, 0, 1, 0, 0, 1, color, style<<16, faces)
+    return pack(points, low, high, 0, 1, 0, 0, width*.5, color, (style<<16)|(int(markings))|((seed&63)<<2), faces)
 
 
 def wall_segments(coords, ground, height=1.1, width=.35, gate=0,maximum=6):

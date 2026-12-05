@@ -1,4 +1,4 @@
-"""Original effects and an original General MIDI title composition, prepared offline."""
+"""Original effects and two original General MIDI arrangements, prepared offline."""
 import math,random,struct,wave
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
@@ -58,6 +58,40 @@ def build():
     for t,data in sorted(events,key=lambda e:(e[0],0 if e[1][0]&0xf0==0x80 else 1)):
         track+=vlq(t-last)+data;last=t
     midi=struct.pack('>4sIHHH',b'MThd',6,0,1,96)+struct.pack('>4sI',b'MTrk',len(track))+track
-    (root/'title.mid').write_bytes(midi)
+    (root/'pause.mid').write_bytes(midi)
+    rock_theme(root)
     print('Prepared original audio:',sum(p.stat().st_size for p in root.iterdir() if p.suffix in ('.wav','.mid')),'bytes')
+def rock_theme(root):
+    events=[]
+    def event(t,data):events.append((t,data))
+    def note(ch,pitch,t,length,velocity):
+        event(t,bytes([0x90|ch,pitch,velocity]));event(t+length,bytes([0x80|ch,pitch,0]))
+    event(0,b'\xff\x51\x03'+(468750).to_bytes(3,'big'))
+    name=b'Frankenforce - Mainlinie';event(0,b'\xff\x03'+vlq(len(name))+name)
+    for ch,program,volume in ((0,29,82),(1,30,62),(2,33,86)):
+        event(0,bytes([0xc0|ch,program]));event(0,bytes([0xb0|ch,7,volume]))
+    event(0,bytes([0xb9,7,58]))
+    roots=(40,40,36,38,40,43,38,35,40,40,43,38,36,38,35,40)
+    lead=((64,67,69,71),(71,69,67,64),(60,64,67,64),(62,66,69,66))
+    for bar,base_note in enumerate(roots):
+        start=bar*384
+        for eighth in range(8):
+            at=start+eighth*48
+            pitch=base_note+(7 if eighth in (3,6) else 0)
+            note(0,pitch,at,28 if eighth%2==0 else 37,86 if eighth%4==0 else 70)
+            if eighth%4==0:note(0,pitch+7,at,39,58)
+            note(2,base_note-12,at,39,76 if eighth%2==0 else 61)
+            note(9,42,at,12,39 if eighth%2 else 49)
+        for beat in (0,2):note(9,36,start+beat*96,20,78)
+        for beat in (1,3):note(9,38,start+beat*96,18,65)
+        if bar in (0,8):note(9,49,start,65,58)
+        if bar>=4:
+            for beat,pitch in enumerate(lead[(bar//2)%4]):note(1,pitch,start+beat*96+(24 if beat%2 else 0),68,60)
+        if bar%4==3:
+            for at,pitch in ((288,45),(312,47),(336,50),(360,38)):note(9,pitch,start+at,15,51)
+    event(16*384,b'\xff\x2f\x00');track=bytearray();last=0
+    for t,data in sorted(events,key=lambda e:(e[0],0 if e[1][0]&0xf0==0x80 else 1)):
+        track+=vlq(t-last)+data;last=t
+    (root/'title.mid').write_bytes(struct.pack('>4sIHHH',b'MThd',6,0,1,96)+struct.pack('>4sI',b'MTrk',len(track))+track)
+
 if __name__=='__main__':build()

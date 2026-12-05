@@ -77,7 +77,7 @@ def run(binary):
                         try:
                             wid = window(process)
                             if case == 'menus':
-                                assert xdo('key', '--clearmodifiers', '--delay', '60', 'Return', 'Down', 'Down', 'Down', 'Return', 'Down', 'Down', 'Return').returncode == 0
+                                assert xdo('key', '--clearmodifiers', '--delay', '60', 'Return', 'Up', 'Up', 'Return', 'Down', 'Down', 'Return').returncode == 0
                                 time.sleep(.15)
                             else:
                                 assert xdo('windowminimize', wid).returncode == 0

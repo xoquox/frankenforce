@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FFN8'+bytes([8,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FFN9'+bytes([9,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
 def receive(sock,kind):
     deadline=time.monotonic()+3
@@ -35,7 +35,7 @@ def run():
                     assert struct.unpack_from('!I',reply,20)[0]==1,'Wrong-map handshake must be rejected'
                     hello=bytearray(header(1,255,2,123,map_hash));hello[7]=15<<4
                     probe.send(hello);reply=receive(probe,3)
-                    assert len(reply)==1180,'Snapshot must stay below MTU'
+                    assert len(reply)==1444,'Snapshot must stay below MTU'
                     assert reply[7]==1,'Host mission must be in snapshots'
                     player=reply[6];offset=24+player*44
                     assert (struct.unpack_from('!I',reply,offset+40)[0]>>20)&15==15,'Selected face must reach the server and snapshots'
@@ -58,6 +58,9 @@ def run():
                     impacts=receive(probe,6)
                     assert impacts[7]>0 and len(impacts)==24+impacts[7]*20,'Impact state must be bounded and delivered separately'
                     assert struct.unpack_from('!I',impacts,40)[0]>0,'Impact serial must survive the wire'
+                    traces=receive(probe,7)
+                    assert traces[7]>0 and len(traces)==24+traces[7]*28 and len(traces)<1473,'Tracers must use bounded separate datagrams'
+                    assert struct.unpack_from('!I',traces,48)[0]&0xffffff,'Tracer serial must survive the wire'
                 logs=[]
                 for i in range(2):
                     log_client=(tmp/f'client{i}.log').open('w');logs.append(log_client)

@@ -77,7 +77,7 @@ prepared animation examples. Normal C builds and game launchers do not run this 
 `parking.py` prepares sparse parked vehicles near houses and residential/service
 roads, excludes road cells, buildings, water, woodland, garden plants and steep
 ground. `vehicles.py` supplies fixed world-space coloured surfaces and solid
-oriented footprints in DCMAP013. The game rasterizes these compact surfaces on
+oriented footprints in DCMAP014. The game rasterizes these compact surfaces on
 the CPU with the building renderer. Vehicles are inferred decoration, not a survey
 of actual traffic. Their body orientation is fixed in the map.
 
@@ -126,7 +126,7 @@ no image acquisition or modelling tool runs during gameplay. Water animation is
 a world-space procedural colour pattern in the CPU heightfield renderer. Ufer
 proximity is queried from the prepared 2 m water mask, without another raster.
 
-DCMAP013 appends the moving ferry building index and seven floats: start x/z,
+DCMAP014 appends the moving ferry building index and seven floats: start x/z,
 end x/z, deck height, width and length. Its immutable spatial index covers the
 entire route; only the deck points and faces move. The ferry site is selected
 offline along the Main with short access to mapped paths on both banks.
@@ -134,3 +134,12 @@ The ferry and its landing structures are fictional mission geometry.
 `bridges.py` prepares all mapped A70 bridge carriageways inside the play circle,
 the Bahnhofstrasse crossing, and blended lower-road corridors at mapped crossings.
 Short decks include approach sections; construction dimensions are approximate.
+
+Road surfaces cover the prepared bounds. Road-local UVs and chainage preserve
+lane-marking alignment; semantic flags select country-road and motorway paint.
+`railway.py` prepares each mapped track's 1.435 m gauge, sleepers and ballast.
+Mapped railway bridges and railway spans above mapped path tunnels use separate
+closed deck geometry. `interiors.py` prepares selected inferred single-room
+shelters with 1.44 m physical door openings, two-sided walls, floors and ceilings.
+`ferry.py` prepares planked deck, painted hull, railing posts, bollards and drive
+cabinet as compact moving CPU faces. Game builds load these finished surfaces.

@@ -1,7 +1,7 @@
 Frankenforce
 Copyright (c) 2026 Christian Ehehalt and Frankenforce contributors
 Own source code, articulated soldier artwork, vehicle artwork, synthesized
-sound effects and the original MIDI composition: MIT (LICENSE).
+sound effects and the original MIDI compositions: MIT (LICENSE).
 Audio provenance and playback: assets/audio/README.md.
 Weapon images: original AI-generated artwork, offered under MIT to
 the extent rights apply; provenance and prompts: assets/art/PROMPTS.md.
@@ -34,7 +34,8 @@ profiles, mapped walls and benches, inferred cemetery decoration, vegetation
 and parked vehicles, connected inferred garden boundaries and the
 Bahnhofstrasse extension bridge across the A70 (OSM way 31395371), the mapped
 A70 bridge carriageways inside the play circle and approximate lower-road
-corridors. Fictional cable ferry landings and path connections are mission
+corridors, railway tracks and underpasses, and road lane markings. Selected
+open-door single-room shelters are inferred mission geometry. Fictional cable ferry landings and path connections are mission
 additions. Bridge deck
 elevation uses terrain endpoint heights; structural dimensions are approximate.
 

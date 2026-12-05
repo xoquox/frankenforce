@@ -8,19 +8,19 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "420bc72af54940da76d8b945a09305c049e2763bee9f2433d13df8d8d2acbf38"
+      "sha256": "7d9f277e263ddd3961e378855773c8861dc50efcacfbd82e9abb2efe03549d54"
     },
     {
       "path": "NOTICE",
-      "sha256": "f158dbc8bd3b71b61fe4b1b5a9889d55d57bdc9a853348bf27c7748f2757a6a1"
+      "sha256": "89a9ee29243d35501e34f8df204d8595b57f169291b10e18cbab735c63635730"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "3a30f20f8b66676a3260ab87183c52e29ef7db7e6e011e2b90d65e85a4a67c65"
+      "sha256": "ba1f107061dc803cfb8858bc33a87672a25fd7143e1290f94d365ae60ccec785"
     },
     {
       "path": "README.md",
-      "sha256": "07382cd8d93a4afc9506cfc742a3416e0b79fb0b594d11abc552b75df6f0be19"
+      "sha256": "8dbc4746ad61d7ab1de48acc97202c4f4a59ac141c0ffadff5d4347697aba13b"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +28,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "963687cd4c14c3889430199d9bf74239e5797dd2b523ab664473a6557ac477d3"
+      "sha256": "0ebe6ab873841b31f9f00b93ba4374f3f8a3638558e81dcdb6a3df38ad756f54"
     },
     {
       "path": "shell.nix",
@@ -44,7 +44,7 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "0d64bb1b21d8074567a78ad17e97bb8fd6d4801946f3e786dfd3457bae96fb91"
+      "sha256": "e3a2b1d2a954bf6321914801d88bce4a1a6cb26a55a1fd8bdb08b7c1e7aefa7e"
     },
     {
       "path": ".gitignore",
@@ -52,11 +52,11 @@
     },
     {
       "path": "data/README.md",
-      "sha256": "420656a704a102400875c3125d0373371945b7a787a28c402315be9dd6a91396"
+      "sha256": "b6671426390e4b814909474384654e567794ed62ca9a38284893292c7130dd92"
     },
     {
       "path": "data/benchmark.json",
-      "sha256": "5658473a2bccfa9248efe43bba40758590bb56c4e983cd2ece9c5e6c61e208c5"
+      "sha256": "2eb2e5c2448936e21e3c40eeb082488c78292d7fcaadca8ae8541a27709a13aa"
     },
     {
       "path": "data/forest-benchmark.json",
@@ -64,11 +64,11 @@
     },
     {
       "path": "data/audio-benchmark.json",
-      "sha256": "4331bbff50ba50ed8faedb4e0f80a0f0dee598d71f6418c9b148813a55b0f736"
+      "sha256": "10871bc6041d028b9a04338e16fb93b88d5876e57ee456963643690300da965d"
     },
     {
       "path": "assets/audio/README.md",
-      "sha256": "ed9ad330223ef9163f13a18679e0ee72d0bc7262fa08744222191dcedae2fe05"
+      "sha256": "ce5e94a6c0203219a6473d7fac0b592c03393f11bb7765673c3ed76b0cbe4f99"
     },
     {
       "path": "assets/audio/click.wav",
@@ -85,6 +85,10 @@
     {
       "path": "assets/audio/objective.wav",
       "sha256": "09dcd33075e5bceaf96dbd37f18807b89484bc353da4ae1292193acde5f85a5e"
+    },
+    {
+      "path": "assets/audio/pause.mid",
+      "sha256": "75d343a2ba6d6d3ad713507841cbae01442896d0b917c8642313a2bef060ed54"
     },
     {
       "path": "assets/audio/reload.wav",
@@ -164,7 +168,7 @@
     },
     {
       "path": "assets/audio/title.mid",
-      "sha256": "75d343a2ba6d6d3ad713507841cbae01442896d0b917c8642313a2bef060ed54"
+      "sha256": "e32f459896bdf1145d3ab9d22f0b18caa622155c8af627f2893fd8516f94baec"
     },
     {
       "path": "assets/audio/voice-0.wav",
@@ -256,7 +260,7 @@
     },
     {
       "path": "src/audio.c",
-      "sha256": "6ef2f7b806232442c5d201d76f8676feebcb436b508c9dadd5562f50df597b47"
+      "sha256": "47389b2393bab06927b306e0d16b372288719560ef22f658ce0a342684226ea7"
     },
     {
       "path": "src/audio.h",
@@ -264,15 +268,15 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "9114aa3989e46342c49b578ab1f70629350eaaa6e96807edaecfaacd8d8fbdde"
+      "sha256": "5fbabb1bcc20ea9eba9cc0cbfc8f27e2f46aa97c9fd6b412ab0810a20e5fd979"
     },
     {
       "path": "src/main.c",
-      "sha256": "863d593f2f073d4cfc3e2baba47b30e86e29cc0f0990f5d52d3c62a9655e4b55"
+      "sha256": "81c8ad29b2dec82f148489b41e76c386bdd3d7f20aa3ff2465bdf2d7eaa086c6"
     },
     {
       "path": "src/menu.c",
-      "sha256": "c584cf97a933479961fd23494b5d9b5d11a46c4928565b53d7d051a35092b4e4"
+      "sha256": "d7f566dd6b6d283750af9f69fff0190be5ddeaa615b80e38d862487ad64a5961"
     },
     {
       "path": "src/menu.h",
@@ -288,7 +292,7 @@
     },
     {
       "path": "src/net.c",
-      "sha256": "71760e9cfdd2c11fa5c20e0836822052b43d0ca273e7910ac0d410c574aa46cf"
+      "sha256": "e0f19bb1c06157bc93b442f278911664720e1f070fcdb96cc998dd22046ad6af"
     },
     {
       "path": "src/platform.c",
@@ -300,7 +304,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "13478bc7b93f0a8f0754905c69a9c7cd5e17be0a79a984e860c1ab22b2240bc8"
+      "sha256": "ef2600334d8fdc887c36be3f9a350ef3d5fc95c61c592061587e339c4786361f"
     },
     {
       "path": "src/types.h",
@@ -332,7 +336,7 @@
     },
     {
       "path": "src/world.c",
-      "sha256": "af95f84695aa1fd058afd269018b55eace7fb56688983cdef37865571afa7885"
+      "sha256": "9d88acf51202339b05db198f9931a7729e821703da139b37953f198d7fd824a4"
     },
     {
       "path": "tools/benchmark.py",
@@ -344,7 +348,7 @@
     },
     {
       "path": "tests/audio_test.c",
-      "sha256": "b45d0e97f81ad17d2008f41268552775301a5ee039b9dd223c68ba3b339bda4d"
+      "sha256": "8fd091b2c25e43a9b86fd5edcb7a12118def28c0f3340f84bfa65e973b933cb5"
     },
     {
       "path": "tests/bridge_test.py",
@@ -372,7 +376,7 @@
     },
     {
       "path": "tests/integration.py",
-      "sha256": "609bdad0d0609a4a55bbe3dc4f54fbb1b0b8a0284c489520c80b21ab664f600a"
+      "sha256": "2142e1fcf31e4bd217c13cd8ca3e494f15cc40db3c01269cffc0b99102c28cfc"
     },
     {
       "path": "tests/osm_test.py",
@@ -395,6 +399,10 @@
       "sha256": "29aea0d4e322360690899a6bd55be8ac20bc1978e18caea55855425c30a75ab2"
     },
     {
+      "path": "tests/transit_test.py",
+      "sha256": "263a1f14b680bd7b727a423a88bf55121970932b8d7255f94239acd8dda7ff5b"
+    },
+    {
       "path": "tests/village_test.py",
       "sha256": "0844b5cfaa68f3e1a085f1f99af345642cbba3822dd486b0ff57f9c09a459fc4"
     },
@@ -404,7 +412,7 @@
     },
     {
       "path": "tests/x11_focus.py",
-      "sha256": "31f3565bd54582260c75ab40dbab005de8bd58ce9f8f16a8d735efc58ae2eb7e"
+      "sha256": "64e83e10a342f3665792add1b754b7aad2918b3e112ce5988ddee89151d2afd7"
     },
     {
       "path": "scripts/build-sdl12.py",
@@ -424,7 +432,7 @@
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "efefc2ccbabb738bffec87bb97571ff825d9dac0a63d988190c2c137d00cace5"
+      "sha256": "dd6e94c361a8e031fc69dbe2a00916e60d9f2d15bb29ce7db01e3e1b484372fc"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -440,19 +448,19 @@
     },
     {
       "path": "mapbuilder/audio.py",
-      "sha256": "79f25ade53a3535c549efded9bcd4a9db5db14daecb1098317b61075c595e06c"
+      "sha256": "a36598b161996c3215b98e9375c8a8e662a328e62d450d0c495418c100116df8"
     },
     {
       "path": "mapbuilder/bridges.py",
-      "sha256": "63def8aacc1098595135f8e7e3d66e3c5f90b4c95c1bc6a492213471de8fc7ab"
+      "sha256": "6a4d7b2a8eb9052ebb68140cb8b45b7f4d1e3d6302812f5969a81132ea409eb8"
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "e2882c95ba3ba396bd09a3e51710539ff1b116c6526517b4e051ec1e5f5a4ae4"
+      "sha256": "67572b8f3cec78be436418dea1bb0b3f85075265aff5c6afbe90db72c13300b5"
     },
     {
       "path": "mapbuilder/ferry.py",
-      "sha256": "f6ca707554218a0561c96fb9bc83eae34d43225f79b7c99e259bd6671ab59fd3"
+      "sha256": "a8f45c7a02daebdbdbd114f66c77c9c0d0850f5e90f5ae16e9face06d2cd76b3"
     },
     {
       "path": "mapbuilder/fetch_osm.py",
@@ -475,12 +483,20 @@
       "sha256": "18af3c4bf4a82257d00569433566c92c0efe9b299ec2bdcae9642ff8e5fc6bd9"
     },
     {
+      "path": "mapbuilder/interiors.py",
+      "sha256": "2043ccb3a3446dcff8d57b78740c61e85daa8e9a8c9ce96c0537d7a4d722b4e1"
+    },
+    {
       "path": "mapbuilder/osm_land.py",
       "sha256": "6065b957ba4ece7e6707360fb1943849fffbcae72427c382ef97c751bc9761a6"
     },
     {
       "path": "mapbuilder/parking.py",
       "sha256": "4d2aea08d21769446d246fe5fb96b4575738d394e68cfd69f03bcdcf732a266e"
+    },
+    {
+      "path": "mapbuilder/railway.py",
+      "sha256": "ded287bfebed4f305ebe7f33ac7c4a80980bbe442fabb6dcf41323b101e75914"
     },
     {
       "path": "mapbuilder/shell.nix",
@@ -492,11 +508,11 @@
     },
     {
       "path": "mapbuilder/vehicles.py",
-      "sha256": "25c02fc2402e7696b8b5ce66ed8f76bd5e1a6a90d1ecd106024374397d0419e1"
+      "sha256": "d6d3102a02de30343668b753f1d62bfac436f8d486759030f8911a989889d1ac"
     },
     {
       "path": "mapbuilder/village.py",
-      "sha256": "28614d08e0dc1e15f68b5f92bf4fd924dae83141b617b8f04432e18efedf1217"
+      "sha256": "13bc2f2c0af80d1bb3cc40136582e571bcb2b8293c9ffae91dd874583c2965ba"
     },
     {
       "path": "mapbuilder/visuals.py",
@@ -536,7 +552,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8d88cffd3df0e1bc92c255ec611ebd5245ae8244c6a4defcea6d970dc71c083a"
+      "sha256": "046e2d1e1731366cccac5aa4bfe6bddc76936b4b1645acf6c4adaa3dcfae0822"
     }
   ]
 }

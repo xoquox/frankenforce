@@ -746,7 +746,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
-  if (profile == VEHICLE || profile==BRIDGE || profile==FERRY) flat = 0xff000000u | (face->material & 0xffffffu);
+  if (profile == VEHICLE || profile==BRIDGE || profile==FERRY || profile==RAIL || (profile==INTERIOR && (face->material&0x01000000u))) flat = 0xff000000u | (face->material & 0xffffffu);
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -800,6 +800,14 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
           int tx = (int)clampf((u + 2) * 32, 0, 127);
           int ty = (int)clampf(w * 32, 0, 127);
           color = gable_texture[style][ty][tx];
+        } else if(ground_surface(profile) && profile!=RAIL) {
+          unsigned seed=building->variant&65535u;
+          int iu=(int)floorf(u*5),iv=(int)floorf(w*5);unsigned noise=(unsigned)iu*73856093u^(unsigned)iv*19349663u^(seed*83492791u);
+          int grain=(int)(noise%11)-5;
+          if(profile==GRAVEL)grain=(int)(noise%23)-11;
+          if(profile==PAVING && (((int)floorf(u*8)&7)==0 || ((int)floorf(w*8)&7)==0))grain=-14;
+          color=RGB((unsigned)clampf(((flat>>16)&255)+grain,0,255),(unsigned)clampf(((flat>>8)&255)+grain,0,255),(unsigned)clampf((flat&255)+grain,0,255));
+          if(profile==ASPHALT && (seed&1) && ((fabsf(u)>building->half-.19f && fabsf(u)<building->half-.07f) || (fabsf(u)<.07f && ((int)floorf(w)%8+8)%8<3)))color=0xffd5d3bd;
         } else if (face->material == 0) {
           int tx = ((int)(u * (256.f / 11.2f))) & 255,
               ty = ((int)((w < 0 ? 0 : w) * (128.f / repeat))) & 127;
@@ -873,7 +881,7 @@ static bool occluded(View *v, const Building *b, const Actor *cam, float sy,
 static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
   float sy = sinf(yaw), cy = cosf(yaw), focal = v->focal,
         hor = v->h * .5f + tanf(pitch) * focal;
-  BuildingOrder order[10000];
+  static BuildingOrder order[MAX_BUILDINGS];
   size_t count_order = 0;
   for (uint32_t i = 0; i < map.building_count; i++) {
     const Building *b = &map.buildings[i];
@@ -1011,6 +1019,29 @@ static void impact_marks(View *v,const Actor *cam,float yaw,float pitch) {
     }
   }
 }
+static void tracer_lines(View *v,const Actor *cam,float yaw,float pitch) {
+  float sy=sinf(yaw),cy=cosf(yaw),horizon=v->h*.5f+tanf(pitch)*v->focal;
+  for(int i=0;i<TRACERS;i++) {
+    const Tracer *t=&game.tracers[i];if(!t->serial)continue;
+    float dx=t->tx-t->x,dy=t->ty-t->y,dz=t->tz-t->z,length=sqrtf(dx*dx+dy*dy+dz*dz);
+    if(length<.1f || t->age>length/850+.065f)continue;
+    float head=fminf(length,t->age*850),tail=fmaxf(0,head-18);if(head<.3f)continue;
+    float px[2],py[2],iz[2];bool visible=true;
+    for(int k=0;k<2;k++) {
+      float distance=k?head:tail,ratio=distance/length,x=t->x+dx*ratio-cam->x,z=t->z+dz*ratio-cam->z,y=t->y+dy*ratio;
+      float forward=x*sy+z*cy;if(forward<.15f){visible=false;break;}
+      iz[k]=1/forward;px[k]=v->w*.5f+(-x*cy+z*sy)*v->focal*iz[k];py[k]=horizon+(cam->y-y)*v->focal*iz[k];
+    }
+    if(!visible)continue;
+    int steps=(int)fmaxf(fabsf(px[1]-px[0]),fabsf(py[1]-py[0]))+1;if(steps>v->w+v->h)steps=v->w+v->h;
+    for(int step=0;step<=steps;step++) {
+      float f=step/(float)steps;int x=(int)(px[0]+(px[1]-px[0])*f),y=(int)(py[0]+(py[1]-py[0])*f);
+      if(x<world_left(v) || x>=world_right(v) || y<0 || y>=v->h)continue;
+      float depth=iz[0]+(iz[1]-iz[0])*f;size_t at=(size_t)y*v->w+x;
+      if(depth+.0000001f>=v->depth[at])v->pixels[at]=step>steps*.75f?0xffffedab:0xffc7ba82;
+    }
+  }
+}
 static void disc(View *v, int cx, int cy, int radius, uint32_t c) {
   for (int y = -radius; y <= radius; y++)
     for (int x = -radius; x <= radius; x++)
@@ -1031,6 +1062,15 @@ static void tactical_map(View *v, const Actor *a, bool full) {
     int bx=x0+(int)(map.ferry_route[2]/map.extent*size),bz=y0+(int)(map.ferry_route[3]/map.extent*size);
     line(v,ax,az,bx,bz,0xffd8debb);disc(v,ax,az,2,0xffd8debb);disc(v,bx,bz,2,0xffd8debb);
     text_draw(v,ax+5,az-8,"SEILFAEHRE",0xffe6d29a,1);
+  }
+  int next=mission_next();
+  if(next>=0) {
+    int sx=x0+(int)(a->x/map.extent*size),sz=y0+(int)(a->z/map.extent*size);
+    for(int k=next;k<OBJECTIVES;k++)if(!game.objectives[k].done){
+      int tx=x0+(int)(game.objectives[k].x/map.extent*size),tz=y0+(int)(game.objectives[k].z/map.extent*size);
+      line(v,sx,sz,tx,tz,k==next?0xffead28b:0xff819777);sx=tx;sz=tz;
+    }
+    text_draw(v,x0,y0+size+17,mission_action(game.mission,next),0xffead28b,1);
   }
   for (int k = 0; k < OBJECTIVES; k++) {
     Objective *o = &game.objectives[k];
@@ -1089,10 +1129,18 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
     if(!o->done&&d<distance){nearest=k;distance=d;}
   }
   rect(v,6,6,v->w-12,32,0xff172119);
-  /* Compact standing profile and vertical health bar. */
-  disc(v,17,13,3,pale);rect(v,14,17,7,9,pale);
-  line(v,15,25,13,33,pale);line(v,20,25,22,33,pale);
-  line(v,13,19,10,26,pale);line(v,21,19,26,23,pale);
+  /* The posture silhouette shares the health bar's muted palette. */
+  if(a->water_state==WATER_SWIM || a->stance==LIE) {
+    disc(v,24,24,3,pale);line(v,8,27,19,26,pale);line(v,8,29,18,27,pale);line(v,18,27,27,28,pale);
+    if(a->water_state==WATER_SWIM){line(v,8,33,26,33,dim);line(v,10,35,23,35,dim);}
+  } else if(a->stance==KNEEL) {
+    disc(v,18,18,3,pale);rect(v,15,22,6,6,pale);line(v,18,28,12,32,pale);line(v,12,32,8,32,pale);
+    line(v,19,28,24,28,pale);line(v,24,28,24,33,pale);line(v,20,24,27,25,pale);
+  } else {
+    disc(v,17,13,3,pale);rect(v,14,17,7,9,pale);
+    line(v,15,25,13,33,pale);line(v,20,25,22,33,pale);
+    line(v,13,19,10,26,pale);line(v,21,19,26,23,pale);
+  }
   rect(v,31,11,4,22,dim);
   int hp=(int)(clampf(a->hp/kits[a->kit].health,0,1)*22);
   rect(v,31,33-hp,4,hp,a->hp>kits[a->kit].health*.3f?pale:0xffdd896c);
@@ -1104,11 +1152,12 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   rect(v,157,25,4,6,a->ammo>0&&a->reload<=0?gold:dim);
   text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==1?"EINZEL":"AUTO",dim,1);
   int right=v->w-176;
-  snprintf(s,sizeof s,"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
+  snprintf(s,sizeof s,game.mission==3?"MAINUFER %d/%d  %02d:%02d":"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
            (int)game.time/60,(int)game.time%60);
   text_draw(v,right,11,s,pale,1);
+  nearest=mission_next();if(nearest>=0)distance=hypotf(a->x-game.objectives[nearest].x,a->z-game.objectives[nearest].z);
   if(nearest>=0)snprintf(s,sizeof s,"WEGPUNKT %c / %04d M",'A'+nearest,(int)distance);
-  else snprintf(s,sizeof s,"ALLE FUNKPUNKTE AKTIV");
+  else snprintf(s,sizeof s,game.mission==3?"MAINUFER GESICHERT":"ALLE FUNKPUNKTE AKTIV");
   text_draw(v,right,25,s,gold,1);
   if(v->zoom==1)gps(v,a);
   float heading=fmodf(180-yaw*180/PI+360,360);
@@ -1141,6 +1190,8 @@ static void weapon(View *v, Actor *a) {
   int x0 = v->w / 2 - (int)(size * .12f);
   int bottom = v->h + (int)(sinf(game.time * 8) * 2 *
       (fabsf(a->input.forward) + fabsf(a->input.strafe)));
+  if(a->stance==KNEEL)bottom+=size/20;
+  if(a->stance==LIE)bottom+=size/30;
   if (a->reload > 0) bottom += size / 7;
   if (a->flash > 0) bottom += size / 60;
   int y0 = bottom - size;
@@ -1335,6 +1386,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     rect(v, 0, 0, v->w, 3, 0xffc65b4a);
     rect(v, 0, v->h - 3, v->w, 3, 0xffc65b4a);
   }
+  tracer_lines(v,&cam,yaw,pitch);
   if (v->hide_hud) {
     original_view->ui_ms += (ff_perf_counter() - phase) * ms;
     original_view->render_calls++;
@@ -1357,7 +1409,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   for(int k=0;k<OBJECTIVES;k++) {
     Objective *o=&game.objectives[k];
     if (!o->done && hypotf(a->x - o->x, a->z - o->z) < 12) {
-      text_draw(v, cx - 96, cy + 35, "E HALTEN / FUNKPUNKT AKTIVIEREN", gold,
+      text_draw(v, cx - 96, cy + 35, mission_action(game.mission,k), gold,
                 1);
       rect(v, cx - 70, cy + 47, 140, 3, 0xff2a3929);
       rect(v, cx - 70, cy + 47, (int)(140 * o->progress / 5), 3, gold);
@@ -1379,9 +1431,9 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   if (help) {
     int x = v->w / 2 - 145, y = v->h / 2 - 68;
     rect(v, x - 8, y - 8, 306, 175, 0xff1b281d);
-    text_draw(v, x, y, "AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
+    text_draw(v, x, y, game.mission==3?"AUFTRAG: MAINUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
     text_draw(v, x, y + 17,
-              "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC HALTEN: KNIEN / X: LIEGEN\nLMB "
+              "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC KNIEN / X LIEGEN: UMSCHALTEN\nLMB "
               "SCHIESSEN / R NACHLADEN\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "
               "ESC MENUE\nF5 AUFLOESUNG / F11 "
               "VOLLBILD\nM KARTE / F1 HILFE AUS",

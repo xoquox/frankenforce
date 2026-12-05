@@ -160,7 +160,7 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     break;
   case UI_MISSIONS:
     for (int i = 0; i < MISSION_COUNT; i++)
-      row(l, 94 + i * 33, 265, missions[i].name);
+      row(l, 89 + i * 30, 265, missions[i].name);
     row(l, 242, 265, "WEITER ZUR AUSRUESTUNG");
     row(l, 275, 265, "ZURUECK");
     break;
@@ -376,7 +376,7 @@ static UiAction activate(Menu *u) {
       u->mission = selected;
       break;
     }
-    if (selected == 3)
+    if (selected == MISSION_COUNT)
       menu_open(u, UI_LOADOUT);
     else
       return back(u);
@@ -559,6 +559,29 @@ static void figure_preview(View *v,const Menu *u,int x0,int y0,int width,int hei
     if(c>>24)fill(v,x0+x,y0+y,1,1,c);
   }
 }
+static void briefing_map(View *v,const View *source,int mission,int x0,int y0) {
+  float x,z;Point goals[OBJECTIVES];mission_points(mission,&x,&z,goals);
+  Point path[6]={{x,z}};int count=1;
+  if(mission==3){path[count++]=(Point){1370,3450};path[count++]=(Point){1150,3210};}
+  for(int k=0;k<OBJECTIVES;k++)path[count++]=goals[k];
+  float xmin=x,xmax=x,zmin=z,zmax=z;
+  for(int i=1;i<count;i++){xmin=fminf(xmin,path[i].x);xmax=fmaxf(xmax,path[i].x);zmin=fminf(zmin,path[i].z);zmax=fmaxf(zmax,path[i].z);}
+  float scale=fmaxf((xmax-xmin+240)/256,(zmax-zmin+240)/104),cx=(xmin+xmax)*.5f,cz=(zmin+zmax)*.5f;
+  for(int yy=0;yy<104;yy++)for(int xx=0;xx<256;xx++) {
+    int mx=(int)((cx+(xx-128)*scale)/map.extent*256),mz=(int)((cz+(yy-52)*scale)/map.extent*256);
+    uint32_t color=mx>=0&&mx<256&&mz>=0&&mz<256?source->minimap[mz*256+mx]:0xff162019;
+    fill(v,x0+xx,y0+yy,1,1,color);
+  }
+  int previous_x=0,previous_y=0;
+  for(int i=0;i<count;i++) {
+    int px=x0+128+(int)((path[i].x-cx)/scale),py=y0+52+(int)((path[i].z-cz)/scale);
+    if(i){int dx=px-previous_x,dy=py-previous_y,steps=abs(dx)>abs(dy)?abs(dx):abs(dy);for(int k=0;k<=steps;k++)fill(v,previous_x+(steps?dx*k/steps:0),previous_y+(steps?dy*k/steps:0),1,1,0xffe6ce8c);}
+    fill(v,px-2,py-2,5,5,i?0xffe6ce8c:0xffd5ecce);
+    if(i==0)text_draw(v,px+5,py-4,"START",0xffe0e9ce,1);
+    else if(i>=count-OBJECTIVES){char label[2]={(char)('A'+i-(count-OBJECTIVES)),0};text_draw(v,px+5,(int)clampf(py+(i==count-1?-12:i==count-2?5:-4),y0,y0+95),label,0xffefe3b5,1);}
+    previous_x=px;previous_y=py;
+  }
+}
 void menu_draw(View *view, const Menu *u, const char *status) {
   if (u->page == UI_CLOSED)
     return;
@@ -613,10 +636,8 @@ void menu_draw(View *view, const Menu *u, const char *status) {
     text_draw(v, l.x + 312, l.y + 98, missions[u->mission].route, gold, 1);
     paragraph(v, l.x + 312, l.y + 122, missions[u->mission].description, 42,
               pale);
-    paragraph(v, l.x + 312, l.y + 178,
-              "Drei Ziele. Neun Gegner. Gleiche echte Gelaendekarte, "
-              "unterschiedliche Einsatzorte.",
-              42, muted);
+    briefing_map(v,view,u->mission,l.x+312,l.y+168);
+    for(int k=0;k<OBJECTIVES;k++)text_draw(v,l.x+312,l.y+280+k*10,mission_action(u->mission,k),muted,1);
   }
   if (u->page == UI_LOADOUT) {
     char stats[100];const Weapon *w=&weapons[u->weapon];
@@ -708,7 +729,7 @@ int menu_self_test(void) {
   menu_event(&u, &e, &v, 0, 0);
   if (u.mission != 2)
     return 1;
-  u.selected = 3;
+  u.selected = MISSION_COUNT;
   menu_event(&u, &e, &v, 0, 0);
   if (u.page != UI_LOADOUT)
     return 1;

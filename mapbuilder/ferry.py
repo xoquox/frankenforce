@@ -56,13 +56,36 @@ def prepare(river,kind,cell,ground,roads):
     result.append(box(ribbon(ca,cb,.045),[level+2.7]*4,.045))
     # The moving deck is indexed across its complete route by the runtime.
     centre=(a[0]+ux*5,a[1]+uz*5);p=(centre[0]-ux*2.5,centre[1]-uz*2.5);q=(centre[0]+ux*2.5,centre[1]+uz*2.5)
-    boat=bytearray(box(ribbon(p,q,3.8),[level]*4,.38));struct.pack_into('<I',boat,32,13<<16)
-    # Low side rails leave the longitudinal boarding openings clear.
+    boat=bytearray(box(ribbon(p,q,3.8),[level]*4,.48));struct.pack_into('<I',boat,32,13<<16)
+    def tint(record,color):
+        data=bytearray(record);count=struct.unpack_from('<I',data,40)[0];points=struct.unpack_from('<I',data,36)[0]
+        for face in range(count):struct.pack_into('<I',data,44+points*8+face*64,0x01000000|color)
+        return data
+    def add(part,color):
+        part=tint(part,color);points=struct.unpack_from('<I',part,36)[0]
+        count=struct.unpack_from('<I',boat,40)[0];extra=struct.unpack_from('<I',part,40)[0]
+        boat.extend(part[44+points*8:]);struct.pack_into('<I',boat,40,count+extra)
+    boat=tint(boat,0x3e5b58)
+    # Wooden deck strips and a painted hull keep the passenger platform readable.
+    for i in range(14):
+        offset=(i-6.5)*.255
+        pa=(p[0]+nx*offset,p[1]+nz*offset);qa=(q[0]+nx*offset,q[1]+nz*offset)
+        add(box(ribbon(pa,qa,.244),[level+.018]*4,.025),(0x938263,0x88785b,0x9b8968)[i%3])
     for side in (-1,1):
+        for t in (0,.25,.5,.75,1):
+            x=p[0]+(q[0]-p[0])*t+nx*side*1.78;z=p[1]+(q[1]-p[1])*t+nz*side*1.78
+            add(box([(x-.055,z-.055),(x+.055,z-.055),(x+.055,z+.055),(x-.055,z+.055)],[level+1.02]*4,1.02),0xaeb4a3)
         pa=(p[0]+nx*side*1.78,p[1]+nz*side*1.78);qa=(q[0]+nx*side*1.78,q[1]+nz*side*1.78)
-        rail=box(ribbon(pa,qa,.09),[level+.85]*4,.10)
-        count=struct.unpack_from('<I',boat,40)[0];extra=struct.unpack_from('<I',rail,40)[0]
-        boat.extend(rail[76:]);struct.pack_into('<I',boat,40,count+extra)
-    struct.pack_into('<f',boat,4,level+.85)
+        for lift in (.48,1.02):add(box(ribbon(pa,qa,.07),[level+lift]*4,.07),0xb9bca9)
+        for t in (.08,.92):
+            x=p[0]+(q[0]-p[0])*t+nx*side*1.46;z=p[1]+(q[1]-p[1])*t+nz*side*1.46
+            add(box([(x-.11,z-.11),(x+.11,z-.11),(x+.11,z+.11),(x-.11,z+.11)],[level+.30]*4,.30),0x474e49)
+    # A compact rope-drive cabinet and a rescue marker sit outside the walkway.
+    x=centre[0]+nx*1.42;z=centre[1]+nz*1.42
+    add(box([(x-.23,z-.23),(x+.23,z-.23),(x+.23,z+.23),(x-.23,z+.23)],[level+.73]*4,.73),0x6a7660)
+    add(box([(x-.14,z-.15),(x+.14,z-.15),(x+.14,z+.15),(x-.14,z+.15)],[level+.84]*4,.11),0xaeb1a0)
+    x=centre[0]-nx*1.80;z=centre[1]-nz*1.80
+    add(box([(x-.12,z-.05),(x+.12,z-.05),(x+.12,z+.05),(x-.12,z+.05)],[level+.79]*4,.28),0xd8a05b)
+    struct.pack_into('<f',boat,4,level+1.02)
     route=[a[0]+ux*5,a[1]+uz*5,b[0]-ux*5,b[1]-uz*5,level,3.8,5]
     return result,bytes(boat),route,{'fictional':True,'landing_points_m':ends,'access_path_distance_m':[d for d,q in access],'cable_ferry_route':route,'description':'Fictional pedestrian cable ferry; not an existing transport service.'}

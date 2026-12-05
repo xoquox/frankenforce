@@ -1,5 +1,6 @@
 #include "audio.h"
 #include "midi_output.h"
+#include "menu.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,9 +18,11 @@ enum { RIFLE, SNIPER, SMG, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND
 typedef struct { int16_t *pcm; unsigned count; } Sample;
 typedef struct { Sample *sample; unsigned pos; int left,right,priority; } Voice;
 typedef struct { uint32_t frame; unsigned char status,a,b; } Event;
-static Sample samples[SAMPLES],theme;
+static Sample samples[SAMPLES],theme,songs[2];
 static Voice voices[VOICES];
-static Event events[EVENTS];
+static Event scores[2][EVENTS],*events=scores[0];
+static unsigned score_counts[2];
+static int song_index;
 static unsigned event_count,theme_pos,event_pos;
 static int16_t sine[1024];
 static bool opened,hardware,ready,title=true,hw_running,started;
@@ -43,8 +46,8 @@ static bool variable(const unsigned char **p,const unsigned char *end,unsigned *
   }
   return false;
 }
-static bool load_midi(void) {
-  char path[128];ff_native_path(path,sizeof path,"assets/audio/title.mid");
+static bool load_midi(const char *name) {
+  char path[128];char portable[100];snprintf(portable,sizeof portable,"assets/audio/%s.mid",name);ff_native_path(path,sizeof path,portable);
   FILE *f=fopen(path,"rb");if (!f) return false;
   unsigned char data[65536];size_t size=fread(data,1,sizeof data,f);bool excess=fgetc(f)!=EOF;
   fclose(f);
@@ -95,12 +98,22 @@ static void synth_note(unsigned note,unsigned velocity,unsigned program,unsigned
     phase+=increment;
     int value=sine[phase>>22];
     if (channel==9) { noise=noise*1664525u+1013904223u;value=(int)(noise>>17)-16384; }
+    else if(program==29 || program==30) {
+      int saw=(int)(phase>>17)-16384;
+      float drive=(value*2+saw)*.00011f;
+      value=(int)(drive/(1+fabsf(drive))*19000);
+      value=(value*3+sine[(phase*2u)>>22])/4;
+    }
     else if (program>=48 && program<56) value=(value*4+sine[(phase*2u)>>22]+sine[(phase*3u)>>22]/3)/5;
     else if (program>=56 && program<64) value=(value*6+sine[(phase*2u)>>22]*2+sine[(phase*3u)>>22])/9;
     else if (program>=32 && program<40) value=(value*4+sine[(phase*2u)>>22])/5;
     unsigned attack=program>=48 && program<56 ? RATE/20 : program>=56 && program<64 ? RATE/33 : RATE/80;
     float envelope=fminf(1,i/(float)attack);
-    if (channel==9) envelope*=expf(-(float)i/(RATE/35.f));
+    if (channel==9) {
+      if(note==36){value=(sine[phase>>22]*3+value)/4;envelope*=expf(-(float)i/(RATE/18.f));}
+      else envelope*=expf(-(float)i/(RATE/(note==42?55.f:35.f)));
+    }
+    else if(program==29 || program==30)envelope*=.62f+.38f*expf(-(float)i/(RATE/9.f));
     else if (i>=length) envelope*=1-(i-length)/(float)(tail?tail:1);
     int sample=theme.pcm[start+i]+(int)(value*envelope*velocity/(127.f*9));
     theme.pcm[start+i]=(int16_t)(sample>32767?32767:sample< -32768?-32768:sample);
@@ -195,7 +208,12 @@ bool audio_init(void) {
   if (ready) return opened || hardware;
   for (int i=0;i<1024;i++) sine[i]=(int16_t)(sinf(i*6.28318530718f/1024)*16384);
   const char *names[FOOTSTEP_FIRST]={"rifle","sniper","smg","hit","reload","objective","click"};
-  if (!load_midi() || !bake_theme()) { audio_close();return false; }
+  for(int song=0;song<2;song++) {
+    events=scores[song];theme=(Sample){0};
+    if(!load_midi(song?"pause":"title") || !bake_theme()){free(theme.pcm);theme=(Sample){0};audio_close();return false;}
+    songs[song]=theme;score_counts[song]=event_count;
+  }
+  song_index=0;theme=songs[0];events=scores[0];event_count=score_counts[0];
   for (unsigned i=0;i<FOOTSTEP_FIRST;i++) if (!load_effect(i,names[i])) { audio_close();return false; }
   const char *surfaces[FOOT_SURFACES]={"grass","stone","gravel","leaves","water"};
   for(unsigned surface=0;surface<FOOT_SURFACES;surface++)for(unsigned variant=0;variant<STEP_VARIANTS;variant++) {
@@ -218,7 +236,8 @@ void audio_close(void) {
   if (opened) { SDL_CloseAudio();opened=false; }
   ff_midi_close();hardware=hw_running=false;
   for (unsigned i=0;i<SAMPLES;i++) { free(samples[i].pcm);samples[i]=(Sample){0}; }
-  free(theme.pcm);theme=(Sample){0};memset(voices,0,sizeof voices);
+  for(int i=0;i<2;i++){free(songs[i].pcm);songs[i]=(Sample){0};}
+  theme=(Sample){0};events=scores[0];song_index=0;memset(voices,0,sizeof voices);
   ready=false;memory=0;midi_mode=-1;tracked=false;speech_gap=0;was_active=false;last_page=-1;started=false;
   title=true;music_gain=0;theme_pos=0;event_count=0;
 }
@@ -248,7 +267,13 @@ failed:
 }
 void audio_tick(int listener,bool active,int page,int selection,float dt) {
   if (!ready) return;
-  lock();title=!active;unlock();midi_tick(!active);
+  int desired=!active?0:page!=UI_CLOSED?1:-1;
+  if(desired>=0 && desired!=song_index) {
+    if(hw_running)ff_midi_silence();
+    hw_running=false;
+    lock();song_index=desired;theme=songs[desired];events=scores[desired];event_count=score_counts[desired];theme_pos=0;music_gain=0;unlock();
+  }
+  lock();title=desired>=0;unlock();midi_tick(desired>=0);
   if (last_page>=0 && (page!=last_page || selection!=last_selection)) play(CLICK_SOUND,.55f,0,1);
   last_page=page;last_selection=selection;
   if (!active || !tracked || !was_active) {
@@ -322,6 +347,9 @@ int audio_self_test(void) {
   }
   fail|=!early || early<late*20;
   free(theme.pcm);theme=song;
+  fail|=songs[0].count==songs[1].count || !songs[1].pcm;
+  int pause_peak=0;for(unsigned i=0;i<songs[1].count;i++)if(abs(songs[1].pcm[i])>pause_peak)pause_peak=abs(songs[1].pcm[i]);
+  fail|=pause_peak!=12000;
   int16_t output[4096];music_gain=256;title=true;theme_pos=0;
   mix(NULL,(Uint8 *)output,sizeof output);
   unsigned energy=0;for (unsigned i=0;i<4096;i++) energy+=(unsigned)abs(output[i]);

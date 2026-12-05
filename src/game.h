@@ -7,14 +7,16 @@
 #include "types.h"
 #define PI 3.14159265358979323846f
 #define PLAYERS 16
-#define BOTS 9
+#define BOTS 15
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 8
+#define PROTOCOL 9
 #define FACE_COUNT 16
 #define IMPACTS 64
-#define MISSION_COUNT 3
+#define TRACERS 32
+#define MAX_BUILDINGS 20000
+#define MISSION_COUNT 4
 #define WEAPON_COUNT 3
 #define KIT_COUNT 3
 #define STEP (1.0f / 60.0f)
@@ -36,11 +38,11 @@ typedef struct {
   float nx, ny, nz, plane, shade;
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
-enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE, FERRY };
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE, FERRY, INTERIOR, RAIL };
 #define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
-  return style == ASPHALT || style == GRAVEL || style == PAVING;
+  return style == ASPHALT || style == GRAVEL || style == PAVING || style == RAIL;
 }
 typedef struct {
   float base, eaves, rise, ux, uz, middle, half;
@@ -104,6 +106,9 @@ typedef struct {
 extern const Mission missions[MISSION_COUNT];
 extern const Weapon weapons[WEAPON_COUNT];
 extern const Kit kits[KIT_COUNT];
+void mission_points(int mission,float *x,float *z,Point goals[OBJECTIVES]);
+const char *mission_action(int mission,int goal);
+int mission_next(void);
 typedef struct {
   float yaw, pitch, forward, strafe;
   uint32_t buttons;
@@ -143,10 +148,13 @@ typedef struct {
 } Objective;
 enum { HIT_NONE, HIT_HEAD, HIT_TORSO, HIT_ARM, HIT_LEG };
 typedef struct { float x,y,z,nx,ny,nz; uint32_t serial; float age; } Impact;
+typedef struct { float x,y,z,tx,ty,tz,age; uint32_t serial; } Tracer;
 typedef struct {
   Actor actors[ACTORS];
   Impact impacts[IMPACTS];
-  uint32_t impact_serial;
+  uint32_t impact_serial, tracer_serial;
+  Tracer tracers[TRACERS];
+  uint32_t ferry_passengers;
   Objective objectives[OBJECTIVES];
   float ferry_position, ferry_target;
   float time;

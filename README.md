@@ -58,8 +58,9 @@ Alle drei Missionen verwenden dieselbe echte Stettfeld-Karte mit verschiedenen S
 | Funkstille | Funknetz am Ortsrand wiederherstellen |
 | Dorfpatrouille | Kontrollpunkte im Ortskern sichern |
 | Höhenlinie | Beobachtungsposten in den nördlichen Hügeln sichern |
+| Mainufer | Ab Dippach die Vorposten Richtung Eschenbach passieren, Fähre sichern und nach Stettfeld übersetzen |
 
-Die erste Version verwendet in allen Varianten drei aktivierbare Punkte und neun Gegner. Weitere Missionsarten und Karten können später ergänzt werden.
+Die drei Sicherungseinsätze besitzen je drei Funkpunkte und neun Gegner. **Mainufer** besitzt 15 Gegner: sechs an drei Vorposten, sechs an der südlichen Fährseite und drei am anderen Ufer. Vorposten lassen sich umgehen oder bekämpfen. Wegpunkt A wird beim Erreichen bestätigt; für B müssen die sechs Fährwachen besiegt und danach E fünf Sekunden gehalten werden. Anschließend die Fähre mit E starten; die Ankunft auf der Stettfelder Seite erfüllt C. Die Missionsauswahl zeigt Route, Wegpunkte und Aktionen auf der Karte. **M** zeigt im Einsatz die Verbindung zum nächsten aktiven Wegpunkt und die weitere Zielreihenfolge.
 
 | Primärwaffe | Magazin | Schaden | Schussabstand | Reichweite |
 |---|---:|---:|---:|---:|
@@ -71,12 +72,13 @@ Feldausrüstung bietet normales Tempo und 100 Lebenspunkte. Die Schutzweste erh�
 
 ## Spielen
 
-Drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden halten**. Neun einfache Gegner bewachen die Punkte. Alle Spieler arbeiten zusammen; Funkpunkte und Gegner sind gemeinsam. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen füllt das Magazin wieder auf. Es gibt keinen Friendly Fire. Nach Aktivierung aller Punkte erscheint die Erfolgsmeldung; die Karte bleibt begehbar. Neustart des Hosts/Servers setzt die Mission zurück.
+In den Sicherungseinsätzen drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden halten**. Neun einfache Gegner bewachen die Punkte. Alle Spieler arbeiten zusammen; Funkpunkte und Gegner sind gemeinsam. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen füllt das Magazin wieder auf. Es gibt keinen Friendly Fire. Nach Aktivierung aller Punkte erscheint die Erfolgsmeldung; die Karte bleibt begehbar. Neustart des Hosts/Servers setzt die Mission zurück.
 
 | Taste | Aktion |
 |---|---|
 | WASD, Maus oder Pfeiltasten | Laufen, seitwärts gehen, Blickrichtung |
 | Linke Maustaste / R | Schießen / Nachladen |
+| C / X | Knien / Liegen umschalten; erneut drücken zum Aufstehen |
 | Rechte Maustaste / Z | Zielfernrohr des Präzisionsgewehrs ein-/ausschalten |
 | Mausrad / + / − | Vergrößerung: 2×, 4×, 8×, 16×, 32× |
 | Shift / Leertaste | Rennen / Springen |
@@ -130,8 +132,11 @@ sind angenähert. Durchgehende Gartenmauern mit offenen Zugängen ergänzen das
 Dorf. Diese Einfassungen sind aus Gebäudeabständen angenähert und stellen keine
 vermessenen Flurstücksgrenzen dar.
 
-**C halten:** knien; **X halten:** liegen. Nach dem Loslassen steht die Figur auf,
-sofern darüber genügend Platz ist. Die Bewegung sinkt auf 1,9 m/s beim Knien
+**C kurz drücken:** zwischen Stehen und Knien wechseln. **X kurz drücken:**
+zwischen Stehen und Liegen wechseln. Die Haltung bleibt nach dem Loslassen erhalten.
+Aufstehen benötigt genügend Platz über der Figur. Das Männchen links oben zeigt
+Stehen, Knien, Liegen beziehungsweise Schwimmen. Die Knieperspektive liegt
+bei etwa 1,08 m statt 1,75 m im Stehen. Die Bewegung sinkt auf 1,9 m/s beim Knien
 und 0,8 m/s beim Kriechen, jeweils mit Ausrüstungsfaktor. Sichtpunkt, Schussursprung,
 Trefferzonen und sichtbare Körperhaltung folgen der Haltung. Im Wasser bleiben
 Wat- und Schwimmgeschwindigkeit maßgeblich.
@@ -142,7 +147,8 @@ begehbar. Die kurze Unterführung westlich des Dorfes folgt dem kartierten
 Durchfahrtshinweis von 3,1 m; lichte Höhen und Bauwerksteile sind spielerisch
 angenähert. Alle vorbereiteten Bauwerke stehen in `data/sources.json`.
 
-Eine **fiktive Fußgänger-Seilfähre** liegt am Main südwestlich des Dorfes, bei
+Die Fähre besitzt Holzplanken, einen lackierten Rumpf, Geländerstützen, Poller
+und einen kompakten Seilantrieb. Eine **fiktive Fußgänger-Seilfähre** liegt am Main südwestlich des Dorfes, bei
 lokalen Kartenmetern ungefähr (719, 2688) und (745, 2596). Beide Anleger besitzen
 kurze Zugänge zu vorhandenen Wegen. Auf die Plattform springen und **E drücken**
 startet die automatische Fahrt mit 2 m/s. Am leeren Anleger ruft **E** die Fähre
@@ -150,6 +156,16 @@ herüber. Ein erneuter Tastendruck ist nötig; gehaltenes E kehrt die Fahrt nich
 Mitfahrende Spieler werden transportiert. Der Server steuert Position und Ziel
 für alle Teilnehmer. Die Fähre ist frei erfundener Missionsinhalt und bezeichnet
 keine tatsächlich vorhandene Verkehrsverbindung. **M** zeigt die Anleger als „SEILFAEHRE“ auf der Karte.
+
+Die zweigleisige Bahnstrecke verwendet beide kartierten Gleisachsen mit jeweils
+zwei Schienen, Schwellen und Schotterbett. Die kartierten Bahnbrücken und die
+westliche, als Tunnel kartierte Wegquerung besitzen getrennte obere und untere
+Ebenen. Konstruktion und lichte Höhen sind angenähert.
+
+Schüsse besitzen sichtbare, bewegte Leuchtspuren mit Tiefenprüfung gegen Gelände
+und Gebäude. Die Spur verbindet den Waffenlauf mit dem tatsächlichen Trefferpunkt.
+Treffer werden unmittelbar ausgewertet; die sichtbare Spur ergänzt die Schussdarstellung.
+Der Server überträgt die Spuren in getrennten UDP-Paketen.
 
 ## Ton und MIDI-Musik
 
@@ -160,9 +176,12 @@ festen Belag, Kies, Laub und feuchten Boden beim Waten. Straßenflächen und die
 Klang; Varianten wechseln mit den Schritten. Treffer, Nachladen, Missionsfortschritt
 und Menüs haben eigene Geräusche.
 Entfernte Geräusche werden leiser und im Stereobild positioniert. Die eigene
-Titelmelodie **Fränkische Wacht** liegt als `assets/audio/title.mid` bei und läuft
-in Titel-, Missions- und Ausrüstungsmenüs. Beim Einsatzstart blendet sie aus;
-im Spielmenü laufen die Spielgeräusche weiter.
+Die Titelmelodie **Mainlinie** (`assets/audio/title.mid`) ist eine eigene rockige
+MIDI-Komposition mit Gitarren, Bass und Schlagzeug bei 128 BPM. In einem während
+des Einsatzes geöffneten Menü läuft **Fränkische Wacht** (`pause.mid`). Beim
+Schließen blendet die Musik aus; Simulation, Netzwerk und Geräusche laufen weiter.
+Beide Stücke sind eigene Kompositionen. Die interne Synthese unterstützt
+Gitarrenklänge; ein Hardware-MIDI-Ausgang erhält die General-MIDI-Instrumente.
 
 Unter **Einstellungen → Ton und MIDI-Musik** sind Geräusch-, Stimmen- und Musiklautstärke
 getrennt einstellbar. **MIDI-Ausgabe: Auto / Hardware** verwendet einen passenden
@@ -188,9 +207,9 @@ Entfernung und Sichtdeckung dämpfen sie. Der Regler **Stimmen** kann sie stumms
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN8** und dieselbe **DCMAP013-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FFN9** und dieselbe **DCMAP014-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
-Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; beide Paketarten bleiben unter 1.500 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
+Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; Figurensnapshots benötigen 1.444 Byte, Einschlagspuren höchstens 1.304 Byte und getrennte Leuchtspurpakete höchstens 920 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
 ## Darstellung und Speicher
 
@@ -198,15 +217,15 @@ Das Gelände verwendet einen **CPU-Voxel-Space-Höhenfeldrenderer**. Tiefenreihe
 
 Gebäude verwenden die amtlichen LoD2-Grundrisse, Wandflächen und Dachflächen. OSM ergänzt Gebäude, die im LoD2-Bestand fehlen. Unterschiedliche Traufhöhen, Firste, Walmdächer, Pultdächer, Flachdächer und Turmflächen bleiben erhalten. Ein eigener **CPU-Span-Rasterizer** zeichnet diese perspektivisch mit Tiefenpuffer, naher Clipping-Ebene und gerichteter Beleuchtung. Vorn liegende Gebäude werden zuerst gezeichnet; vollständig verdeckte Gebäude werden ausgelassen. Fenster und Türen bleiben feine Texturdetails. Bodenraster, Gebäudegrundrisse und Hauskollisionen sind getrennt.
 
-Straßen im Umkreis von 720 m um das Ortszentrum erhalten scharf begrenzte, dem Gelände folgende CPU-Flächen mit OSM-Breiten oder Breiten nach Straßenklasse. Asphalt, Schotter und Pflaster sind unterscheidbar; Wohn- und Zufahrtsstraßen besitzen schmale Randsteine. Sichtweite und Zoom begrenzen die Detailflächen; entfernte Straßen bleiben Teil des Höhenfelds. Straßenflächen blockieren die Bewegung nicht.
+Straßen im gesamten vorbereiteten Kartenausschnitt erhalten scharf begrenzte, dem Gelände folgende CPU-Flächen mit OSM-Breiten oder Breiten nach Straßenklasse. Asphalt, Schotter und Pflaster verwenden dezente vorbereitete Varianten und feine CPU-Oberflächendetails. Landstraßen besitzen Randlinien und gestrichelte Mittellinien; Autobahnfahrbahnen erhalten Fahrstreifenmarkierungen. Wohn- und Zufahrtsstraßen besitzen schmale Randsteine. Sichtweite und Zoom begrenzen die Detailflächen; entfernte Straßen bleiben Teil des Höhenfelds. Straßenflächen blockieren die Bewegung nicht.
 
 Amtliche Nutzungsgruppen und ergänzende OSM-Tags unterscheiden Wohnhäuser, Wirtschaftsgebäude, Garagen und Kirchen. Dachfarben werden vorab aus einem DOP20-Luftbild in eine kleine Palette übertragen. Fassaden besitzen verschiedene Putzfarben, Fensterarten, Fensterläden, dunkles Fachwerk mit Ständern, Riegeln und diagonalen Streben sowie Sockel. Wohnhausfenster werden je Wand in vollständigen Reihen mit ungefähr 5,6 m Abstand aufbereitet. Wandränder bleiben frei, Giebel erhalten höchstens ein mittiges Fenster, dessen gesamter Rahmen unter die Dachkante passen muss. Die Fenster- und Geschossaufteilung ist angenähert; es werden keine vermessenen Fenster oder Fassaden behauptet. Mariä Himmelfahrt verwendet ihre LoD2-Dach- und Turmflächen. Kartierte Mauern und Bänke sowie angenäherte Friedhofseinfassungen mit Zugängen und Grabsteinen ergänzen den Ort. Gärten erhalten sparsame Büsche, einzelne kleinere Bäume und zusammenhängende niedrige Mauern entlang angenäherter Gartengrenzen mit offenen Zufahrten. Die Anordnung ist angenähert und stellt keine vermessenen Grundstücksgrenzen dar. DOP20-Grünbereiche geben Gartenflächen eine vorberechnete Rasenfarbe. Straßen und Gebäudeflächen werden bei der Dekoration ausgespart. Mauern und massive Dekoration haben Kollision.
 
 Bäume, Gartenbüsche und lebende Figuren sind Sprites. Fallende und tote Figuren verwenden acht kompakte vorbereitete Körperflächen-Posen mit je 1.100 Dreiecken. Position und Blickrichtung bleiben fest zur Karte; der CPU-Rasterizer projiziert sie perspektivisch und prüft die Tiefe wie bei anderen festen Objekten. Figuren besitzen acht Blickrichtungen und 60 Posen: Stand, acht Laufschritte mit gesenkter und acht mit angelegter Waffe, drei Bilder fürs Anlegen, Zielen, Schuss und Rückstoß, drei Trefferreaktionen, acht Phasen des Umfallens und acht Schwimmposen sowie je neun Knie- und Liegeposen. Die Schrittphase folgt der zurückgelegten Strecke. Gegner patrouillieren unabhängig vom Spieler. Im Gefecht wechseln sie zwischen Stehen, Knien und Liegen; innerhalb von 16 m stehen sie auf. Ihr Sichtfeld beträgt 110 Grad bei höchstens 140 m; Gelände und Gebäude verdecken Ziele. Sichtkontakt benötigt eine kurze Reaktionszeit. Schritte sind im Nahbereich hörbar, Rennen und Schüsse weiter; Deckung dämpft Geräusche. Verdächtige Geräusche lösen eine Untersuchung aus. Gegner drehen sich zum bemerkten Ort, bewegen sich bei bestätigtem Sichtkontakt vorwärts und seitlich und halten für gezieltes Feuer kurz an. Bei verlorener Sicht suchen sie am letzten bekannten Ort; ohne weiteren Kontakt kehren sie zur Patrouille zurück. Seiten- und Rückenansichten folgen ihrer eigenen Blickrichtung. Der Server überträgt Schrittphase, Anlegen, Treffer-/Sterbephase, Gesicht, Haltung, Fährenposition und Schusszustand; Clients führen die Animation zwischen Paketen weiter. Gartenbüsche werden bis 180 m, Gartenbäume bis 420 m gezeichnet; das Zielfernrohr verlängert diese Detailreichweiten. Gartenpflanzen werden nicht zu Waldkronengruppen zusammengefasst. Der Wald besitzt einen räumlichen 32-m-Index und zwischengespeicherte Bodenhöhen. Entfernte Baumkronen werden zu kleinen Sprite-Gruppen zusammengefasst; Nähe und Vergrößerung schalten auf einzelne Bäume um. Konservative Tiefenkacheln verwerfen verdeckte Bäume, transparente Sprite-Ränder werden übersprungen. Das Zielfernrohr rendert nur den benötigten Ausschnitt. Die drei Waffenansichten verwenden vereinfachte, gemalte 384×384-Bilder mit transparentem Hintergrund. Soldatenbilder besitzen 100×112 Pixel, Sterbeposen 128×112 Pixel. Eine gemeinsame 256-Farben-Palette hält Körper, Köpfe und Menüvorschauen kompakt im Speicher. PKWs, Kleinbusse und kleine LKWs sind kleine, fest ausgerichtete CPU-Flächenmodelle in drei Farben; 85 Fahrzeuge stehen verteilt an Ortsstraßen und Einfahrten. Sie bieten Kollision und Sichtdeckung und sind nicht fahrbar. Fahrzeuge nutzen dieselbe Software-Projektion und Tiefenprüfung wie Gebäude. Waffen- und Soldatenbilder liegen fertig unter `assets/visuals.ffz`. Herkunft und Prompts der mit dem eingebauten Bildwerkzeug erzeugten Waffenbilder und der prozeduralen Figuren stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md). SDL präsentiert lediglich den fertigen Pixelpuffer über eine Software-Surface. Der Code verwendet keinen GPU-3D-Renderer, OpenGL oder Vulkan. Der Desktop-Compositor kann das fertige Fenster anschließend selbst über die GPU darstellen.
 
-Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **40,64 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,81 MiB Grafikpixel, Farbpaletten und vorbereitete Körperflächen, bei Audio etwa 2,14 MiB für Geräusche, Stimmen und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Mit Audio liegt die aktuelle Messung bei 66,64 MiB und damit über dem Entwicklungsziel. Das ist keine Messung des gesamten Betriebssystems.
+Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **56,02 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 9,81 MiB Grafikpixel, Farbpaletten und vorbereitete Körperflächen, bei Audio etwa 3,41 MiB für Geräusche, Stimmen und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Mit Audio liegt die aktuelle Messung bei 83,64 MiB und damit über dem Entwicklungsziel. Das ist keine Messung des gesamten Betriebssystems.
 
-OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Hausinnenräume, echte Fensteröffnungen, Höhlen, Zerstörung und frei steuerbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; die kartierten A70-Brücken im Spielkreis und die Überführung Richtung Kieswerk besitzen getrennte Fahrbahnebenen; Bauwerksmaße und Unterführungskorridore sind angenähert. Bäume haben keine Kollision; die KI verwendet einfache Patrouillen- und Angriffsabläufe.
+OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Vier ausgewählte Gebäude in Dippach und Stettfeld besitzen offene Eingänge und angenäherte, begehbare Einzelräume mit Boden und Dachunterseite. Innenräume und Türen sind Missionsgestaltung; sie behaupten keine reale Raumaufteilung. Echte Fensteröffnungen, Höhlen, Zerstörung und frei steuerbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; die kartierten A70-Brücken im Spielkreis und die Überführung Richtung Kieswerk besitzen getrennte Fahrbahnebenen; Bauwerksmaße und Unterführungskorridore sind angenähert. Bäume haben keine Kollision; die KI verwendet einfache Patrouillen- und Angriffsabläufe.
 
 ## Leistungsmessungen
 
@@ -214,16 +233,16 @@ Intel Core i5-6200U, auf **einen CPU-Kern** gebunden, feste Ansichten und je 180
 
 | Ansicht | Auflösung | FPS | Spitzen-RAM des gesamten Prozesses |
 |---|---:|---:|---:|
-| Ortsansicht, feste Nordrichtung | 1280×720 | 43,9 | 71,1 MiB |
-| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 101,5 | 64,1 MiB |
-| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 68,5 | 64,1 MiB |
-| Zielfernrohr 32×, Nordrichtung | 1280×720 | 58,8 | 71,0 MiB |
+| Ortsansicht, feste Nordrichtung | 1280×720 | 29,7 | 86,7 MiB |
+| Ortsansicht, niedriges Profil, Nordrichtung | 640×480 | 56,6 | 79,7 MiB |
+| Nördliche Übersicht, erhöht, niedriges Profil | 640×480 | 45,1 | 79,8 MiB |
+| Zielfernrohr 32×, Nordrichtung | 1280×720 | 26,9 | 86,8 MiB |
 
-Mit initialisierter Audioausgabe einschließlich Stimmen und Schritten benötigt das niedrige Profil hier **66,64 MiB maximalen residenten Prozessspeicher**. Davon sind **40,64 MiB** separat ausgewiesene Kartenallokationen und **2,14 MiB** Audioallokationen. Der Dummy-Treiber ersetzt die Soundkarte. Die CPU-Frequenz ist nicht fixiert; diese aktuellen Messungen belegen keine Beschleunigung gegenüber anderen Programmständen.
+Mit initialisierter Audioausgabe einschließlich Stimmen und Schritten benötigt das niedrige Profil hier **83,64 MiB maximalen residenten Prozessspeicher**. Davon sind **56,02 MiB** separat ausgewiesene Kartenallokationen und **3,41 MiB** Audioallokationen. Der Dummy-Treiber ersetzt die Soundkarte. Die CPU-Frequenz ist nicht fixiert; diese aktuellen Messungen belegen keine Beschleunigung gegenüber anderen Programmständen.
 
-Zusätzliche Szenen messen bei 640×480, 1.200 m Sichtweite und derselben Einkernbindung **88,8 FPS unter der Überführung**, **92,9 FPS auf der Fahrbahn**, **82,5 FPS beim Schwimmen mit einem weiteren Schwimmer** und **92,0 FPS bei einer Fährfahrt mit mitbewegtem Spieler**. Diese Proben sind keine allgemeine Leistungszusage. Kamerapositionen und Ablauf stehen im Messbericht.
+Zusätzliche Szenen messen bei 640×480, 1.200 m Sichtweite und derselben Einkernbindung **62,8 FPS unter der Überführung**, **52,9 FPS auf der Fahrbahn**, **57,3 FPS beim Schwimmen mit einem weiteren Schwimmer** und **61,4 FPS bei einer Fährfahrt mit mitbewegtem Spieler**. Diese Proben sind keine allgemeine Leistungszusage. Kamerapositionen und Ablauf stehen im Messbericht.
 
-Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **226 KiB**, die Karte **11,94 MiB** Speicherplatz; die vorbereitete Grafik zusätzlich **0,99 MiB** und Audio/MIDI etwa **655 KiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
+Die Szenen sind eigene Lastproben. Andere Blickrichtungen und echte Fensterpräsentation können abweichen. Das niedrige Profil verwendet 1.200 m Sichtweite, HD hier 1.700 m. Die ausführbare Datei benötigt etwa **243 KiB**, die Karte **15,19 MiB** Speicherplatz; die vorbereitete Grafik zusätzlich **0,99 MiB** und Audio/MIDI etwa **659 KiB**. Die Messwerte einschließlich Renderzeiten stehen in [data/benchmark.json](data/benchmark.json). Diese Werte sind keine Leistungszusage für einen alten Prozessor.
 
 ## Plattformen
 
@@ -285,7 +304,7 @@ nix-shell --run make
 python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip
 ```
 
-Der Mapbuilder schreibt `data/stettfeld.dcm.gz` (DCMAP013) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
+Der Mapbuilder schreibt `data/stettfeld.dcm.gz` (DCMAP014) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
 
 Die lokal vorbereitete Karte enthält rund 1.900 amtliche Gebäude sowie ergänzende OSM-Gebäude und etwa 79.700 angenäherte Landschaftsbäume sowie 580 Gartenbüsche und 110 kleinere Gartenbäume. LoD2 und DOP20 stammen von der Bayerischen Vermessungsverwaltung, CC BY 4.0. Die unabhängige Implementierung des Mapbuilders übernimmt keinen Code oder Grafikassets aus anderen Spielen. Hinweise zur Datenquelle stehen in der [Mapbuilder-Dokumentation](mapbuilder/README.md).
 

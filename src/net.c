@@ -6,18 +6,18 @@
 #include <string.h>
 #define HEADER 24
 #define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16 + 8)
-enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6 };
+enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6, TRACER_STATE=7 };
 typedef struct {
   FFAddress addr;
   uint32_t token, seq;
-  double seen,impact_sent;
+  double seen,impact_sent,trace_sent;
   uint32_t impact_serial;
   int used, have_seq;
 } Peer;
 struct Net {
   FFUdp *socket;
   int server, id, loadout;
-  uint32_t token, seq, last_snapshot,last_impact;
+  uint32_t token, seq, last_snapshot,last_impact,last_trace;
   bool have_snapshot, ended;
   FFAddress remote;
   Peer peers[PLAYERS];
@@ -48,7 +48,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN8", 4);
+  memcpy(p, "FFN9", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -249,6 +249,23 @@ static void unpack_impacts(const uint8_t *p,int count) {
     if(!game.impact_serial || newer(serial,game.impact_serial))game.impact_serial=serial;
   }
 }
+static void send_tracers(Net *n,int id) {
+  Peer *peer=&n->peers[id];double time=now();if(time-peer->trace_sent<.08)return;peer->trace_sent=time;
+  uint8_t packet[HEADER+TRACERS*28];header(packet,TRACER_STATE,id,++n->seq,peer->token);int count=0;
+  for(int i=0;i<TRACERS;i++) {
+    const Tracer *t=&game.tracers[i];if(!t->serial || t->age>2.4f)continue;
+    uint8_t *p=packet+HEADER+count++*28;
+    fixed(p,t->x,100);fixed(p+4,t->y,100);fixed(p+8,t->z,100);fixed(p+12,t->tx,100);fixed(p+16,t->ty,100);fixed(p+20,t->tz,100);
+    put(p+24,(t->serial&0xffffffu)|((uint32_t)(t->age*100)<<24));
+  }
+  if(count){packet[7]=(uint8_t)count;ff_udp_send(n->socket,packet,HEADER+count*28,peer->addr);}
+}
+static void unpack_tracers(const uint8_t *p,int count) {
+  for(int i=0;i<count;i++,p+=28) {
+    uint32_t packed=get(p+24),serial=packed&0xffffffu;if(!serial)continue;
+    game.tracers[serial%TRACERS]=(Tracer){unfixed(p,100),unfixed(p+4,100),unfixed(p+8,100),unfixed(p+12,100),unfixed(p+16,100),unfixed(p+20,100),(packed>>24)*.01f,serial};
+  }
+}
 void net_poll(Net *n, Input input) {
   if (!n)
     return;
@@ -260,7 +277,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN8", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FFN9", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -345,6 +362,9 @@ void net_poll(Net *n, Input input) {
                  get(p + 20) == 1 ? "ANDERE KARTE" : "SERVER VOLL");
         continue;
       }
+      if(type==TRACER_STATE && n->have_snapshot && p[7]<=TRACERS && len==HEADER+p[7]*28 && get(p+16)==map.hash && (!n->last_trace || newer(seq,n->last_trace))) {
+        n->last_trace=seq;unpack_tracers(p+HEADER,p[7]);continue;
+      }
       if(type==IMPACT_STATE && n->have_snapshot && p[7]<=IMPACTS &&
          len==HEADER+p[7]*20 && get(p+16)==map.hash && (!n->last_impact || newer(seq,n->last_impact))) {
         n->last_impact=seq;unpack_impacts(p+HEADER,p[7]);continue;
@@ -428,7 +448,7 @@ void net_tick(Net *n, float dt) {
     header(p, SNAPSHOT, i, ++n->seq, peer->token);
     pack_snapshot(p + HEADER);
     ff_udp_send(n->socket, p, (int)(sizeof p), peer->addr);
-    send_impacts(n,i);
+    send_impacts(n,i);send_tracers(n,i);
   }
 }
 int net_self_test(void) {

@@ -41,6 +41,7 @@ test: $(TARGET) test-audio
 	python3 tests/village_test.py
 	python3 tests/gardens_test.py
 	python3 tests/bridge_test.py
+	python3 tests/transit_test.py
 	python3 tests/gait_test.py
 	python3 tests/parking_test.py
 	python3 tests/survey_test.py

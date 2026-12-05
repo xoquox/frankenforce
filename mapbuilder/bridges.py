@@ -25,7 +25,7 @@ def box(points,heights,thickness=.45):
             tri(a,b,c,0xaaa79a)
     return pack(points,min(heights)-thickness,max(heights),0,1,0,0,1,0x53595b,BRIDGE<<16,faces)
 
-def prepare(coords,width,ground,lower_roads,osm_id=TARGET_WAY):
+def prepare(coords,width,ground,lower_roads,osm_id=TARGET_WAY,railway=False):
     coords=list(coords)
     original_length=sum(math.dist(a,b) for a,b in zip(coords,coords[1:]))
     if 5<original_length<30:
@@ -36,7 +36,7 @@ def prepare(coords,width,ground,lower_roads,osm_id=TARGET_WAY):
     if total<5:return [],{}
     end_a,end_b=ground(*coords[0])+.10,ground(*coords[-1])+.10
     def level(distance):return end_a+(end_b-end_a)*distance/total
-    result=[];travel=0;width=max(5.8,width+1.4)
+    result=[];travel=0;width=max(3.4,width+.4) if railway else max(5.8,width+1.4)
     def road_clear(x,z):
         for path,road_width in lower_roads:
             for a,b in zip(path,path[1:]):
@@ -68,7 +68,7 @@ def prepare(coords,width,ground,lower_roads,osm_id=TARGET_WAY):
         'length_m':total,'centre_ground_m':ground(*middle),'deck_construction':'Endpoint-height interpolation; deck thickness, parapets and piers are approximate.'}
 
 def selected(tags,coords):
-    return tags.get('bridge')=='yes' and (tags.get('highway')=='motorway' or tags.get('highway')=='unclassified') and any(math.hypot(x-2048,z-2048)<2050 for x,z in coords)
+    return tags.get('bridge')=='yes' and (tags.get('highway') in ('motorway','unclassified') or tags.get('railway')=='rail') and any(math.hypot(x-2048,z-2048)<2050 for x,z in coords)
 
 def intersection(a,b,c,d):
     vx,vz=b[0]-a[0],b[1]-a[1];wx,wz=d[0]-c[0],d[1]-c[1]
@@ -81,11 +81,11 @@ def cut_underpasses(height,cell,streets):
     """Lower only mapped crossing corridors; the separate deck retains road height."""
     n=height.shape[0];cuts=[]
     for path,tags,width,style,oid in streets:
-        if not selected(tags,path) or tags.get('highway')!='motorway':continue
+        if not selected(tags,path) or not (tags.get('highway')=='motorway' or tags.get('railway')=='rail'):continue
         total=sum(math.dist(a,b) for a,b in zip(path,path[1:]))
         centre=path[len(path)//2];deck=sum(float(height[min(n-1,max(0,int(z/cell))),min(n-1,max(0,int(x/cell)))]) for x,z in (path[0],path[-1]))/2
         for lower,t,lw,ls,lid in streets:
-            if lid==oid or t.get('highway') in ('motorway','motorway_link') or t.get('bridge')=='yes':continue
+            if lid==oid or t.get('railway') or t.get('highway') in ('motorway','motorway_link') or t.get('bridge')=='yes':continue
             for a,b in zip(path,path[1:]):
                 for c,d in zip(lower,lower[1:]):
                     p=intersection(a,b,c,d)
@@ -102,3 +102,30 @@ def cut_underpasses(height,cell,streets):
                             height[j,i]=min(height[j,i],height[j,i]*(1-blend)+(deck-(float(t.get('maxheight',4.45))+.45))*blend)
                     cuts.append({'upper_osm_way':oid,'lower_osm_way':lid,'crossing_m':p,'approximate_clearance_m':float(t.get('maxheight',4.45))})
     return cuts
+
+def tunnel_spans(streets):
+    """Derive railway deck sections where a mapped lower path is a tunnel."""
+    result=[]
+    for path,tags,width,style,oid in streets:
+        if tags.get('railway')!='rail' or tags.get('bridge')=='yes':continue
+        for lower,t,lw,ls,lid in streets:
+            if not t.get('highway') or t.get('tunnel')!='yes':continue
+            for a,b in zip(path,path[1:]):
+                for c,d in zip(lower,lower[1:]):
+                    p=intersection(a,b,c,d)
+                    if p is None:continue
+                    length=math.dist(a,b)
+                    if length<.1:continue
+                    ux=(b[0]-a[0])/length;uz=(b[1]-a[1])/length
+                    span=[(p[0]-ux*23,p[1]-uz*23),(p[0]+ux*23,p[1]+uz*23)]
+                    modified=dict(tags,bridge='yes',derived_tunnel_way=lid)
+                    result.append((span,modified,width,style,oid))
+    return result
+
+def covers_track(point,spans):
+    x,z=point
+    for path,tags,width,style,oid in spans:
+        a,b=path[0],path[-1];vx=b[0]-a[0];vz=b[1]-a[1];den=vx*vx+vz*vz
+        t=((x-a[0])*vx+(z-a[1])*vz)/den
+        if 0<=t<=1 and abs((x-a[0])*vz-(z-a[1])*vx)/math.sqrt(den)<1.2:return True
+    return False

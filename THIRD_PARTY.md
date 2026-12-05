@@ -34,7 +34,7 @@ SDL-1.2.15-Quellarchiv. Mapbuilder und seine Bibliotheken sind nicht enthalten.
 
 Die eigenen Waffenbilder wurden mit dem eingebauten OpenAI-Bildwerkzeug erzeugt. Herkunft und Prompt-Satz stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md); sie enthalten keine übernommenen Spielgrafiken. Soldatensprites werden aus einem eigenen beweglichen Modell vorab berechnet. Pillow und numpy werden ausschließlich im Entwicklungswerkzeug für die Sprite-Aufbereitung benötigt und nicht ausgeliefert.
 
-Eigene MIDI-Komposition und synthetisierte WAV-Geräusche: MIT;
+Eigene MIDI-Kompositionen und synthetisierte WAV-Geräusche: MIT;
 [Quellen und Wiedergabe](assets/audio/README.md). Es werden keine fremden
 Musikaufnahmen oder SoundFonts ausgeliefert. Linux verwendet für native
 SDL-Audioausgabe ALSA/libasound und gegebenenfalls libpulse, jeweils unter den

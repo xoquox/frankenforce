@@ -21,7 +21,7 @@ static void usage(void) {
        "  --port 26770 --map data/stettfeld.dcm.gz --no-audio\n"
        "  --headless --seconds N --autopilot --report DATEI\n"
        "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
-       "  --menu --quickstart --mission 0|1|2 --weapon 0|1|2 --kit 0|1|2\n"
+       "  --menu --quickstart --mission 0|1|2|3 --weapon 0|1|2 --kit 0|1|2\n"
        "  --zoom 2|4|8|16|32 (mit --weapon 1) --north-view\n"
        "  --profile low|balanced|high (Standard: balanced)\n"
        "  --resolution 640x480|800x600|960x540|1280x720|1920x1080\n"
@@ -519,7 +519,7 @@ static int self_test(void) {
     *player=(Actor){.x=1900,.z=1900,.y=1.75f,.hp=100,.active=1,.input={.forward=1,.buttons=stance==LIE?PRONE:stance==KNEEL?CROUCH:0}};
     for(int k=0;k<60;k++)game_step(STEP);
     distances[stance]=player->z-1900;
-    CHECK(player->stance==stance);CHECK(fabsf(actor_eye(player)-actor_height(player))<.02f);
+    CHECK(player->stance==stance);CHECK(fabsf(actor_eye(player)-(stance==KNEEL?1.08f:actor_height(player)))<.02f);
     if(stance)CHECK(actor_visual_frame(player)>=(stance==LIE?POSE_PRONE:POSE_CROUCH));
     float ray=10,y=stance==LIE?.40f:stance==KNEEL?1.26f:1.66f;
     CHECK(actor_hit_zone(player,player->x,y,player->z+3,0,0,-1,&ray)==HIT_HEAD);
@@ -531,6 +531,14 @@ static int self_test(void) {
   game_step(STEP);CHECK(game.actors[PLAYERS].stance!=STAND);
   player->z=1905;game.actors[PLAYERS].known_z=1905;game_step(STEP);CHECK(game.actors[PLAYERS].stance==STAND);
 
+  memset(game.actors,0,sizeof game.actors);memset(game.tracers,0,sizeof game.tracers);
+  *player=(Actor){.x=1900,.z=1900,.y=1.75f,.hp=100,.active=1,.ammo=30};view.hide_hud=true;
+  render(&view,0,0,0,false,false,"",60);
+  uint32_t *trace_background=malloc((size_t)view.w*view.h*4);CHECK(trace_background);memcpy(trace_background,view.pixels,(size_t)view.w*view.h*4);
+  game.tracers[0]=(Tracer){1897,2,1908,1903,2,1950,.02f,1};render(&view,0,0,0,false,false,"",60);
+  int tracer_pixels=0;for(int i=0;i<view.w*view.h;i++)tracer_pixels+=trace_background[i]!=view.pixels[i];CHECK(tracer_pixels>3);
+  game.tracers[0].y=game.tracers[0].ty=-5;render(&view,0,0,0,false,false,"",60);
+  CHECK(!memcmp(trace_background,view.pixels,(size_t)view.w*view.h*4));free(trace_background);
   view_free(&view);
   map_free();
   map = real_map;
@@ -548,7 +556,23 @@ static int self_test(void) {
     rider->active=0;for(int k=0;k<3000;k++)game_step(.05f);
     CHECK(game.ferry_position<.0001f);ferry_place(0);
   }
-  game = real_game;
+  if(map.ferry_building>=0) {
+    game_init_mission(3);actor_spawn(0);int guards=0;
+    for(int i=PLAYERS;i<ACTORS;i++)guards+=game.actors[i].active;
+    CHECK(guards==15 && game.spawn_z>3600 && game.spawn_x<1600);
+    Actor *soldier=&game.actors[0];soldier->x=game.objectives[0].x;soldier->z=game.objectives[0].z;soldier->y=ground_at(soldier->x,soldier->z)+1.75f;
+    game_step(STEP);CHECK(game.objectives[0].done && mission_next()==1);
+    soldier->x=map.ferry_route[0];soldier->z=map.ferry_route[1];soldier->y=map.ferry_route[4]+1.75f;soldier->input.buttons=INTERACT;
+    game_step(STEP);CHECK(game.objectives[1].progress==0 && game.ferry_target==0);
+    for(int i=PLAYERS;i<ACTORS;i++)game.actors[i].active=0;
+    for(int k=0;k<110;k++)game_step(.05f);
+    CHECK(game.objectives[1].done && !game.won);
+    soldier->input.buttons=0;game_step(STEP);soldier->input.buttons=INTERACT;game_step(STEP);
+    CHECK(game.ferry_target==1);
+    for(int k=0;k<3000;k++)game_step(.05f);
+    CHECK(game.won && game.objectives[2].done && mission_next()<0);
+  }
+  game = real_game;ferry_place(game.ferry_position);
   puts("SELF TEST PASS: Karte, Bewegung, Mission, Treffer, Nachladen, Respawn, "
        "Sichtdeckung, CPU-Renderer, Netzwerkformat");
   return 0;
@@ -569,7 +593,7 @@ typedef struct {
   SessionMode mode;
   bool active, captured, release_mouse, help, tactical;
   float yaw, pitch, camera_x, camera_y, camera_z;
-  int scope;
+  int scope, stance;
   bool scoped;
 } App;
 static void scope_toggle(App *a) {
@@ -594,7 +618,7 @@ static void end_session(App *a) {
   a->active = false;
   a->scoped = false;
   view_zoom(&a->view, 1);
-  a->menu.active = false;
+  a->menu.active = false;a->stance=STAND;
   memset(&game, 0, sizeof game);
   menu_open(&a->menu, UI_MAIN);
   capture(a, false);
@@ -619,7 +643,7 @@ static bool start_session(App *a) {
   }
   net_loadout(a->net, u->weapon, u->kit,u->settings.face);
   a->mode = u->mode;
-  a->active = true;
+  a->active = true;a->stance=STAND;
   u->active = true;
   a->yaw = game.actors[0].yaw;
   a->pitch = 0;
@@ -771,6 +795,12 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
     capture(a, false);
     *block_input = true;
     break;
+  case SDLK_c:
+    a->stance=a->stance==KNEEL?STAND:KNEEL;
+    break;
+  case SDLK_x:
+    a->stance=a->stance==LIE?STAND:LIE;
+    break;
   case SDLK_z:
     scope_toggle(a);
     break;
@@ -819,6 +849,11 @@ static int scope_self_test(void) {
   bool blocked = false;
   FFEvent e;
   memset(&e, 0, sizeof e);
+  e.type=FF_KEYDOWN;e.data.key.keysym.sym=SDLK_c;event(&a,&e,&blocked);CHECK(a.stance==KNEEL);
+  e.data.key.repeat=1;event(&a,&e,&blocked);CHECK(a.stance==KNEEL);
+  e.data.key.repeat=0;event(&a,&e,&blocked);CHECK(a.stance==STAND);
+  e.data.key.keysym.sym=SDLK_x;event(&a,&e,&blocked);CHECK(a.stance==LIE);
+  event(&a,&e,&blocked);CHECK(a.stance==STAND);
   e.type = FF_MOUSEBUTTONDOWN;
   e.data.button.button = SDL_BUTTON_RIGHT;
   event(&a, &e, &blocked);
@@ -892,7 +927,7 @@ static bool ui_script(App *a, UiTest *t) {
     if (!t->join) {
       if (u->mission != 2)
         return false;
-      post_key(SDLK_DOWN);
+      u->selected=MISSION_COUNT;
       post_key(SDLK_RETURN);
     }
     break;
@@ -1275,6 +1310,7 @@ int main(int argc, char **argv) {
         ff_stop_text();
     }
     Input input = {.yaw = app.yaw, .pitch = app.pitch};
+    if(app.active)input.buttons|=app.stance==LIE?PRONE:app.stance==KNEEL?CROUCH:0;
     if (app.active && app.menu.page == UI_CLOSED && app.captured &&
         !block_input) {
       const uint8_t *keys = ff_keyboard();
@@ -1289,8 +1325,6 @@ int main(int argc, char **argv) {
           input.buttons |= SPRINT;
         if (keys[FF_KEY_SPACE])
           input.buttons |= JUMP;
-        if (keys[FF_KEY_C]) input.buttons |= CROUCH;
-        if (keys[FF_KEY_X]) input.buttons |= PRONE;
         if (keys[FF_KEY_R])
           input.buttons |= RELOAD;
         if (keys[FF_KEY_E])
@@ -1353,6 +1387,7 @@ int main(int argc, char **argv) {
       if (app.active) {
         int id = net_id(app.net), local = id >= 0 ? id : 0;
         Actor saved = game.actors[local];
+        if(saved.hp<=0)app.stance=STAND;
         float alpha = 1 - expf(-(float)dt * 25);
         if (hypotf(saved.x - app.camera_x, saved.z - app.camera_z) > 10)
           alpha = 1;

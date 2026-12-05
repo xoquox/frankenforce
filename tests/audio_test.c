@@ -22,11 +22,13 @@ int main(void) {
   CHECK(SDL_Init(SDL_INIT_TIMER)==0);
   CHECK(audio_self_test()==0);
   CHECK(audio_init());
-  CHECK(audio_bytes()>1000000 && audio_bytes()<3000000);
+  CHECK(audio_bytes()>1000000 && audio_bytes()<5000000);
   audio_configure(70,40,45,1);
   CHECK(!strcmp(audio_backend(),"hardware MIDI"));
   audio_tick(0,false,1,0,.016f);
   CHECK(notes>0 && programs==3 && controls>=3);
+  unsigned title_programs=programs;
+  audio_tick(0,true,6,0,.016f);CHECK(programs==title_programs+3);
   unsigned stopped=stops;audio_tick(0,true,0,0,.016f);CHECK(stops>stopped);
   unsigned played=notes;audio_tick(0,false,1,0,.016f);CHECK(notes>played);
   failed=true;audio_configure(70,50,45,1);audio_tick(0,false,1,0,.016f);
