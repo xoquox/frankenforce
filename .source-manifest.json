@@ -228,11 +228,11 @@
     },
     {
       "path": "assets/visuals.ffz",
-      "sha256": "a60296905a8a6fd49ba875f4e07167724b983eebadae92ae1c4fbfe2393780e6"
+      "sha256": "0a0b6d3524d796d507d5491fe84d5619ed86db5700bacdb8d3bf229ed2bf2f66"
     },
     {
       "path": "assets/art/PROMPTS.md",
-      "sha256": "af0c7685c1e10ed3471ea18f51c0298fe629cec6eeda323411a72efda46d0d25"
+      "sha256": "77bf0c7362384a38f668f1cd0b13baf4adb88d2837cfcb31c754479411977202"
     },
     {
       "path": "assets/art/aim-walk-0.gif",
@@ -272,19 +272,19 @@
     },
     {
       "path": "assets/art/weapon-frag.png",
-      "sha256": "dfd96e383f339081e572569148549ff14aed74d54351686c510435ef63f6f215"
+      "sha256": "d550b50978e4be52b3c16dec76f9f71afbaed75275d220ea7d698a666dfcaa4a"
     },
     {
       "path": "assets/art/weapon-heavy.png",
-      "sha256": "aa65fec8222b5a2d419daf6e48f88032d78a183a50c8c869270705d6b03fb2be"
+      "sha256": "6111e1853a3377dd08aa3724b2704bb1a91bb0db95a9940636ff36e446156ed0"
     },
     {
       "path": "assets/art/weapon-knife.png",
-      "sha256": "34184f061e4edd57f280878b93fe1ddd09295d5cdfbf0062b434912d52228edf"
+      "sha256": "0d13200e59a2252d822d7fc905246178c1b2a93fde760e8419141eb8254e1c7c"
     },
     {
       "path": "assets/art/weapon-pistol.png",
-      "sha256": "4c452865a84f80350973aafa2aa435a75298008abc6a437d27543d20507ac639"
+      "sha256": "d89e4d0d654d9aaae560e34a74b686c9db54c7247d6e4cbbe377781763c5d25d"
     },
     {
       "path": "assets/art/weapon-smg.png",
@@ -292,7 +292,7 @@
     },
     {
       "path": "assets/art/weapon-smoke.png",
-      "sha256": "ae0793e1efeaa592585251cbe8a693d80766053a2bc5a03ea6ef36266caa7e15"
+      "sha256": "0b0392952df84145018e1fd315eb81e1a050fdf9b6d4017321cb59e102f65167"
     },
     {
       "path": "assets/art/weapon-sniper.png",
@@ -344,7 +344,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "a4717c660bd2966d713c90988a2c5dedc3e682bb634d7bf5046cd68440a0cd45"
+      "sha256": "3bab383656485cd99efa46872c7ce10a74f6ecb8014bd6558f3342fa5233ac35"
     },
     {
       "path": "src/types.h",
@@ -492,7 +492,7 @@
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "824cd69e10ff56fea3dbc8407d86663a7a441d41d8ea198be1fcdaaf8a91ab51"
+      "sha256": "371ba974bd55ea4110828cfbdd6151ec4ed7efa5c7e871df19459aee3af14875"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -508,7 +508,7 @@
     },
     {
       "path": "mapbuilder/arsenal.py",
-      "sha256": "97c8916d517b82ba6ab32931fb024feec82434f9231d975b9c64ff0397191ca5"
+      "sha256": "cae14a2f9d4924033398983f7c329bacdda2bed4ce9bd7c8ba18556a7effb943"
     },
     {
       "path": "mapbuilder/audio.py",

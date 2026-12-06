@@ -1280,8 +1280,8 @@ static void weapon(View *v, Actor *a) {
     static const float muzzle_x[3] = {.453f,.425f,.465f};
     static const float muzzle_y[3] = {.349f,.362f,.396f};
     unsigned type = (unsigned)a->weapon%3;
-    float mx=a->weapon==W_HEAVY?.456f:a->weapon==W_PISTOL?.526f:muzzle_x[type];
-    float my=a->weapon==W_HEAVY?.335f:a->weapon==W_PISTOL?.546f:muzzle_y[type];
+    float mx=a->weapon==W_HEAVY?.4645f:a->weapon==W_PISTOL?.5499f:muzzle_x[type];
+    float my=a->weapon==W_HEAVY?.3609f:a->weapon==W_PISTOL?.4991f:muzzle_y[type];
     int x = x0 + (int)(size * mx);
     int y = y0 + (int)(size * my);
     disc(v, x, y, 7, 0xffffbd53);

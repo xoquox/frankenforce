@@ -1,6 +1,6 @@
 # Frankenforce artwork
 
-Weapon sources: `weapon-assault.png`, `weapon-sniper.png`, `weapon-smg.png`.
+Image-tool artwork: `weapon-assault.png`, `weapon-sniper.png`, `weapon-smg.png`.
 These are original illustrated game assets made with the built-in OpenAI image
 tool, without photographs or extracted assets from other games. They are offered
 under MIT to the extent rights apply. AI-generated material may not have copyright
@@ -15,7 +15,7 @@ muted camouflage patches, with bent knees and restrained stride and body sway.
 Eight directions are baked for each pose. Sixteen original heads vary jaw,
 eye spacing, nose, hair, skin and male/female facial profiles; their directional
 images and portraits are prepared offline. Walking loadout previews show all
-three weapons and all three equipment sets. Body and preview pixels share an
+four primary weapons and all four equipment sets. Body and preview pixels share an
 indexed palette with transparent index zero. These assets contain no external
 portrait photographs or faces copied from other games. `soldier-poses.png` and the walk GIFs
 show the generated images. Soldier artwork and its generation code are MIT.
@@ -47,6 +47,9 @@ Submachine gun addition:
 > Subject: a compact dark-grey 1990s military submachine gun with a short barrel and hooded front sight, no scope, distinct compact silhouette.
 
 The heavy precision rifle, pistol, fragmentation grenade, smoke grenade and knife
-are original antialiased painted shapes prepared by `mapbuilder/arsenal.py`, under MIT.
+are original spatial models prepared by `mapbuilder/arsenal.py`, under MIT.
+The offline CPU baker uses perspective, depth testing, muted matte materials,
+rounded hands with articulated fingers, and shaped camouflage sleeves. The game
+loads only the resulting transparent 384×384 sprites.
 The heavy rifle has a long barrel, rectangular muzzle brake, scope and folded bipod.
 Menu previews cover four primary weapons and four equipment sets, including ammunition pouches.

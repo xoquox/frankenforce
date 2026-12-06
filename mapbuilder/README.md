@@ -149,4 +149,4 @@ Woodland interiors use `mapbuilder/forest.py`: connected forest patches of at le
 Edges and small patches retain low trees. Mature variants 16–18 share the compact tree records.
 `python3 -m mapbuilder.forest` prepares this classification from an existing map without acquisition.
 `PYTHONPATH=. python3 tests/forest_test.py` checks the offline rule in this GIS environment.
-Weapon art preparation: `python3 -m mapbuilder.arsenal`, followed by the visual atlas builder.
+Weapon art preparation: `python3 -m mapbuilder.arsenal` renders the five equipment models and replaces their RGBA views in the prepared atlas. All soldier poses, heads, portraits and loadout previews are preserved. `python3 -m mapbuilder.visuals` prepares a full atlas from the source artwork and articulated models.
