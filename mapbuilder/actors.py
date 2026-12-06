@@ -170,6 +170,9 @@ def soldier_mesh(frame,weapon=0,kit=0,face=0,include_head=True):
         mesh.ball((-.12,1.12+bob,.19),(.072,.095,.045),(184,182,156),rings=4)
         for side in (-1,1):
             mesh.beam((side*.035,1.28+bob,.19),(side*.035,1.36+bob,.19),.022,(194,191,167),sides=8)
+    if kit==3:
+        mesh.ball((0,1.22+bob,-.19),(.20,.24,.14),(67,77,52),rings=4)
+        for side in (-1,1):mesh.ball((side*.23,1.05+bob,.09),(.085,.12,.07),(78,88,57),rings=3)
     if include_head:
         mesh.faces.extend(face_mesh(face,bob,aim,recoil).faces)
     def pose(low,high):return tuple(low[i]*(1-aim)+high[i]*aim+(bob if i==1 else 0)-(recoil if i==2 else 0) for i in range(3))
@@ -182,7 +185,12 @@ def soldier_mesh(frame,weapon=0,kit=0,face=0,include_head=True):
         mesh.beam(elbow,hand,.062,CAMO[0],camo=True,end_radius=.04)
         mesh.ball(hand,(.044,.045,.045),(163,142,101),rings=3)
     butt=pose((.17,1.17,-.07),(.18,1.46,-.07));front=pose((.08,1.01,.50),(.10,1.45,.52));muzzle=pose((.05,.97,.72),(.07,1.45,.75))
-    if weapon==1:
+    if weapon==3:
+        muzzle=tuple(vector(muzzle)+vector((0,0,.35)))
+        mesh.beam(butt,front,.055,(55,63,51),sides=6)
+        mesh.beam(vector(front)+vector((0,.10,-.18)),vector(front)+vector((0,.10,.03)),.04,(30,37,32),sides=8)
+        mesh.beam(vector(front)+vector((0,-.02,.15)),muzzle,.018,(33,39,34),sides=6)
+    elif weapon==1:
         butt=tuple(vector(butt)+vector((0,-.015,-.07)))
         muzzle=tuple(vector(muzzle)+vector((0,0,.24)))
         mesh.beam(butt,front,.042,(83,88,58),sides=6)

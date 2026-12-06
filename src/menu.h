@@ -32,7 +32,7 @@ typedef enum {
 typedef struct {
   UiPage page, parent;
   SessionMode mode;
-  int selected, mission, weapon, kit;
+  int selected, mission, weapon, kit, secondary, utility;
   bool editing, active;
   Settings settings;
   char address[128], port[6], message[160];

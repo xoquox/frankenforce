@@ -61,11 +61,11 @@ nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
 ```
 
 Pillow and numpy are development dependencies. The tool writes `assets/visuals.ffz`:
-three 384×384 illustrated weapon views and 60 poses in eight directions for the
+eight 384×384 illustrated weapon views and 60 poses in eight directions for the
 100×112 soldier sprites and wider 128×112 death poses. It also prepares sixteen
 directional heads, sixteen portraits and eight-frame previews for every weapon/kit
-combination. FFART006 uses one shared indexed palette for these sprites; the
-three first-person weapon images retain RGBA pixels. Standing, kneeling and prone poses use the articulated soldier model; swimming has horizontal arm strokes. First-person swimming renders no hands or weapon.
+combination. FFART007 uses one shared indexed palette for these sprites; the
+eight first-person weapon images retain RGBA pixels. Standing, kneeling and prone poses use the articulated soldier model; swimming has horizontal arm strokes. First-person swimming renders no hands or weapon.
 The eight-frame walk cycles have consistent body scale and foot placement;
 raising, aiming, firing, hit reactions and falling move the figure and rifle.
 The eight falling poses additionally supply compact fixed CPU surfaces, with
@@ -77,7 +77,7 @@ prepared animation examples. Normal C builds and game launchers do not run this 
 `parking.py` prepares sparse parked vehicles near houses and residential/service
 roads, excludes road cells, buildings, water, woodland, garden plants and steep
 ground. `vehicles.py` supplies fixed world-space coloured surfaces and solid
-oriented footprints in DCMAP014. The game rasterizes these compact surfaces on
+oriented footprints in DCMAP015. The game rasterizes these compact surfaces on
 the CPU with the building renderer. Vehicles are inferred decoration, not a survey
 of actual traffic. Their body orientation is fixed in the map.
 
@@ -126,7 +126,7 @@ no image acquisition or modelling tool runs during gameplay. Water animation is
 a world-space procedural colour pattern in the CPU heightfield renderer. Ufer
 proximity is queried from the prepared 2 m water mask, without another raster.
 
-DCMAP014 appends the moving ferry building index and seven floats: start x/z,
+DCMAP015 appends the moving ferry building index and seven floats: start x/z,
 end x/z, deck height, width and length. Its immutable spatial index covers the
 entire route; only the deck points and faces move. The ferry site is selected
 offline along the Main with short access to mapped paths on both banks.
@@ -143,3 +143,10 @@ closed deck geometry. `interiors.py` prepares selected inferred single-room
 shelters with 1.44 m physical door openings, two-sided walls, floors and ceilings.
 `ferry.py` prepares planked deck, painted hull, railing posts, bollards and drive
 cabinet as compact moving CPU faces. Game builds load these finished surfaces.
+
+Woodland interiors use `mapbuilder/forest.py`: connected forest patches of at least
+40,000 m² receive 20–29 m trees at least 24 m from their boundaries and holes.
+Edges and small patches retain low trees. Mature variants 16–18 share the compact tree records.
+`python3 -m mapbuilder.forest` prepares this classification from an existing map without acquisition.
+`PYTHONPATH=. python3 tests/forest_test.py` checks the offline rule in this GIS environment.
+Weapon art preparation: `python3 -m mapbuilder.arsenal`, followed by the visual atlas builder.

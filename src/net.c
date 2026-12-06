@@ -6,7 +6,7 @@
 #include <string.h>
 #define HEADER 24
 #define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16 + 8)
-enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6, TRACER_STATE=7 };
+enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6, TRACER_STATE=7, INVENTORY_STATE=8, BLAST_STATE=9 };
 typedef struct {
   FFAddress addr;
   uint32_t token, seq;
@@ -17,7 +17,7 @@ typedef struct {
 struct Net {
   FFUdp *socket;
   int server, id, loadout;
-  uint32_t token, seq, last_snapshot,last_impact,last_trace;
+  uint32_t token, seq, last_snapshot,last_impact,last_trace,last_inventory,last_blast;
   bool have_snapshot, ended;
   FFAddress remote;
   Peer peers[PLAYERS];
@@ -48,7 +48,7 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FFN9", 4);
+  memcpy(p, "FF10", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
@@ -101,7 +101,8 @@ void net_loadout(Net *n, int weapon, int kit, int face) {
   if (n)
     n->loadout = (weapon & 3) | ((kit & 3) << 2) | ((face&15)<<4);
 }
-void net_face(Net *n,int face){if(n)n->loadout=(n->loadout&15)|((face&15)<<4);}
+void net_face(Net *n,int face){if(n)n->loadout=(n->loadout&~240)|((face&15)<<4);}
+void net_equipment(Net *n,int secondary,int utility){if(n)n->loadout=(n->loadout&255)|((secondary&3)<<8)|((utility&3)<<10);}
 void net_close(Net *n) {
   if (n) {
     uint8_t packet[HEADER];
@@ -147,7 +148,7 @@ static void pack_snapshot(uint8_t *p) {
     put(p + 24, (uint32_t)a->ammo | ((uint32_t)a->active << 8) |
                     ((a->flash > 0u ? 1u : 0u) << 9) |
                     ((a->hit > 0 ? 1u : 0u) << 10) |
-                    ((uint32_t)a->weapon << 11) | ((uint32_t)a->kit << 13) |
+                    ((uint32_t)(a->weapon&3) << 11) | ((uint32_t)a->kit << 13) |
                     ((a->speed > .15f ? 1u : 0u) << 15) |
                     ((a->aiming ? 1u : 0u) << 16) |
                     ((a->shot_anim > 0 ? 1u : 0u) << 17) |
@@ -155,9 +156,9 @@ static void pack_snapshot(uint8_t *p) {
                     ((uint32_t)(clampf(a->stride,0,.9999f)*255) << 24));
     put(p+40,(uint32_t)(clampf(a->death_time,0,1.1f)*1000) |
         ((uint32_t)(clampf(a->hit,0,.36f)*1000)<<11) | ((uint32_t)(a->face&15)<<20) |
-        ((uint32_t)(a->wounds&7)<<24) | ((uint32_t)(a->water_state&3)<<27) | ((uint32_t)(a->stance&3)<<29));
+        ((uint32_t)(a->wounds&7)<<24) | ((uint32_t)(a->water_state&3)<<27) | ((uint32_t)(a->stance&3)<<29) | ((uint32_t)(a->weapon>>2)<<31));
     put(p + 28, (uint32_t)a->kills);
-    put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19));
+    put(p + 36,(uint32_t)(a->voice&7) | ((a->voice_serial&65535u)<<3) | ((uint32_t)(a->alert_state&3)<<19) | ((uint32_t)(a->slot&3)<<21) | ((uint32_t)(a->primary&3)<<23) | ((uint32_t)(a->secondary&3)<<25) | ((uint32_t)(a->utility&3)<<27));
     put(p + 32, (uint32_t)(clampf(a->reload, 0, 60) * 1000) |
                     ((uint32_t)(clampf(a->respawn, 0, 60) * 1000) << 16));
   }
@@ -187,7 +188,7 @@ static void unpack_snapshot(const uint8_t *p) {
     if (b & (1u << 17)) a->shot_anim = fmaxf(a->shot_anim,.14f);
     a->ammo = (int)(b & 255);
     a->active = (b >> 8) & 1;
-    a->weapon = (b >> 11) & 3;
+    a->weapon = ((b >> 11) & 3) | ((get(p+40)>>31)<<2);
     a->kit = (b >> 13) & 3;
     if (a->weapon >= WEAPON_COUNT)
       a->weapon = 0;
@@ -196,6 +197,7 @@ static void unpack_snapshot(const uint8_t *p) {
     a->flash = (b & (1 << 9)) ? .06f : 0;
     a->hit = (b & (1 << 10)) ? .2f : 0;
     uint32_t speech=get(p+36);
+    a->slot=(speech>>21)&3;a->primary=(speech>>23)&3;a->secondary=(speech>>25)&3;a->utility=(speech>>27)&3;
     a->voice=speech&7;a->voice_serial=(speech>>3)&65535u;a->alert_state=(speech>>19)&3;
     uint32_t animation=get(p+40);
     a->death_time=(animation&2047)*.001f;a->hit=((animation>>11)&511)*.001f;
@@ -251,20 +253,31 @@ static void unpack_impacts(const uint8_t *p,int count) {
 }
 static void send_tracers(Net *n,int id) {
   Peer *peer=&n->peers[id];double time=now();if(time-peer->trace_sent<.08)return;peer->trace_sent=time;
-  uint8_t packet[HEADER+TRACERS*28];header(packet,TRACER_STATE,id,++n->seq,peer->token);int count=0;
+  uint8_t packet[HEADER+TRACERS*36];header(packet,TRACER_STATE,id,++n->seq,peer->token);int count=0;
   for(int i=0;i<TRACERS;i++) {
     const Tracer *t=&game.tracers[i];if(!t->serial || t->age>2.4f)continue;
-    uint8_t *p=packet+HEADER+count++*28;
+    uint8_t *p=packet+HEADER+count++*36;
     fixed(p,t->x,100);fixed(p+4,t->y,100);fixed(p+8,t->z,100);fixed(p+12,t->tx,100);fixed(p+16,t->ty,100);fixed(p+20,t->tz,100);
     put(p+24,(t->serial&0xffffffu)|((uint32_t)(t->age*100)<<24));
+    put(p+28,(uint32_t)clampf(t->speed,0,65535)|((uint32_t)(clampf(t->duration,0,60)*1000)<<16));put(p+32,(uint32_t)t->kind);
   }
-  if(count){packet[7]=(uint8_t)count;ff_udp_send(n->socket,packet,HEADER+count*28,peer->addr);}
+  if(count){packet[7]=(uint8_t)count;ff_udp_send(n->socket,packet,HEADER+count*36,peer->addr);}
 }
 static void unpack_tracers(const uint8_t *p,int count) {
-  for(int i=0;i<count;i++,p+=28) {
+  for(int i=0;i<count;i++,p+=36) {
     uint32_t packed=get(p+24),serial=packed&0xffffffu;if(!serial)continue;
-    game.tracers[serial%TRACERS]=(Tracer){unfixed(p,100),unfixed(p+4,100),unfixed(p+8,100),unfixed(p+12,100),unfixed(p+16,100),unfixed(p+20,100),(packed>>24)*.01f,serial};
+    game.tracers[serial%TRACERS]=(Tracer){unfixed(p,100),unfixed(p+4,100),unfixed(p+8,100),unfixed(p+12,100),unfixed(p+16,100),unfixed(p+20,100),(packed>>24)*.01f,serial,(float)(get(p+28)&65535),(get(p+28)>>16)*.001f,(int)(get(p+32)%WEAPON_COUNT)};
   }
+}
+static void send_inventory(Net *n,int id) {
+  uint8_t p[HEADER+20];header(p,INVENTORY_STATE,id,++n->seq,n->peers[id].token);const Actor *a=&game.actors[id];
+  p[24]=a->primary;p[25]=a->secondary;p[26]=a->utility;p[27]=a->slot;
+  for(int k=0;k<4;k++){unsigned loaded=k==a->slot?a->ammo:a->loaded[k],reserve=a->reserve[k];p[28+k*2]=loaded>>8;p[29+k*2]=loaded;p[36+k*2]=reserve>>8;p[37+k*2]=reserve;}
+  ff_udp_send(n->socket,p,sizeof p,n->peers[id].addr);
+  uint8_t effects[HEADER+SMOKES*24];header(effects,BLAST_STATE,id,++n->seq,n->peers[id].token);int count=0;
+  for(int k=0;k<SMOKES;k++){const Blast *b=&game.blasts[k];if(!b->serial || b->age>20)continue;uint8_t *q=effects+HEADER+count++*24;
+    fixed(q,b->x,100);fixed(q+4,b->y,100);fixed(q+8,b->z,100);put(q+12,b->serial);put(q+16,(uint32_t)(b->age*1000));put(q+20,b->smoke);}
+  if(count){effects[7]=(uint8_t)count;ff_udp_send(n->socket,effects,HEADER+count*24,n->peers[id].addr);}
 }
 void net_poll(Net *n, Input input) {
   if (!n)
@@ -277,7 +290,7 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FFN9", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FF10", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
@@ -294,7 +307,7 @@ void net_poll(Net *n, Input input) {
       }
       if (type == HELLO && len == HEADER) {
         int weapon = p[7] & 3, kit = (p[7] >> 2) & 3,face=p[7]>>4;
-        if (weapon >= WEAPON_COUNT || kit >= KIT_COUNT || face>=FACE_COUNT)
+        if (weapon >= PRIMARY_COUNT || kit >= KIT_COUNT || face>=FACE_COUNT)
           continue;
         int slot = -1;
         for (int i = 1; i < PLAYERS; i++)
@@ -322,6 +335,9 @@ void net_poll(Net *n, Input input) {
               (Peer){.addr = from, .token = token, .seen = now(), .used = 1};
           game.actors[slot].weapon = weapon;
           game.actors[slot].kit = kit;game.actors[slot].face=face;
+          game.actors[slot].secondary=get(p+20)&3;game.actors[slot].utility=(get(p+20)>>2)&3;
+          if(game.actors[slot].secondary>2)game.actors[slot].secondary=0;
+          if(game.actors[slot].utility>2)game.actors[slot].utility=0;
           actor_spawn(slot);
           printf("PLAYER JOIN %d\n", slot);
           fflush(stdout);
@@ -347,7 +363,7 @@ void net_poll(Net *n, Input input) {
                            .pitch = clampf(unfixed(p + 28, 10000), -.9f, .9f),
                            .forward = clampf(unfixed(p + 32, 1000), -1, 1),
                            .strafe = clampf(unfixed(p + 36, 1000), -1, 1),
-                           .buttons = get(p + 40) & 127};
+                           .buttons = get(p + 40) & 1023};
       }
     } else {
       if (!same(from, n->remote) || token != n->token)
@@ -362,7 +378,14 @@ void net_poll(Net *n, Input input) {
                  get(p + 20) == 1 ? "ANDERE KARTE" : "SERVER VOLL");
         continue;
       }
-      if(type==TRACER_STATE && n->have_snapshot && p[7]<=TRACERS && len==HEADER+p[7]*28 && get(p+16)==map.hash && (!n->last_trace || newer(seq,n->last_trace))) {
+      if(type==INVENTORY_STATE && id==n->id && id>=1 && id<PLAYERS && n->have_snapshot && len==HEADER+20 && get(p+16)==map.hash && (!n->last_inventory || newer(seq,n->last_inventory))) {
+        n->last_inventory=seq;Actor *a=&game.actors[id];a->primary=p[24]%PRIMARY_COUNT;a->secondary=p[25]%3;a->utility=p[26]%3;a->slot=p[27]%4;a->inventory_ready=true;
+        for(int k=0;k<4;k++){a->loaded[k]=(p[28+k*2]<<8)|p[29+k*2];a->reserve[k]=(p[36+k*2]<<8)|p[37+k*2];}continue;
+      }
+      if(type==BLAST_STATE && n->have_snapshot && p[7]<=SMOKES && len==HEADER+p[7]*24 && get(p+16)==map.hash && (!n->last_blast || newer(seq,n->last_blast))) {
+        n->last_blast=seq;for(int k=0;k<p[7];k++){const uint8_t *q=p+HEADER+k*24;uint32_t serial=get(q+12);if(newer(serial,game.blast_serial))game.blast_serial=serial;game.blasts[serial%SMOKES]=(Blast){unfixed(q,100),unfixed(q+4,100),unfixed(q+8,100),get(q+16)*.001f,serial,get(q+20)!=0};}continue;
+      }
+      if(type==TRACER_STATE && n->have_snapshot && p[7]<=TRACERS && len==HEADER+p[7]*36 && get(p+16)==map.hash && (!n->last_trace || newer(seq,n->last_trace))) {
         n->last_trace=seq;unpack_tracers(p+HEADER,p[7]);continue;
       }
       if(type==IMPACT_STATE && n->have_snapshot && p[7]<=IMPACTS &&
@@ -415,9 +438,10 @@ void net_poll(Net *n, Input input) {
            ++n->seq, n->token);
     if (n->id < 0)
       command[7] = (uint8_t)n->loadout;
+    if(n->id<0)put(command+20,(unsigned)n->loadout>>8);
     int size = HEADER;
     if (n->id >= 0) {
-      command[7]=(uint8_t)(n->loadout>>4);
+      command[7]=(uint8_t)((n->loadout>>4)&15);
       fixed(command + 24, input.yaw, 10000);
       fixed(command + 28, input.pitch, 10000);
       fixed(command + 32, input.forward, 1000);
@@ -448,7 +472,7 @@ void net_tick(Net *n, float dt) {
     header(p, SNAPSHOT, i, ++n->seq, peer->token);
     pack_snapshot(p + HEADER);
     ff_udp_send(n->socket, p, (int)(sizeof p), peer->addr);
-    send_impacts(n,i);send_tracers(n,i);
+    send_impacts(n,i);send_tracers(n,i);send_inventory(n,i);
   }
 }
 int net_self_test(void) {

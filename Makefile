@@ -24,7 +24,7 @@ endif
 endif
 SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
 HEADERS = src/game.h src/menu.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
-.PHONY: all clean test test-platform test-audio legacy
+.PHONY: all clean test test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)
 TARGET = frankenforce.exe
@@ -35,7 +35,7 @@ $(TARGET): $(SOURCES) $(HEADERS) Makefile
 legacy:
 	$(MAKE) clean
 	$(MAKE) CFLAGS='-Os -std=c99 -Wall -Wextra -fomit-frame-pointer'
-test: $(TARGET) test-audio
+test: $(TARGET) test-audio test-combat test-render-cache
 	SDL_AUDIODRIVER=dummy FRANKENFORCE_MIDI_DEVICE=none ./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
@@ -47,11 +47,21 @@ test: $(TARGET) test-audio
 	python3 tests/survey_test.py
 	python3 tests/osm_test.py
 	python3 tests/integration.py
+	python3 tests/arsenal_network.py
 	python3 tests/swimming_network.py
 	python3 tests/ferry_network.py
 	python3 tests/frontend.py
 	python3 tests/audio_integration.py
 	$(MAKE) test-platform
+benchmark-renderer:
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/cache_benchmark.c src/world.c src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o build/renderer-benchmark $(LDFLAGS) $(LDLIBS)
+test-render-cache:
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/render_cache_test.c src/world.c src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-cache-test $(LDFLAGS) $(LDLIBS)
+	/tmp/frankenforce-cache-test
+test-combat:
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/combat_test.c src/world.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-combat-test $(LDFLAGS) $(LDLIBS)
+	/tmp/frankenforce-combat-test
 test-audio:
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/audio_test.c src/audio.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-audio-test $(LDFLAGS) $(LDLIBS)
 	SDL_AUDIODRIVER=dummy /tmp/frankenforce-audio-test

@@ -154,11 +154,11 @@ void view_free(View *v) {
   free(v->minimap);
   memset(v, 0, sizeof *v);
 }
-static uint32_t tree_sprite[3][64 * 64];
+static uint32_t tree_sprite[6][64 * 64];
 static uint32_t shrub_sprite[3][64 * 64];
 static uint8_t shrub_bounds[3][64][2];
-static uint32_t forest_sprite[3][128 * 96];
-static uint8_t tree_bounds[3][64][2], forest_bounds[3][96][2];
+static uint32_t forest_sprite[6][128 * 96];
+static uint8_t tree_bounds[6][64][2], forest_bounds[6][96][2];
 static bool sprites_ready;
 static uint32_t fogged(uint32_t c, int f);
 static unsigned noise(unsigned n) {
@@ -227,8 +227,13 @@ static void make_sprites(void) {
       shrub_bounds[k][y][0] = (uint8_t)left;
       shrub_bounds[k][y][1] = (uint8_t)right;
     }
+  for(int k=0;k<3;k++)for(int y=0;y<64;y++)for(int x=0;x<64;x++) {
+    uint32_t color=y<35?tree_sprite[k][(y*64/35)*64+x]:0;
+    if(y>=30 && x>=31 && x<=33)color=RGB(83+(y%5)*2,71+(y%5),52);
+    tree_sprite[k+3][y*64+x]=color;
+  }
   /* Small, reusable canopy impostors. No extra full-screen render target. */
-  for (int k = 0; k < 3; k++)
+  for (int k = 0; k < 6; k++)
     for (int j = 0; j < 12; j++) {
       unsigned r = noise((unsigned)(j + k * 31));
       int w = 34 + r % 18, h = 56 + (r >> 8) % 28,
@@ -237,12 +242,12 @@ static void make_sprites(void) {
       for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
           int tx = left + x, ty = bottom - h + y;
-          uint32_t c = tree_sprite[(r >> 4) % 3][y * 64 / h * 64 + x * 64 / w];
+          uint32_t c = tree_sprite[(r >> 4) % 3+(k>=3?3:0)][y * 64 / h * 64 + x * 64 / w];
           if (c && tx >= 0 && tx < 128 && ty >= 0 && ty < 96)
             forest_sprite[k][ty * 128 + tx] = c;
         }
     }
-  for (int k = 0; k < 3; k++)
+  for (int k = 0; k < 6; k++)
     for (int group = 0; group < 2; group++) {
       int w = group ? 128 : 64, h = group ? 96 : 64;
       uint32_t *pixels = group ? forest_sprite[k] : tree_sprite[k];
@@ -535,7 +540,7 @@ static inline uint32_t fogged(uint32_t c, int t) {
 /* Front-to-back heightfield terrain and CPU span rasterization for buildings.
  */
 void view_zoom(View *v, float zoom) {
-  zoom = clampf(zoom, 1, 32);
+  zoom = clampf(zoom, 1, 48);
   if (v->zoom == zoom)
     return;
   v->zoom = zoom;
@@ -882,8 +887,32 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
   float sy = sinf(yaw), cy = cosf(yaw), focal = v->focal,
         hor = v->h * .5f + tanf(pitch) * focal;
   static BuildingOrder order[MAX_BUILDINGS];
+  static uint32_t candidates[MAX_BUILDINGS],candidate_count,cached_hash;
+  static bool cached_enabled;
+  static const Building *cached_map;
+  static int cell_x=-999,cell_z=-999,cached_heading;
+  static float cached_distance,cached_fov;
+  float cone=(v->w*.5f-world_left(v))/v->focal,field=hypotf(1,cone);
+  int bx=(int)cam->x/32,bz=(int)cam->z/32,heading=(int)floorf(yaw/(PI/16));
+  const char *flag=getenv("FRANKENFORCE_BUILDING_CACHE");bool cache=flag && *flag && strcmp(flag,"0");
+  if(cache && (cached_enabled!=cache || cached_map!=map.buildings || cached_hash!=map.hash ||
+     bx!=cell_x || bz!=cell_z || heading!=cached_heading || cached_distance!=v->draw_distance || cached_fov!=field)) {
+    candidate_count=0;float x=bx*32+16,z=bz*32+16,angle=(heading+.5f)*PI/16;
+    float sy=sinf(angle),cy=cosf(angle),half=atanf(cone)+PI/32,cs=cosf(half),sn=sinf(half);
+    for(uint32_t i=0;i<map.building_count;i++) {
+      const Building *b=&map.buildings[i];float radius=v->draw_distance*field+b->radius*(1+field)+24;
+      float dx=b->cx-x,dz=b->cz-z,forward=dx*sy+dz*cy,right=-dx*cy+dz*sy;
+      /* Cell offset is at most 23 m; the cone includes the entire heading bin. */
+      if(dx*dx+dz*dz<=radius*radius && fabsf(right)*cs-forward*sn<=2*b->radius+24)
+        candidates[candidate_count++]=i;
+    }
+    cached_enabled=cache;cached_map=map.buildings;cached_hash=map.hash;cell_x=bx;cell_z=bz;
+    cached_heading=heading;cached_distance=v->draw_distance;cached_fov=field;
+  }
+  cached_enabled=cache;
   size_t count_order = 0;
-  for (uint32_t i = 0; i < map.building_count; i++) {
+  for (uint32_t candidate = 0; candidate<(cache?candidate_count:map.building_count); candidate++) {
+    uint32_t i=cache?candidates[candidate]:candidate;
     const Building *b = &map.buildings[i];
     float dx = b->cx - cam->x, dz = b->cz - cam->z;
     float forward = dx * sy + dz * cy, right = -dx * cy + dz * sy;
@@ -1024,21 +1053,49 @@ static void tracer_lines(View *v,const Actor *cam,float yaw,float pitch) {
   for(int i=0;i<TRACERS;i++) {
     const Tracer *t=&game.tracers[i];if(!t->serial)continue;
     float dx=t->tx-t->x,dy=t->ty-t->y,dz=t->tz-t->z,length=sqrtf(dx*dx+dy*dy+dz*dz);
-    if(length<.1f || t->age>length/850+.065f)continue;
-    float head=fminf(length,t->age*850),tail=fmaxf(0,head-18);if(head<.3f)continue;
+    if(length<.001f || t->duration<=0 || t->age>t->duration)continue;
+    bool grenade=t->kind==W_FRAG || t->kind==W_SMOKE;
+    float head=fminf(t->duration,t->age),tail=fmaxf(0,head-18/fmaxf(1,t->speed));
+    if(grenade)tail=head;
     float px[2],py[2],iz[2];bool visible=true;
     for(int k=0;k<2;k++) {
-      float distance=k?head:tail,ratio=distance/length,x=t->x+dx*ratio-cam->x,z=t->z+dz*ratio-cam->z,y=t->y+dy*ratio;
+      float time=k?head:tail,x=t->x+dx*time-cam->x,z=t->z+dz*time-cam->z,y=t->y+dy*time-4.905f*time*time;
       float forward=x*sy+z*cy;if(forward<.15f){visible=false;break;}
       iz[k]=1/forward;px[k]=v->w*.5f+(-x*cy+z*sy)*v->focal*iz[k];py[k]=horizon+(cam->y-y)*v->focal*iz[k];
     }
     if(!visible)continue;
+    if(grenade) {
+      int radius=(int)clampf(v->focal*.08f*iz[1],1,5),cx=(int)px[1],cy=(int)py[1];
+      for(int y=cy-radius;y<=cy+radius;y++)for(int x=cx-radius;x<=cx+radius;x++)
+        if(x>=world_left(v) && x<world_right(v) && y>=0 && y<v->h && iz[1]>=v->depth[(size_t)y*v->w+x])v->pixels[(size_t)y*v->w+x]=0xff48533b;
+      continue;
+    }
     int steps=(int)fmaxf(fabsf(px[1]-px[0]),fabsf(py[1]-py[0]))+1;if(steps>v->w+v->h)steps=v->w+v->h;
     for(int step=0;step<=steps;step++) {
       float f=step/(float)steps;int x=(int)(px[0]+(px[1]-px[0])*f),y=(int)(py[0]+(py[1]-py[0])*f);
       if(x<world_left(v) || x>=world_right(v) || y<0 || y>=v->h)continue;
       float depth=iz[0]+(iz[1]-iz[0])*f;size_t at=(size_t)y*v->w+x;
       if(depth+.0000001f>=v->depth[at])v->pixels[at]=step>steps*.75f?0xffffedab:0xffc7ba82;
+    }
+  }
+}
+static void blast_sprites(View *v,const Actor *cam,float yaw,float pitch) {
+  static uint32_t fire[32*32];
+  if(!fire[16*32+16])for(int y=0;y<32;y++)for(int x=0;x<32;x++)
+    if(hypotf(x-15.5f,y-15.5f)<15)fire[y*32+x]=0xfff4b94e;
+  float sy=sinf(yaw),cy=cosf(yaw),horizon=v->h*.5f+tanf(pitch)*v->focal;
+  for(int i=0;i<SMOKES;i++) {const Blast *b=&game.blasts[i];if(!b->serial || b->age>(b->smoke?20:.45f))continue;
+    float size=b->smoke?fminf(14,2+b->age*4):1+b->age*14;
+    if(!b->smoke){sprite(v,fire,32,32,NULL,b->x,b->y,b->z,size,size,cam,yaw,pitch,NULL,NULL,0,-1,0);continue;}
+    float dx=b->x-cam->x,dz=b->z-cam->z,depth=dx*sy+dz*cy;if(depth<.1f || depth>v->draw_distance)continue;
+    float radius=size*v->focal/depth*.5f,cx=v->w*.5f+(-dx*cy+dz*sy)*v->focal/depth;
+    float center=horizon+(cam->y-b->y-size*.5f)*v->focal/depth,inverse=1/depth;
+    int x0=(int)fmaxf(world_left(v),cx-radius),x1=(int)fminf(world_right(v),cx+radius);
+    int y0=(int)fmaxf(0,center-radius),y1=(int)fminf(v->h,center+radius);
+    float fade=fminf(1,(20-b->age)*.5f);
+    for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++) {
+      float u=(x-cx)/radius,w=(y-center)/radius,alpha=(1-u*u-w*w)*.9f*fade;
+      size_t at=(size_t)y*v->w+x;if(alpha>0 && inverse>v->depth[at])v->pixels[at]=mix(v->pixels[at],0xff8b9082,alpha);
     }
   }
 }
@@ -1147,10 +1204,12 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   snprintf(s,sizeof s,"%03d",(int)a->hp);text_draw(v,41,11,s,pale,1);
   text_draw(v,41,25,a->water_state==WATER_SWIM?"SCHWIMMEN":a->water_state==WATER_WADE?"WATEN":a->stance==LIE?"LIEGEN":a->stance==KNEEL?"KNIEN":a->speed>5?"SPRINT":a->speed>.15f?"LAUFEN":"STEHEN",dim,1);
   text_draw(v,102,11,weapons[a->weapon].name,pale,1);
-  snprintf(s,sizeof s,"%02d / %02d",a->ammo,weapons[a->weapon].magazine);
+  for(int k=0;k<4;k++){char label[4];snprintf(label,sizeof label,"%d",k+1);text_draw(v,246+k*18,25,label,k==a->slot?gold:dim,1);}
+  if(a->weapon==W_KNIFE)snprintf(s,sizeof s,"BEREIT");
+  else snprintf(s,sizeof s,"%02d + %03d",a->ammo,inventory_reserve(a));
   text_draw(v,102,25,s,gold,1);
   rect(v,157,25,4,6,a->ammo>0&&a->reload<=0?gold:dim);
-  text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==1?"EINZEL":"AUTO",dim,1);
+  text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==W_KNIFE?"MESSER":a->weapon>=W_FRAG?"WURF":a->weapon==W_RIFLE || a->weapon==W_SMG?"AUTO":"EINZEL",dim,1);
   int right=v->w-176;
   snprintf(s,sizeof s,game.mission==3?"MAINUFER %d/%d  %02d:%02d":"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
            (int)game.time/60,(int)game.time%60);
@@ -1217,12 +1276,14 @@ static void weapon(View *v, Actor *a) {
       }
     }
   }
-  if (a->flash > 0) {
+  if (a->flash > 0 && a->weapon<W_FRAG) {
     static const float muzzle_x[3] = {.453f,.425f,.465f};
     static const float muzzle_y[3] = {.349f,.362f,.396f};
-    unsigned type = (unsigned)a->weapon % 3;
-    int x = x0 + (int)(size * muzzle_x[type]);
-    int y = y0 + (int)(size * muzzle_y[type]);
+    unsigned type = (unsigned)a->weapon%3;
+    float mx=a->weapon==W_HEAVY?.456f:a->weapon==W_PISTOL?.526f:muzzle_x[type];
+    float my=a->weapon==W_HEAVY?.335f:a->weapon==W_PISTOL?.546f:muzzle_y[type];
+    int x = x0 + (int)(size * mx);
+    int y = y0 + (int)(size * my);
     disc(v, x, y, 7, 0xffffbd53);
     disc(v, x, y, 3, 0xffffefac);
   }
@@ -1285,9 +1346,9 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
         continue;
       /* Zoom restores individual trees: LOD follows screen size, not range
        * alone. */
-      if (!p->garden && d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 25) {
-        sprite(v, forest_sprite[(x * 7 + z) % 3], 128, 96,
-               forest_bounds[(x * 7 + z) % 3], wx, p->low, wz, 38,
+      if (!p->garden && d > 320 * v->zoom && p->count >= 5 && p->high - p->low < 45) {
+        sprite(v, forest_sprite[(x * 7 + z) % 3+(p->mature?3:0)], 128, 96,
+               forest_bounds[(x * 7 + z) % 3+(p->mature?3:0)], wx, p->low, wz, 38,
                p->high - p->low, &cam, yaw, pitch,NULL,NULL,0,-1,0);
         continue;
       }
@@ -1295,8 +1356,8 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
         Tree *t = &map.trees[i];
         bool shrub = t->variant >= 3 && t->variant <= 5;
         float forward = (t->x - cam.x) * syaw + (t->z - cam.z) * cyaw;
-        if (t->variant >= 3 && forward > (shrub ? 180 : 420) * v->zoom) continue;
-        unsigned variant = shrub ? t->variant - 3 : t->variant % 3;
+        if (t->variant >= 3 && t->variant < 16 && forward > (shrub ? 180 : 420) * v->zoom) continue;
+        unsigned variant = shrub ? t->variant - 3 : t->variant>=16?(t->variant-16)%3+3:t->variant%3;
         sprite(v, shrub ? shrub_sprite[variant] : tree_sprite[variant], 64, 64,
                shrub ? shrub_bounds[variant] : tree_bounds[variant],
                t->x, map.tree_ground[i], t->z,
@@ -1348,6 +1409,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   now = ff_perf_counter();
   v->sprite_ms += (now - phase) * ms;
   phase = now;
+  blast_sprites(v,&cam,yaw,pitch);
   View *original_view = v;
   if (v->zoom > 1) {
     int cx = v->w / 2, cy = v->h / 2, radius = v->h * 43 / 100;
@@ -1430,16 +1492,16 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
             0xff82917b, 1);
   if (help) {
     int x = v->w / 2 - 145, y = v->h / 2 - 68;
-    rect(v, x - 8, y - 8, 306, 175, 0xff1b281d);
+    rect(v, x - 8, y - 8, 306, 185, 0xff1b281d);
     text_draw(v, x, y, game.mission==3?"AUFTRAG: MAINUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
     text_draw(v, x, y + 17,
               "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC KNIEN / X LIEGEN: UMSCHALTEN\nLMB "
-              "SCHIESSEN / R NACHLADEN\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "
+              "SCHIESSEN / R NACHLADEN\n1-4 WAFFEN / RAD WECHSEL\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "
               "ESC MENUE\nF5 AUFLOESUNG / F11 "
               "VOLLBILD\nM KARTE / F1 HILFE AUS",
               pale, 1);
-    text_draw(v, x, y + 105, status, gold, 1);
-    text_draw(v, x, y + 124,
+    text_draw(v, x, y + 115, status, gold, 1);
+    text_draw(v, x, y + 134,
               "OPENSTREETMAP.ORG/COPYRIGHT\nGEODATEN.BAYERN.DE / CC BY "
               "4.0\nDETAILS: NOTICE / LICENSING.MD",
               pale, 1);

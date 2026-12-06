@@ -45,3 +45,8 @@ Sniper addition:
 Submachine gun addition:
 
 > Subject: a compact dark-grey 1990s military submachine gun with a short barrel and hooded front sight, no scope, distinct compact silhouette.
+
+The heavy precision rifle, pistol, fragmentation grenade, smoke grenade and knife
+are original antialiased painted shapes prepared by `mapbuilder/arsenal.py`, under MIT.
+The heavy rifle has a long barrel, rectangular muzzle brake, scope and folded bipod.
+Menu previews cover four primary weapons and four equipment sets, including ammunition pouches.

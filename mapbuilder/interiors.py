@@ -66,7 +66,7 @@ def repaint_prepared_map():
     import gzip,hashlib,json
     from pathlib import Path
     root=Path(__file__).resolve().parents[1];path=root/'data/stettfeld.dcm.gz';data=bytearray(gzip.decompress(path.read_bytes()))
-    if data[:8]!=b'DCMAP014':raise ValueError('DCMAP014 prepared map required')
+    if data[:8] not in (b'DCMAP014',b'DCMAP015'):raise ValueError('Prepared shelter map required')
     n=struct.unpack_from('<I',data,8)[0];trees=struct.unpack_from('<I',data,68)[0];offset=72+n*n*5+trees*16;count=struct.unpack_from('<I',data,offset)[0];offset+=4
     for _ in range(count):
         h=struct.unpack_from('<7f4I',data,offset);start=offset+44+h[9]*8

@@ -64,13 +64,13 @@ class ParkingTests(unittest.TestCase):
     def test_prepared_art_has_directions_transparency_and_two_distinct_strides(self):
         data=gzip.decompress((ROOT/'assets/visuals.ffz').read_bytes())
         magic,count=struct.unpack_from('<8sI',data)
-        self.assertEqual((magic,count),(b'FFART006',699))
+        self.assertEqual((magic,count),(b'FFART007',760))
         offset=12+1024;images=[]
         for i in range(count):
             w,h=struct.unpack_from('<HH',data,offset);offset+=4
-            size=w*h*(4 if i<3 else 1)
+            size=w*h*(4 if i<8 else 1)
             pixels=data[offset:offset+size];offset+=size
-            alpha=pixels[3::4] if i<3 else pixels
+            alpha=pixels[3::4] if i<8 else pixels
             self.assertGreater(alpha.count(0),len(alpha)//5)
             self.assertGreater(sum(a>0 for a in alpha),15)
             images.append(pixels)
@@ -81,17 +81,17 @@ class ParkingTests(unittest.TestCase):
                 values=struct.unpack_from('<9fI',data,offset);offset+=40
                 self.assertTrue(all(math.isfinite(v) and abs(v)<4 for v in values[:9]))
         self.assertEqual(offset,len(data))
-        self.assertNotEqual(images[3+26*8],images[3+33*8])
-        self.assertEqual(len(set(images[3+60*8+16*8+72:3+60*8+16*8+72+16])),16)
-        for weapon in range(3):
-            start=3+60*8+16*8+weapon*3*8
-            self.assertEqual(len(set(images[start:start+24])),24)
+        self.assertNotEqual(images[8+26*8],images[8+33*8])
+        self.assertEqual(len(set(images[8+60*8+16*8+128:8+60*8+16*8+128+16])),16)
+        for weapon in range(4):
+            start=8+60*8+16*8+weapon*4*8
+            self.assertEqual(len(set(images[start:start+32])),32)
         for direction in range(8):
-            self.assertNotEqual(images[3+8+direction],images[3+8*3+direction])
+            self.assertNotEqual(images[8+8+direction],images[8+8*3+direction])
         for direction in range(8):
-            self.assertTrue(images[3+direction]!=images[3+20*8+direction],f'idle/aim direction {direction}')
-            self.assertTrue(images[3+20*8+direction]!=images[3+22*8+direction],f'recoil direction {direction}')
-            self.assertGreaterEqual(len({images[3+frame*8+direction] for frame in range(1,9)}),6)
+            self.assertTrue(images[8+direction]!=images[8+20*8+direction],f'idle/aim direction {direction}')
+            self.assertTrue(images[8+20*8+direction]!=images[8+22*8+direction],f'recoil direction {direction}')
+            self.assertGreaterEqual(len({images[8+frame*8+direction] for frame in range(1,9)}),6)
 
 
 

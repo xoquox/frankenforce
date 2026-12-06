@@ -7,14 +7,14 @@
 #include <string.h>
 #define RATE 22050
 #define STEP_VARIANTS 3
-#define FOOTSTEP_FIRST 7
+#define FOOTSTEP_FIRST 12
 #define EFFECTS (FOOTSTEP_FIRST+FOOT_SURFACES*STEP_VARIANTS)
 #define VOICES 12
 #define SPEECH 8
 #define SAMPLES (EFFECTS+SPEECH)
 #define EVENTS 4096
 #define MAX_FRAMES (RATE*90u)
-enum { RIFLE, SNIPER, SMG, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND };
+enum { RIFLE, SNIPER, SMG, HIT_SOUND, RELOAD_SOUND, OBJECTIVE_SOUND, CLICK_SOUND, HEAVY_SOUND, PISTOL_SOUND, THROW_SOUND, KNIFE_SOUND, EXPLOSION_SOUND };
 typedef struct { int16_t *pcm; unsigned count; } Sample;
 typedef struct { Sample *sample; unsigned pos; int left,right,priority; } Voice;
 typedef struct { uint32_t frame; unsigned char status,a,b; } Event;
@@ -34,7 +34,7 @@ static Actor previous[ACTORS];
 static float steps[ACTORS],speech_gap;
 static unsigned step_number[ACTORS];
 static bool was_active,tracked;
-static uint32_t last_impact;
+static uint32_t last_impact,last_blast;
 static int last_page=-1,last_selection=-1,last_objectives;
 static unsigned be32(const unsigned char *p) { return ((unsigned)p[0]<<24)|((unsigned)p[1]<<16)|((unsigned)p[2]<<8)|p[3]; }
 static bool variable(const unsigned char **p,const unsigned char *end,unsigned *n) {
@@ -207,7 +207,7 @@ void audio_configure(int sound,int music,int voice,int midi) {
 bool audio_init(void) {
   if (ready) return opened || hardware;
   for (int i=0;i<1024;i++) sine[i]=(int16_t)(sinf(i*6.28318530718f/1024)*16384);
-  const char *names[FOOTSTEP_FIRST]={"rifle","sniper","smg","hit","reload","objective","click"};
+  const char *names[FOOTSTEP_FIRST]={"rifle","sniper","smg","hit","reload","objective","click","heavy","pistol","throw","knife","explosion"};
   for(int song=0;song<2;song++) {
     events=scores[song];theme=(Sample){0};
     if(!load_midi(song?"pause":"title") || !bake_theme()){free(theme.pcm);theme=(Sample){0};audio_close();return false;}
@@ -277,7 +277,7 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
   if (last_page>=0 && (page!=last_page || selection!=last_selection)) play(CLICK_SOUND,.55f,0,1);
   last_page=page;last_selection=selection;
   if (!active || !tracked || !was_active) {
-    memcpy(previous,game.actors,sizeof previous);last_impact=game.impact_serial;memset(steps,0,sizeof steps);memset(step_number,0,sizeof step_number);tracked=true;was_active=active;
+    memcpy(previous,game.actors,sizeof previous);last_impact=game.impact_serial;last_blast=game.blast_serial;memset(steps,0,sizeof steps);memset(step_number,0,sizeof step_number);tracked=true;was_active=active;
     last_objectives=0;for (int k=0;k<OBJECTIVES;k++) last_objectives+=game.objectives[k].done;
     return;
   }
@@ -297,7 +297,11 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
       if (!visible(camera->x,camera->y,camera->z,a->x,a->y-.3f,a->z)) speech_gain*=.3f;
       play(EFFECTS+(unsigned)a->voice%SPEECH,speech_gain,pan,2);speech_gap=1.5f;
     }
-    if (shot && a->hp>0 && d<280) play((unsigned)a->weapon%3,gain,pan,3);
+    if (shot && a->hp>0 && d<weapons[a->weapon].hearing*1.6f) {
+      unsigned effect=a->weapon==W_HEAVY?HEAVY_SOUND:a->weapon==W_PISTOL?PISTOL_SOUND:a->weapon==W_KNIFE?KNIFE_SOUND:a->weapon>=W_FRAG?THROW_SOUND:(unsigned)a->weapon;
+      float shot_gain=a->weapon==W_HEAVY?1.15f/(1+d*d/14400):gain;
+      play(effect,shot_gain,pan,3);
+    }
     if (a->hp<p->hp && d<50) play(HIT_SOUND,gain,pan,4);
     if (a->reload>0 && p->reload<=0 && i==listener) play(RELOAD_SOUND,.7f,0,2);
     if (a->hp>0 && a->water_state!=WATER_SWIM && d<25 && fabsf(a->vy)<.2f) {
@@ -320,6 +324,11 @@ void audio_tick(int listener,bool active,int page,int selection,float dt) {
       play(HIT_SOUND,gain,pan,2);
     }
   }
+  for(int i=0;i<SMOKES;i++) {const Blast *b=&game.blasts[i];if(!b->serial || b->smoke || b->age>.25f || (int32_t)(b->serial-last_blast)<=0)continue;
+    float dx=b->x-camera->x,dz=b->z-camera->z,d=hypotf(dx,dz);
+    if(d<240)play(EXPLOSION_SOUND,1/(1+d*d/3600),d>1?clampf((-dx*cosf(camera->yaw)+dz*sinf(camera->yaw))/d,-1,1):0,4);
+  }
+  last_blast=game.blast_serial;
   last_impact=game.impact_serial;
   int complete=0;for (int k=0;k<OBJECTIVES;k++) complete+=game.objectives[k].done;
   if (complete>last_objectives) play(OBJECTIVE_SOUND,.65f,0,3);
@@ -378,5 +387,7 @@ int audio_self_test(void) {
   for(unsigned i=0;i<4096;i++)fail|=output[i]!=0;
   audio_configure(0,0,0,0);mix(NULL,(Uint8 *)output,sizeof output);
   for (unsigned i=0;i<4096;i++) fail|=output[i]!=0;
+  last_blast=UINT32_MAX;audio_tick(0,false,UI_MAIN,0,.016f);
+  fail|=last_blast!=game.blast_serial;
   audio_close();return fail;
 }

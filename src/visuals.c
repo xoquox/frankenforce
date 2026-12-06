@@ -5,9 +5,9 @@
 #include <string.h>
 #include <math.h>
 #include <zlib.h>
-#define HEAD_START (3+8*SOLDIER_FRAMES)
+#define HEAD_START (WEAPON_COUNT+8*SOLDIER_FRAMES)
 #define PREVIEW_START (HEAD_START+8*FACE_COUNT)
-#define PORTRAIT_START (PREVIEW_START+WEAPON_COUNT*KIT_COUNT*8)
+#define PORTRAIT_START (PREVIEW_START+PRIMARY_COUNT*KIT_COUNT*8)
 #define VISUAL_COUNT (PORTRAIT_START+FACE_COUNT)
 static Visual images[VISUAL_COUNT];
 static uint32_t palette[FACE_COUNT+1][256];
@@ -27,7 +27,7 @@ bool visuals_load(void) {
   char path[128];ff_native_path(path,sizeof path,"assets/visuals.ffz");
   gzFile f=gzopen(path,"rb");if(!f){fprintf(stderr,"Missing prepared graphics: assets/visuals.ffz\n");return false;}
   unsigned char header[12],colors[1024];
-  bool ok=gzread(f,header,12)==12 && !memcmp(header,"FFART006",8) && little32(header+8)==VISUAL_COUNT;
+  bool ok=gzread(f,header,12)==12 && !memcmp(header,"FFART007",8) && little32(header+8)==VISUAL_COUNT;
   ok=ok && gzread(f,colors,sizeof colors)==sizeof colors;
   if(ok)for(unsigned i=0;i<256;i++)palette[0][i]=i?little32(colors+i*4):0;
   for(unsigned face=0;face<FACE_COUNT;face++)for(unsigned i=0;i<256;i++)
@@ -35,14 +35,14 @@ bool visuals_load(void) {
   for(unsigned i=0;i<VISUAL_COUNT && ok;i++) {
     unsigned char wh[4];if(gzread(f,wh,4)!=4){ok=false;break;}
     Visual *v=&images[i];v->w=little16(wh);v->h=little16(wh+2);
-    unsigned w=i<3?384:i<HEAD_START?((i-3)/8>=POSE_DIE?128:100):i<PREVIEW_START?32:i<PORTRAIT_START?128:96;
-    unsigned h=i<3?384:i<HEAD_START?112:i<PREVIEW_START?40:i<PORTRAIT_START?160:112;
+    unsigned w=i<WEAPON_COUNT?384:i<HEAD_START?((i-WEAPON_COUNT)/8>=POSE_DIE?128:100):i<PREVIEW_START?32:i<PORTRAIT_START?128:96;
+    unsigned h=i<WEAPON_COUNT?384:i<HEAD_START?112:i<PREVIEW_START?40:i<PORTRAIT_START?160:112;
     if(v->w!=w || v->h!=h){ok=false;break;}
-    size_t bytes=(size_t)w*h*(i<3?4:1);
+    size_t bytes=(size_t)w*h*(i<WEAPON_COUNT?4:1);
     void *data=malloc(bytes);if(!data){ok=false;break;}
-    if(i<3)v->pixels=data;else v->indices=data;
+    if(i<WEAPON_COUNT)v->pixels=data;else v->indices=data;
     if(gzread(f,data,(unsigned)bytes)!=(int)bytes){ok=false;break;}
-    if(i<3)for(unsigned at=0;at<w*h;at++)v->pixels[at]=little32((unsigned char *)data+at*4);
+    if(i<WEAPON_COUNT)for(unsigned at=0;at<w*h;at++)v->pixels[at]=little32((unsigned char *)data+at*4);
     memory+=bytes;
   }
   for(unsigned pose=0;pose<8 && ok;pose++) {
@@ -76,9 +76,9 @@ bool visuals_load(void) {
 size_t visuals_bytes(void){return memory;}
 const uint32_t *visual_colors(int face){return palette[face<0?0:1+(unsigned)face%FACE_COUNT];}
 const Visual *visual_weapon(unsigned weapon){return &images[weapon%WEAPON_COUNT];}
-const Visual *visual_soldier(unsigned direction,unsigned frame){return &images[3+(frame%SOLDIER_FRAMES)*8+direction%8];}
+const Visual *visual_soldier(unsigned direction,unsigned frame){return &images[WEAPON_COUNT+(frame%SOLDIER_FRAMES)*8+direction%8];}
 const Visual *visual_head(unsigned face,unsigned direction){return &images[HEAD_START+(face%FACE_COUNT)*8+direction%8];}
-const Visual *visual_preview(unsigned weapon,unsigned kit,unsigned frame){return &images[PREVIEW_START+((weapon%WEAPON_COUNT)*KIT_COUNT+kit%KIT_COUNT)*8+frame%8];}
+const Visual *visual_preview(unsigned weapon,unsigned kit,unsigned frame){return &images[PREVIEW_START+((weapon%PRIMARY_COUNT)*KIT_COUNT+kit%KIT_COUNT)*8+frame%8];}
 const Visual *visual_portrait(unsigned face){return &images[PORTRAIT_START+face%FACE_COUNT];}
 
 const CorpseFace *visual_corpse(unsigned frame,unsigned *count) {

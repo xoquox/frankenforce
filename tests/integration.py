@@ -5,10 +5,10 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FFN9'+bytes([9,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FF10'+bytes([10,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
-def receive(sock,kind):
-    deadline=time.monotonic()+3
+def receive(sock,kind,timeout=3):
+    deadline=time.monotonic()+timeout
     while time.monotonic()<deadline:
         data=sock.recv(1500)
         if len(data)>=24 and data[5]==kind:return data
@@ -59,7 +59,7 @@ def run():
                     assert impacts[7]>0 and len(impacts)==24+impacts[7]*20,'Impact state must be bounded and delivered separately'
                     assert struct.unpack_from('!I',impacts,40)[0]>0,'Impact serial must survive the wire'
                     traces=receive(probe,7)
-                    assert traces[7]>0 and len(traces)==24+traces[7]*28 and len(traces)<1473,'Tracers must use bounded separate datagrams'
+                    assert traces[7]>0 and len(traces)==24+traces[7]*36 and len(traces)<1473,'Tracers must use bounded separate datagrams'
                     assert struct.unpack_from('!I',traces,48)[0]&0xffffff,'Tracer serial must survive the wire'
                 logs=[]
                 for i in range(2):

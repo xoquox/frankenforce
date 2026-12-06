@@ -11,14 +11,17 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 9
+#define PROTOCOL 10
 #define FACE_COUNT 16
 #define IMPACTS 64
 #define TRACERS 32
 #define MAX_BUILDINGS 20000
 #define MISSION_COUNT 4
-#define WEAPON_COUNT 3
-#define KIT_COUNT 3
+#define PRIMARY_COUNT 4
+#define WEAPON_COUNT 8
+#define PROJECTILES 256
+#define SMOKES 8
+#define KIT_COUNT 4
 #define STEP (1.0f / 60.0f)
 #define RGB(r, g, b)                                                           \
   (0xff000000u | ((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
@@ -62,7 +65,7 @@ typedef struct {
 typedef struct {
   uint32_t first, count;
   float low, high;
-  bool garden;
+  bool garden,mature;
 } ForestPatch;
 typedef struct {
   int n;
@@ -97,7 +100,8 @@ typedef struct {
 typedef struct {
   const char *name, *description;
   int magazine;
-  float interval, damage, range, reload;
+  float interval, damage, range, reload, velocity, hearing;
+  int magazines;
 } Weapon;
 typedef struct {
   const char *name, *description;
@@ -113,14 +117,16 @@ typedef struct {
   float yaw, pitch, forward, strafe;
   uint32_t buttons;
 } Input;
-enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16, CROUCH = 32, PRONE = 64 };
+enum { W_RIFLE,W_SNIPER,W_SMG,W_HEAVY,W_PISTOL,W_FRAG,W_SMOKE,W_KNIFE };
+enum { SLOT_PRIMARY,SLOT_SECONDARY,SLOT_UTILITY,SLOT_KNIFE };
+enum { FIRE = 1, SPRINT = 2, JUMP = 4, INTERACT = 8, RELOAD = 16, CROUCH = 32, PRONE = 64, SELECT_SLOT=128, SLOT_SHIFT=8 };
 typedef struct {
   float x, z, y, yaw, pitch, vy, hp, cooldown, reload, respawn, flash, hit;
   float speed, goal_x, goal_z, patrol_wait;
   float stride, aim, shot_anim;
   bool aiming;
   unsigned patrol_point;
-  float awareness, memory, known_x, known_z, known_y, sense_wait, noise;
+  float awareness, memory, known_x, known_z, known_y, sense_wait, noise, noise_radius;
   float voice_wait, investigate_delay, alert_time, death_time;
   int wounds, face, water_state, stance;
   bool interact_held;
@@ -128,6 +134,8 @@ typedef struct {
   unsigned voice_serial;
   bool enemy_visible;
   int active, ammo, kills, weapon, kit;
+  int primary, secondary, utility, slot, loaded[4], reserve[4];
+  bool inventory_ready;
   float recover;
   Input input;
 } Actor;
@@ -148,12 +156,17 @@ typedef struct {
 } Objective;
 enum { HIT_NONE, HIT_HEAD, HIT_TORSO, HIT_ARM, HIT_LEG };
 typedef struct { float x,y,z,nx,ny,nz; uint32_t serial; float age; } Impact;
-typedef struct { float x,y,z,tx,ty,tz,age; uint32_t serial; } Tracer;
+typedef struct { float x,y,z,tx,ty,tz,age; uint32_t serial; float speed,duration; int kind; } Tracer;
+typedef struct { float x,y,z,vx,vy,vz,age,travel; uint32_t serial; int owner,kind,active; } Projectile;
+typedef struct { float x,y,z,age; uint32_t serial; int smoke; } Blast;
 typedef struct {
   Actor actors[ACTORS];
   Impact impacts[IMPACTS];
   uint32_t impact_serial, tracer_serial;
   Tracer tracers[TRACERS];
+  Projectile projectiles[PROJECTILES];
+  Blast blasts[SMOKES];
+  uint32_t blast_serial;
   uint32_t ferry_passengers;
   Objective objectives[OBJECTIVES];
   float ferry_position, ferry_target;
@@ -203,8 +216,17 @@ void game_init_mission(int mission);
 void actor_spawn(int id);
 void game_step(float dt);
 void combat_shoot(int id);
+void combat_advance(float dt);
+void inventory_init(Actor *a);
+void inventory_select(Actor *a,int slot);
+int inventory_weapon(const Actor *a,int slot);
+int inventory_reserve(const Actor *a);
+bool weapon_scoped(int weapon);
+float weapon_zoom(int weapon,int level);
+float vegetation_visibility(float x,float y,float z,float tx,float ty,float tz);
 int actor_hit_zone(const Actor *a,float x,float y,float z,float dx,float dy,float dz,float *distance);
 void net_face(Net *net,int face);
+void net_equipment(Net *net,int secondary,int utility);
 bool visible(float x, float y, float z, float tx, float ty, float tz);
 void free_spot(float *x, float *z);
 Net *net_server(int port);

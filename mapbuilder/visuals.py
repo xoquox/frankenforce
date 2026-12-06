@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def build():
     art=ROOT/'assets/art';records=[]
-    for name in ('assault','sniper','smg'):
+    for name in ('assault','sniper','smg','heavy','pistol','frag','smoke','knife'):
         records.append(Image.open(art/f'weapon-{name}.png').convert('RGBA').resize((384,384),Image.Resampling.LANCZOS))
     for frame in range(FRAMES):
         mesh=stance_mesh(frame) if frame>=42 else swimming_mesh(frame-34) if frame>=34 else soldier_mesh(frame,include_head=frame>=23)
@@ -17,8 +17,8 @@ def build():
     for face in range(FACE_COUNT):
         mesh=face_mesh(face)
         for direction in range(DIRS):records.append(bake(mesh,100,112,direction).crop((34,0,66,40)))
-    for weapon in range(3):
-        for kit in range(3):
+    for weapon in range(4):
+        for kit in range(4):
             for frame in range(1,9):records.append(bake(soldier_mesh(frame,weapon,kit,include_head=False),128,160,1))
         print('Prepared loadout weapon',weapon,flush=True)
     portraits=[]
@@ -27,16 +27,16 @@ def build():
         mesh.faces=[(tuple(vector((p[0]*3.5,(p[1]-1.42)*3.5+.25,p[2]*3.5)) for p in points),color) for points,color in mesh.faces]
         portraits.append(bake(mesh,96,112,0));records.append(portraits[-1])
     # A shared indexed palette bounds sprite memory independently of variant count.
-    sample=Image.new('RGB',(512,((len(records)-3+15)//16)*32),(0,0,0))
-    for i,image in enumerate(records[3:]):sample.paste(image.convert('RGB').resize((32,32)),((i%16)*32,(i//16)*32))
+    sample=Image.new('RGB',(512,((len(records)-8+15)//16)*32),(0,0,0))
+    for i,image in enumerate(records[8:]):sample.paste(image.convert('RGB').resize((32,32)),((i%16)*32,(i//16)*32))
     palette=sample.quantize(colors=255,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE)
     colors=palette.getpalette()[:255*3];colors+= [0]*(768-len(colors));palette.putpalette(colors)
     rgba=[(0,0,0,0)]+[tuple(colors[i*3:i*3+3])+(255,) for i in range(255)]
-    data=bytearray(struct.pack('<8sI',b'FFART006',len(records)))
+    data=bytearray(struct.pack('<8sI',b'FFART007',len(records)))
     for r,g,b,a in rgba:data+=bytes((b,g,r,a))
     for i,image in enumerate(records):
         data+=struct.pack('<HH',*image.size)
-        if i<3:data+=image.tobytes('raw','BGRA');continue
+        if i<8:data+=image.tobytes('raw','BGRA');continue
         indexed=image.convert('RGB').quantize(palette=palette,dither=Image.Dither.NONE)
         indices=bytes((min(p,254)+1 if alpha>=128 else 0) for p,alpha in zip(indexed.tobytes(),image.getchannel('A').tobytes()))
         data+=indices
@@ -57,7 +57,7 @@ def build():
     gallery=Image.new('RGB',(DIRS*128,FRAMES*112),(123,132,115))
     for frame in range(FRAMES):
         for direction in range(DIRS):
-            image=records[3+frame*DIRS+direction];gallery.paste(image,(direction*128+(128-image.width)//2,frame*112),image)
+            image=records[8+frame*DIRS+direction];gallery.paste(image,(direction*128+(128-image.width)//2,frame*112),image)
     gallery.save(art/'soldier-poses.png')
     faces=Image.new('RGB',(8*96,2*112),(123,132,115))
     for i,image in enumerate(portraits):faces.paste(image,((i%8)*96,(i//8)*112),image)
@@ -67,8 +67,8 @@ def build():
             frames=[]
             for k in range(8):
                 bg=Image.new('RGB',(160,240),(123,132,115))
-                image=records[3+(start+k)*8+direction].copy()
-                head=records[3+FRAMES*8+direction];image.alpha_composite(head,(34,round(-.014*math.cos(k/8*math.tau*2)*112/2.08)))
+                image=records[8+(start+k)*8+direction].copy()
+                head=records[8+FRAMES*8+direction];image.alpha_composite(head,(34,round(-.014*math.cos(k/8*math.tau*2)*112/2.08)))
                 image=image.resize((160,240),Image.Resampling.NEAREST);bg.paste(image,(0,0),image);frames.append(bg)
             frames[0].save(art/f'{aim}-{direction}.gif',save_all=True,append_images=frames[1:],duration=100,loop=0)
     print(f'{len(records)} images; {len(data)/1048576:.2f} MiB decoded, {target.stat().st_size/1048576:.2f} MiB compressed')

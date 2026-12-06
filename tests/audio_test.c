@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 Game game;
+const Weapon weapons[WEAPON_COUNT]={{.hearing=140},{.hearing=190},{.hearing=95},{.hearing=500},{.hearing=65},{.hearing=160},{.hearing=30},{.hearing=4}};
 int footstep_surface(float x,float z){(void)x;(void)z;return FOOT_GRASS;}
 bool visible(float x,float y,float z,float tx,float ty,float tz) { (void)x;(void)y;(void)z;(void)tx;(void)ty;(void)tz;return true; }
 static bool available=true,failed;

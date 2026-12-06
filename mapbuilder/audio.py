@@ -4,6 +4,20 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 RATE=22050
 
+def arsenal_effects():
+    root=ROOT/'assets/audio'
+    for name,duration in (('heavy',.95),('pistol',.30),('throw',.22),('knife',.25),('explosion',.95)):
+        rng=random.Random(name);samples=[];low=0
+        for i in range(int(RATE*duration)):
+            t=i/RATE;n=rng.uniform(-1,1);low=low*.90+n*.10
+            if name=='heavy':x=.8*n*math.exp(-t*95)+1.2*low*math.exp(-t*5)+.55*math.sin(2*math.pi*58*t)*math.exp(-t*8)
+            elif name=='explosion':x=1.6*low*math.exp(-t*4)+.40*math.sin(2*math.pi*(44-8*t)*t)*math.exp(-t*5)
+            elif name=='pistol':x=.55*n*math.exp(-t*90)+.45*low*math.exp(-t*18)
+            else:x=n*.25*math.sin(math.pi*t/duration)**2
+            samples.append(int(max(-1,min(1,x))*25000))
+        with wave.open(str(root/f'{name}.wav'),'wb') as f:
+            f.setparams((1,2,RATE,0,'NONE','not compressed'));f.writeframes(struct.pack('<'+'h'*len(samples),*samples))
+
 def vlq(n):
     out=[n&127];n>>=7
     while n:out.insert(0,(n&127)|128);n>>=7
@@ -11,6 +25,7 @@ def vlq(n):
 
 def build():
     root=ROOT/'assets/audio';root.mkdir(parents=True,exist_ok=True)
+    arsenal_effects()
     names=((0,'rifle',.42),(1,'sniper',.65),(2,'smg',.25),(4,'hit',.18),
            (5,'reload',.50),(6,'objective',.65),(7,'click',.05))
     for kind,name,duration in names:

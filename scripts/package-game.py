@@ -40,6 +40,8 @@ def package(platform, output, sdl_source=None):
             'FRANKENFORCE\n\nStart: run.bat (Windows) oder ./run.sh (Linux).\n'
             'Die Karte ist fertig enthalten. Kein Import und keine Downloads beim Start.\n'
             'WASD: Bewegung; Maus: Blick; links: Feuer; rechts: Zielen; Esc: Menue.\n'
+            '1-4: Primaerwaffe, Seitenwaffe, Wurfmittel, Messer; Mausrad: Wechsel/Zoom.\n'
+            'R: Nachladen aus begrenzter Reserve. Ausruestung bestimmt Munitionsvorrat.\n'
             'Einzelspieler und LAN im Hauptmenue.\n'
             'Linux-Pakete benoetigen zur Binaerdatei passende Laufzeitbibliotheken.\n'
             'Dieser Entwicklungsbuild ist kein Nachweis fuer einen Lauf auf alten Systemen.\n',encoding='utf-8')

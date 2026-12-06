@@ -170,6 +170,8 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l, 91, 330, label);
     snprintf(label, sizeof label, "AUSRUESTUNG    < %s >", kits[u->kit].name);
     row(l, 126, 330, label);
+    snprintf(label,sizeof label,"SEITENWAFFE   < %s >",u->secondary==0?"PISTOLE":u->secondary==1?"KOMPAKT-MP":"KEINE / MEHR MUNITION");row(l,161,330,label);
+    snprintf(label,sizeof label,"WURFMITTEL    < %s >",u->utility==0?"SPLITTERGRANATEN":u->utility==1?"RAUCHGRANATEN":"KEINE / MEHR MUNITION");row(l,196,330,label);
     row(l, 242, 265,
         u->mode == MODE_JOIN   ? "VERBINDEN"
         : u->mode == MODE_HOST ? "EINSATZ HOSTEN"
@@ -239,9 +241,11 @@ static void adjust(Menu *u, int delta) {
   }
   if (u->page == UI_LOADOUT) {
     if (u->selected == 0)
-      u->weapon = (u->weapon + delta + WEAPON_COUNT) % WEAPON_COUNT;
+      u->weapon = (u->weapon + delta + PRIMARY_COUNT) % PRIMARY_COUNT;
     if (u->selected == 1)
       u->kit = (u->kit + delta + KIT_COUNT) % KIT_COUNT;
+    if(u->selected==2)u->secondary=(u->secondary+delta+3)%3;
+    if(u->selected==3)u->utility=(u->utility+delta+3)%3;
   }
   if (u->page == UI_SETTINGS) {
     Settings *s = &u->settings;
@@ -382,9 +386,9 @@ static UiAction activate(Menu *u) {
       return back(u);
     break;
   case UI_LOADOUT:
-    if (selected < 2)
+    if (selected < 4)
       adjust(u, 1);
-    else if (selected == 2)
+    else if (selected == 4)
       return UI_START;
     else
       return back(u);
@@ -640,14 +644,13 @@ void menu_draw(View *view, const Menu *u, const char *status) {
     for(int k=0;k<OBJECTIVES;k++)text_draw(v,l.x+312,l.y+280+k*10,mission_action(u->mission,k),muted,1);
   }
   if (u->page == UI_LOADOUT) {
-    char stats[100];const Weapon *w=&weapons[u->weapon];
-    snprintf(stats,sizeof stats,"MAGAZIN %d / %04d M",w->magazine,(int)w->range);
-    text_draw(v,l.x+20,l.y+161,stats,gold,1);
-    paragraph(v,l.x+20,l.y+177,w->description,35,pale);
-    paragraph(v,l.x+20,l.y+204,kits[u->kit].description,35,muted);
-    picture(v,visual_weapon((unsigned)u->weapon),l.x+247,l.y+155,96,80,-1);
+    char stats[100];Actor equipment={.weapon=u->weapon,.kit=u->kit,.secondary=u->secondary,.utility=u->utility};inventory_init(&equipment);
+    snprintf(stats,sizeof stats,"RESERVE %d SCHUSS / %d MAGAZINE",equipment.reserve[0],equipment.reserve[0]/weapons[u->weapon].magazine);
+    text_draw(v,l.x+20,l.y+219,stats,gold,1);
+    text_draw(v,l.x+20,l.y+230,kits[u->kit].description,muted,1);
     fill(v,l.x+369,l.y+77,210,226,0xff121c17);
-    figure_preview(v,u,l.x+385,l.y+78,176,220);
+    figure_preview(v,u,l.x+385,l.y+78,176,154);
+    for(int slot=0;slot<3;slot++){int weapon=inventory_weapon(&equipment,slot);if(weapon>=0)picture(v,visual_weapon((unsigned)weapon),l.x+375+slot*66,l.y+238,62,48,-1);}
     text_draw(v,l.x+378,l.y+295,"WAFFE / AUSRUESTUNG",muted,1);
   }
   if(u->page==UI_FACE) {
@@ -740,7 +743,7 @@ int menu_self_test(void) {
   menu_event(&u, &e, &v, 0, 0);
   if (u.kit != 1)
     return 1;
-  u.selected = 2;
+  u.selected = 4;
   if (menu_event(&u, &e, &v, 0, 0) != UI_START)
     return 1;
   menu_open(&u, UI_INGAME);

@@ -21,12 +21,12 @@ static void usage(void) {
        "  --port 26770 --map data/stettfeld.dcm.gz --no-audio\n"
        "  --headless --seconds N --autopilot --report DATEI\n"
        "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
-       "  --menu --quickstart --mission 0|1|2|3 --weapon 0|1|2 --kit 0|1|2\n"
-       "  --zoom 2|4|8|16|32 (mit --weapon 1) --north-view\n"
+       "  --menu --quickstart --mission 0|1|2|3 --weapon 0|1|2|3 --kit 0|1|2|3\n"
+       "  --zoom 2|4|8|12 (Waffe 1), 8|16|24|32|48 (Waffe 3) --north-view\n"
        "  --profile low|balanced|high (Standard: balanced)\n"
        "  --resolution 640x480|800x600|960x540|1280x720|1920x1080\n"
        "WASD, Maus/Pfeile, Shift, Leertaste, LMB, RMB/Z Zielfernrohr, "
-       "Mausrad/+/- Zoom, R, E, M, F1, F5, F11, ESC\n"
+       "1-4 Waffen, Mausrad Waffen/Zoom, R, E, M, F1, F5, F11, ESC\n"
        "SDL 1.2 Software-Surface / reine CPU-Pixel; kein OpenGL, kein "
        "GPU-Renderer.");
 }
@@ -354,8 +354,8 @@ static int self_test(void) {
   game_step(STEP);CHECK(guard->alert_state==GUARD);
   for(int n=0;n<35;n++)game_step(STEP);
   CHECK(guard->alert_state==ENGAGED && guard->enemy_visible);
-  /* Zone counts are independent of weapon: head 1, torso 2, limbs 3. */
-  for(int weapon=0;weapon<WEAPON_COUNT;weapon++)for(int zone=HIT_HEAD;zone<=HIT_LEG;zone++) {
+  /* Standard firearms: head 1, torso 2, limbs 3. */
+  for(int weapon=0;weapon<3;weapon++)for(int zone=HIT_HEAD;zone<=HIT_LEG;zone++) {
     float ox=zone==HIT_ARM?.30f:zone==HIT_LEG?.13f:0;
     float height=zone==HIT_HEAD?1.66f:zone==HIT_TORSO?1.20f:zone==HIT_ARM?1.25f:.45f;
     *player=(Actor){.x=2000+ox,.z=2000,.y=height,.hp=100,.active=1,.weapon=weapon,.ammo=30};
@@ -364,7 +364,8 @@ static int self_test(void) {
     CHECK(actor_hit_zone(guard,player->x,player->y,player->z,0,0,1,&distance)==zone);
     int count=zone==HIT_HEAD?1:zone==HIT_TORSO?2:3;
     for(int shot=0;shot<count;shot++) {
-      player->cooldown=0;combat_shoot(0);
+      player->cooldown=0;guard->hit=0;combat_shoot(0);
+      CHECK(guard->hp>0);combat_advance(STEP);combat_advance(STEP);
       CHECK((guard->hp<=0)==(shot==count-1));
       if(guard->hp>0)CHECK(actor_visual_frame(guard)>=POSE_HIT && actor_visual_frame(guard)<POSE_DIE);
     }
@@ -381,9 +382,11 @@ static int self_test(void) {
   house->faces[0]=(Face){.v={{2058,0,2015,0,0},{2058,4,2015,0,0},{2058,4,2025,0,0}}};
   house->faces[1]=(Face){.v={{2058,0,2015,0,0},{2058,4,2025,0,0},{2058,0,2025,0,0}}};
   memset(game.impacts,0,sizeof game.impacts);game.impact_serial=0;
-  *player=(Actor){.x=2300,.z=2019,.y=1.65f,.yaw=-PI/2,.hp=100,.active=1,.ammo=30};
+  *player=(Actor){.x=2300,.z=2019,.y=2.5f,.yaw=-PI/2,.hp=100,.active=1,.ammo=30};
   *guard=(Actor){.x=2064,.z=2022,.y=1.75f,.yaw=PI,.hp=100,.active=1};
   combat_shoot(0);
+  CHECK(game.impact_serial==0);
+  for(int n=0;n<19;n++)combat_advance(STEP);
   CHECK(game.impact_serial==1);
   Impact impact=game.impacts[1];
   CHECK(fabsf(impact.x-2058)<.01f && fabsf(impact.z-2019)<.01f && impact.nx>.99f);
@@ -393,10 +396,10 @@ static int self_test(void) {
   CHECK(fabsf(guard->known_x-2058)<.01f && guard->known_x!=player->x);
   /* The same surface must block an actor behind it. */
   guard->x=2054;guard->z=2019;guard->wounds=0;guard->hp=100;
-  player->cooldown=0;player->yaw=-PI/2;combat_shoot(0);CHECK(guard->hp==100 && game.impact_serial==2);
+  player->cooldown=0;player->yaw=-PI/2;combat_shoot(0);for(int n=0;n<19;n++)combat_advance(STEP);CHECK(guard->hp==100 && game.impact_serial==2);
   /* Impact chips must visibly alter the wall, with normal depth testing. */
   for(int j=0;j<2;j++){house->faces[j].nx=1;house->faces[j].plane=2058;house->faces[j].shade=1;}
-  guard->active=0;player->x=2066;player->z=2019;player->y=1.75f;
+  guard->active=0;player->x=2066;player->z=2019;player->y=impact.y;
   Impact saved_marks[IMPACTS];memcpy(saved_marks,game.impacts,sizeof saved_marks);
   memset(game.impacts,0,sizeof game.impacts);view.hide_hud=true;
   render(&view,0,-PI/2,0,false,false,"",60);
@@ -535,9 +538,13 @@ static int self_test(void) {
   *player=(Actor){.x=1900,.z=1900,.y=1.75f,.hp=100,.active=1,.ammo=30};view.hide_hud=true;
   render(&view,0,0,0,false,false,"",60);
   uint32_t *trace_background=malloc((size_t)view.w*view.h*4);CHECK(trace_background);memcpy(trace_background,view.pixels,(size_t)view.w*view.h*4);
-  game.tracers[0]=(Tracer){1897,2,1908,1903,2,1950,.02f,1};render(&view,0,0,0,false,false,"",60);
+  game.tracers[0]=(Tracer){1897,2,1908,1903,2,2758,.02f,1,850,1,W_RIFLE};render(&view,0,0,0,false,false,"",60);
   int tracer_pixels=0;for(int i=0;i<view.w*view.h;i++)tracer_pixels+=trace_background[i]!=view.pixels[i];CHECK(tracer_pixels>3);
   game.tracers[0].y=game.tracers[0].ty=-5;render(&view,0,0,0,false,false,"",60);
+  CHECK(!memcmp(trace_background,view.pixels,(size_t)view.w*view.h*4));
+  game.blasts[1]=(Blast){1900,0,1910,2,1,1};render(&view,0,0,0,false,false,"",60);
+  int smoke_pixels=0;for(int i=0;i<view.w*view.h;i++)smoke_pixels+=trace_background[i]!=view.pixels[i];CHECK(smoke_pixels>1000);
+  game.blasts[1].y=-40;render(&view,0,0,0,false,false,"",60);
   CHECK(!memcmp(trace_background,view.pixels,(size_t)view.w*view.h*4));free(trace_background);
   view_free(&view);
   map_free();
@@ -593,15 +600,15 @@ typedef struct {
   SessionMode mode;
   bool active, captured, release_mouse, help, tactical;
   float yaw, pitch, camera_x, camera_y, camera_z;
-  int scope, stance;
+  int scope, stance,slot;
   bool scoped;
 } App;
 static void scope_toggle(App *a) {
   int id = net_id(a->net);
   Actor *actor = &game.actors[id >= 0 ? id : 0];
-  if (a->active && actor->weapon == 1 && actor->water_state!=WATER_SWIM && actor->hp > 0) {
+  if (a->active && weapon_scoped(actor->weapon) && actor->water_state!=WATER_SWIM && actor->hp > 0) {
     a->scoped = !a->scoped;
-    view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
+    view_zoom(&a->view, a->scoped ? weapon_zoom(actor->weapon,a->scope) : 1);
   }
 }
 static void capture(App *a, bool capture_mouse) {
@@ -618,7 +625,7 @@ static void end_session(App *a) {
   a->active = false;
   a->scoped = false;
   view_zoom(&a->view, 1);
-  a->menu.active = false;a->stance=STAND;
+  a->menu.active = false;a->stance=STAND;a->slot=0;
   memset(&game, 0, sizeof game);
   menu_open(&a->menu, UI_MAIN);
   capture(a, false);
@@ -630,6 +637,7 @@ static bool start_session(App *a) {
     return false;
   game_init_mission(u->mode == MODE_JOIN ? 0 : u->mission);
   game.actors[0].weapon = u->weapon;
+  game.actors[0].secondary=u->secondary;game.actors[0].utility=u->utility;
   game.actors[0].kit = u->kit;game.actors[0].face=u->settings.face;
   actor_spawn(0);
   a->net = u->mode == MODE_HOST   ? net_server(port)
@@ -641,9 +649,9 @@ static bool start_session(App *a) {
     memset(&game, 0, sizeof game);
     return false;
   }
-  net_loadout(a->net, u->weapon, u->kit,u->settings.face);
+  net_loadout(a->net, u->weapon, u->kit,u->settings.face);net_equipment(a->net,u->secondary,u->utility);
   a->mode = u->mode;
-  a->active = true;a->stance=STAND;
+  a->active = true;a->stance=STAND;a->slot=0;
   u->active = true;
   a->yaw = game.actors[0].yaw;
   a->pitch = 0;
@@ -668,7 +676,7 @@ static bool apply_settings(App *a, const Settings *requested, bool persist) {
     }
     view_free(&a->view);
     a->view = replacement;
-    view_zoom(&a->view, a->scoped ? (float)(2 << a->scope) : 1);
+    view_zoom(&a->view, a->scoped ? weapon_zoom(game.actors[net_id(a->net)>=0?net_id(a->net):0].weapon,a->scope) : 1);
   }
   if (a->window && a->settings.fullscreen != requested->fullscreen) {
     if (ff_fullscreen(a->window, requested->fullscreen != 0) < 0) {
@@ -768,7 +776,7 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
   }
   if (e->type == FF_MOUSEMOTION && a->captured) {
     float sensitivity = .0025f * a->settings.sensitivity /
-                        (a->scoped ? (float)(2 << a->scope) : 1);
+                        a->view.zoom;
     a->yaw -= e->data.motion.xrel * sensitivity;
     a->pitch +=
         e->data.motion.yrel * sensitivity * (a->settings.invert ? 1 : -1);
@@ -776,12 +784,10 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
   if (e->type == FF_MOUSEBUTTONDOWN && a->captured &&
       e->data.button.button == SDL_BUTTON_RIGHT)
     scope_toggle(a);
-  if (e->type == FF_MOUSEWHEEL && a->scoped) {
-    a->scope = (int)clampf((float)(a->scope + (e->data.wheel.y > 0   ? 1
-                                               : e->data.wheel.y < 0 ? -1
-                                                                     : 0)),
-                           0, 4);
-    view_zoom(&a->view, (float)(2 << a->scope));
+  if(e->type==FF_MOUSEWHEEL) {
+    int id=net_id(a->net);Actor *actor=&game.actors[id>=0?id:0];
+    if(a->scoped){a->scope=(int)clampf(a->scope+(e->data.wheel.y>0?1:-1),0,actor->weapon==W_HEAVY?4:3);view_zoom(&a->view,weapon_zoom(actor->weapon,a->scope));}
+    else {int direction=e->data.wheel.y>0?-1:1;for(int tries=0;tries<4;tries++){a->slot=(a->slot+direction+4)%4;if(inventory_weapon(actor,a->slot)>=0)break;}}
   }
   if (e->type == FF_MOUSEBUTTONDOWN && !a->captured) {
     capture(a, true);
@@ -795,6 +801,8 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
     capture(a, false);
     *block_input = true;
     break;
+  case SDLK_1:case SDLK_2:case SDLK_3:case SDLK_4:
+    a->slot=(int)(e->data.key.keysym.sym-SDLK_1);a->scoped=false;view_zoom(&a->view,1);break;
   case SDLK_c:
     a->stance=a->stance==KNEEL?STAND:KNEEL;
     break;
@@ -811,7 +819,7 @@ static void event(App *a, const FFEvent *e, bool *block_input) {
       a->scope = (int)clampf(
           (float)(a->scope + (e->data.key.keysym.sym == SDLK_MINUS ? -1 : 1)),
           0, 4);
-      view_zoom(&a->view, (float)(2 << a->scope));
+      view_zoom(&a->view,weapon_zoom(game.actors[net_id(a->net)>=0?net_id(a->net):0].weapon,a->scope));
     }
     break;
   case SDLK_F11: {
@@ -862,12 +870,12 @@ static int scope_self_test(void) {
   e.data.wheel.y = 1;
   for (int i = 0; i < 10; i++)
     event(&a, &e, &blocked);
-  CHECK(a.view.zoom == 32);
+  CHECK(a.view.zoom == 12);
   e.type = FF_MOUSEMOTION;
   e.data.motion.xrel = 32;
   e.data.motion.yrel = 0;
   event(&a, &e, &blocked);
-  CHECK(fabsf(a.yaw + .0025f) < .00001f);
+  CHECK(fabsf(a.yaw + .08f/12) < .00001f);
   e.type = FF_KEYDOWN;
   e.data.key.repeat = 0;
   e.data.key.keysym.sym = SDLK_z;
@@ -939,6 +947,8 @@ static bool ui_script(App *a, UiTest *t) {
       post_key(SDLK_RIGHT);
     post_key(SDLK_DOWN);
     post_key(SDLK_RIGHT);
+    post_key(SDLK_DOWN);
+    post_key(SDLK_DOWN);
     post_key(SDLK_DOWN);
     post_key(SDLK_RETURN);
     break;
@@ -1160,10 +1170,10 @@ int main(int argc, char **argv) {
   bool direct = !force_menu && (server || host || connect || headless ||
                                 autopilot || overview || north_view ||
                                 zoom > 1 || frames_limit > 0 || quick);
-  if ((zoom != 1 && zoom != 2 && zoom != 4 && zoom != 8 && zoom != 16 &&
-       zoom != 32) ||
-      (zoom > 1 && weapon != 1) || port < 1 || port > 65535 || mission < 0 ||
-      mission >= MISSION_COUNT || weapon < 0 || weapon >= WEAPON_COUNT ||
+  bool valid_zoom=zoom==1 || (weapon==W_SNIPER && (zoom==2 || zoom==4 || zoom==8 || zoom==12)) ||
+      (weapon==W_HEAVY && (zoom==8 || zoom==16 || zoom==24 || zoom==32 || zoom==48));
+  if (!valid_zoom || port < 1 || port > 65535 || mission < 0 ||
+      mission >= MISSION_COUNT || weapon < 0 || weapon >= PRIMARY_COUNT ||
       kit < 0 || kit >= KIT_COUNT || ((server || host) && connect) ||
       (server && host) || (!isfinite(seconds) || seconds < 0) ||
       frames_limit < 0 ||
@@ -1262,7 +1272,7 @@ int main(int argc, char **argv) {
   }
   if (zoom > 1 && app.view.surface) {
     app.scoped = true;
-    for (app.scope = 0; (2 << app.scope) < zoom; app.scope++) {
+    for (app.scope = 0; app.scope<4 && weapon_zoom(weapon,app.scope) < zoom; app.scope++) {
     }
     view_zoom(&app.view, (float)zoom);
   }
@@ -1310,6 +1320,7 @@ int main(int argc, char **argv) {
         ff_stop_text();
     }
     Input input = {.yaw = app.yaw, .pitch = app.pitch};
+    if(app.active)input.buttons|=SELECT_SLOT|((unsigned)app.slot<<SLOT_SHIFT);
     if(app.active)input.buttons|=app.stance==LIE?PRONE:app.stance==KNEEL?CROUCH:0;
     if (app.active && app.menu.page == UI_CLOSED && app.captured &&
         !block_input) {
@@ -1400,7 +1411,7 @@ int main(int argc, char **argv) {
         if (dt > 0)
           frame_period = frame_period * .95f + (float)dt * .05f;
         app.view.hide_hud = app.menu.page != UI_CLOSED;
-        if (saved.hp <= 0 || saved.weapon != 1 || saved.water_state==WATER_SWIM) {
+        if (saved.hp <= 0 || !weapon_scoped(saved.weapon) || saved.water_state==WATER_SWIM) {
           app.scoped = false;
           view_zoom(&app.view, 1);
         }

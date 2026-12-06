@@ -8,8 +8,7 @@ The title menus play Mainlinie. An open menu during an active operation plays
 Fränkische Wacht while simulation and effects continue. Closing the menu fades
 music out. Both compositions and their generator are MIT.
 
-The seven named effect WAV files are original synthesized effects: rifle, precision rifle, SMG,
-impact, reload, objective completion and menu selection. Sources and
+The twelve named effect WAV files are original synthesized effects: rifle, precision rifle, SMG, heavy rifle, pistol, throw, knife, explosion, impact, reload, objective completion and menu selection. The heavy rifle has a lower, longer report and remains audible up to 800 metres with distance attenuation. Sources and
 composition are in `mapbuilder/audio.py`, under MIT, like these original assets.
 The eight `voice-0.wav` through `voice-7.wav` recordings are human English
 soldier acknowledgements from **Soldier Voice Acting**, by **kurt**, under

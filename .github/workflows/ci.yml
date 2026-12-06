@@ -14,7 +14,7 @@ jobs:
       - name: Build native SDL 1.2
         run: python3 scripts/build-sdl12.py
       - name: Build CPU renderer and test SDL 1.2 integration
-        run: make all test-platform test-audio SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+        run: make all test-platform test-audio test-combat SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
       - name: Real X11 start, focus loss and resume regression
         run: python3 tests/x11_focus.py
       - name: Geometry and OSM topology tests
@@ -30,6 +30,7 @@ jobs:
           python3 tests/osm_test.py
       - name: Synthetic water and ferry multiplayer checks
         run: |
+          python3 tests/arsenal_network.py
           python3 tests/swimming_network.py
           python3 tests/ferry_network.py
   windows-cross:

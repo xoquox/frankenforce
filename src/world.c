@@ -28,17 +28,39 @@ const Mission missions[MISSION_COUNT] = {
      "DIPPACH / ESCHENBACH / STETTFELD",
      -680, 1720, {{-400,-780},{-650,-1100},{-630,-1180}}}};
 const Weapon weapons[WEAPON_COUNT] = {
-    {"STURMGEWEHR", "Vielseitig / mittlere Entfernungen", 30, .16f, 40, 650,
-     1.8f},
-    {"PRAEZISIONSGEWEHR", "Zielfernrohr 2-32X / hohe Wirkung", 10, .60f, 85,
-     1100, 2.4f},
-    {"MASCHINENPISTOLE", "Schnell / fuer kurze Entfernungen", 40, .085f, 22,
-     300, 1.5f}};
+ {"STURMGEWEHR","30 Schuss / 5 Reservemagazine",30,.16f,40,650,1.8f,850,140,5},
+ {"PRAEZISIONSGEWEHR","Zielfernrohr 2-12X / 3 Reservemagazine",10,.60f,85,1100,2.4f,780,190,3},
+ {"MASCHINENPISTOLE","40 Schuss / 4 Reservemagazine",40,.085f,22,300,1.5f,380,95,4},
+ {"SCHWERES PRAEZISIONSGEWEHR","Halbautomatisch / 8-48X / 2 Reservemagazine",10,.95f,120,1600,3.8f,850,500,2},
+ {"PISTOLE","15 Schuss / 3 Reservemagazine",15,.24f,24,120,1.5f,340,65,3},
+ {"SPLITTERGRANATE","Wurf / 3 Sekunden Zuender",1,.9f,100,45,0,15,160,0},
+ {"RAUCHGRANATE","Wurf / 20 Sekunden Sichtschutz",1,.9f,0,40,0,14,30,0},
+ {"MESSER","Nahkampf / keine Munition",1,.65f,100,1.8f,0,0,4,0}};
 const Kit kits[KIT_COUNT] = {
-    {"FELDAUSRUESTUNG", "Beweglich / normale Regeneration", 100, 1, 1.1f},
-    {"SCHUTZWESTE", "125 Lebenspunkte / langsamer", 125, .85f, .6f},
-    {"SANITAETSPAKET", "Schnellere Regeneration nach Treffern", 100, .95f,
-     3.0f}};
+ {"FELDAUSRUESTUNG","Beweglich / normale Regeneration",100,1,1.1f},
+ {"SCHUTZWESTE","125 Lebenspunkte / langsamer",125,.85f,.6f},
+ {"SANITAETSPAKET","Schnellere Regeneration nach Treffern",100,.95f,3.0f},
+ {"MUNITIONSPAKET","Doppelte Reserven / keine Heilung / langsamer",100,.90f,0}};
+bool weapon_scoped(int weapon){return weapon==W_SNIPER || weapon==W_HEAVY;}
+float weapon_zoom(int weapon,int level){static const float regular[]={2,4,8,12,12},heavy[]={8,16,24,32,48};return (weapon==W_HEAVY?heavy:regular)[(int)clampf(level,0,4)];}
+int inventory_weapon(const Actor *a,int slot){return slot==SLOT_PRIMARY?a->primary:slot==SLOT_SECONDARY?(a->secondary==0?W_PISTOL:a->secondary==1?W_SMG:-1):slot==SLOT_UTILITY?(a->utility==0?W_FRAG:a->utility==1?W_SMOKE:-1):W_KNIFE;}
+int inventory_reserve(const Actor *a){return a->inventory_ready?a->reserve[a->slot]:0;}
+void inventory_init(Actor *a) {
+  a->primary=a->weapon<PRIMARY_COUNT?a->weapon:0;a->slot=0;a->inventory_ready=true;
+  for(int slot=0;slot<4;slot++) {
+    int weapon=inventory_weapon(a,slot);a->loaded[slot]=a->reserve[slot]=0;if(weapon<0)continue;
+    int count=(a->kit==3?2:1)*weapons[weapon].magazines;
+    if(slot==SLOT_PRIMARY)count+=(a->secondary==2)+(a->utility==2);
+    a->loaded[slot]=weapon==W_KNIFE?1:slot==SLOT_UTILITY?(a->kit==3?5:3):weapons[weapon].magazine;
+    if(weapon==W_SMOKE)a->loaded[slot]=a->kit==3?4:2;
+    a->reserve[slot]=slot<2?count*weapons[weapon].magazine:0;
+  }
+  a->weapon=a->primary;a->ammo=a->loaded[0];
+}
+void inventory_select(Actor *a,int slot) {
+  if(!a->inventory_ready || slot<0 || slot>3 || slot==a->slot || inventory_weapon(a,slot)<0)return;
+  a->loaded[a->slot]=a->ammo;a->slot=slot;a->weapon=inventory_weapon(a,slot);a->ammo=a->loaded[slot];a->reload=0;a->shot_anim=a->flash=0;
+}
 Map map;
 Game game;
 uint64_t game_ticks(void) {
@@ -190,7 +212,8 @@ static bool build_indices(void) {
     map.tree_ground[index] = y;
     p->low = fminf(p->low, y);
     p->high = fmaxf(p->high, y + t.size);
-    if (t.variant >= 3) p->garden = true;
+    if (t.variant >= 3 && t.variant < 16) p->garden = true;
+    if(t.variant>=16)p->mature=true;
   }
   memcpy(map.trees, ordered, (size_t)map.tree_count * sizeof(Tree));
   free(ordered);
@@ -238,12 +261,12 @@ bool map_load(const char *path) {
     return false;
   }
   map.hash = 0;map.ferry_building=-1;
-  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8) && memcmp(h,"DCMAP012",8) && memcmp(h,"DCMAP013",8) && memcmp(h,"DCMAP014",8))) {
+  if (!read_crc(f, h, 72) || (memcmp(h, "DCMAP005", 8) && memcmp(h, "DCMAP006", 8) && memcmp(h, "DCMAP007", 8) && memcmp(h, "DCMAP008", 8) && memcmp(h, "DCMAP009", 8) && memcmp(h, "DCMAP010", 8) && memcmp(h, "DCMAP011", 8) && memcmp(h,"DCMAP012",8) && memcmp(h,"DCMAP013",8) && memcmp(h,"DCMAP014",8) && memcmp(h,"DCMAP015",8))) {
     fprintf(stderr, "Ungueltige Karte. Ein passendes vorgefertigtes Kartenpaket wird benoetigt.\n");
     gzclose(f);
     return false;
   }
-  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8) || !memcmp(h,"DCMAP012",8) || !memcmp(h,"DCMAP013",8) || !memcmp(h,"DCMAP014",8);
+  bool surveyed_format = !memcmp(h, "DCMAP007", 8) || !memcmp(h, "DCMAP008", 8) || !memcmp(h, "DCMAP009", 8) || !memcmp(h, "DCMAP010", 8) || !memcmp(h, "DCMAP011", 8) || !memcmp(h,"DCMAP012",8) || !memcmp(h,"DCMAP013",8) || !memcmp(h,"DCMAP014",8) || !memcmp(h,"DCMAP015",8);
   map.n = (int)le32(h + 8);
   map.cell = (float)le_double(h + 12);
   map.west = le_double(h + 20);
@@ -391,7 +414,7 @@ bool map_load(const char *path) {
       face_normal(face);
     }
   }
-  if(ok && (!memcmp(h,"DCMAP013",8) || !memcmp(h,"DCMAP014",8))) {
+  if(ok && (!memcmp(h,"DCMAP013",8) || !memcmp(h,"DCMAP014",8) || !memcmp(h,"DCMAP015",8))) {
     unsigned char route[32];
     if(!read_crc(f,route,sizeof route))ok=false;
     else {
@@ -579,7 +602,60 @@ bool solid_at(float x,float y,float z) {
 float top_at(float x,float z) {
   float height;return building_at(x,z,&height)?height:ground_at(x,z);
 }
+static bool trunk_overlap(float x,float z,float feet,float height) {
+  if(!map.forest || !map.tree_ground)return false;
+  int bx=(int)x/32,bz=(int)z/32;
+  for(int j=bz-1;j<=bz+1;j++)for(int i=bx-1;i<=bx+1;i++) {
+    if(i<0 || j<0 || i>=map.block_n || j>=map.block_n)continue;
+    const ForestPatch *patch=&map.forest[j*map.block_n+i];
+    for(unsigned k=patch->first;k<patch->first+patch->count;k++) {
+      const Tree *tree=&map.trees[k];if(tree->variant>=3 && tree->variant<=5)continue;
+      float radius=clampf(tree->size*.015f,.16f,.48f)+.30f,dx=x-tree->x,dz=z-tree->z;
+      if(dx*dx+dz*dz<radius*radius && feet+height>map.tree_ground[k] && feet<map.tree_ground[k]+tree->size*.6f)return true;
+    }
+  }
+  return false;
+}
+static float vegetation_ray(float x,float y,float z,float tx,float ty,float tz,bool foliage) {
+  if(!map.forest || !map.tree_ground)return 1;
+  float vx=tx-x,vz=tz-z,den=vx*vx+vz*vz;if(den<.0001f)return 1;
+  int bx=(int)x/32,bz=(int)z/32,endx=(int)tx/32,endz=(int)tz/32,sx=vx>=0?1:-1,sz=vz>=0?1:-1;
+  float nextx=fabsf(vx)>1e-8f?((bx+(sx>0))*32-x)/vx:1e30f,nextz=fabsf(vz)>1e-8f?((bz+(sz>0))*32-z)/vz:1e30f;
+  float stepx=fabsf(vx)>1e-8f?fabsf(32/vx):1e30f,stepz=fabsf(vz)>1e-8f?fabsf(32/vz):1e30f,result=1;
+  static uint32_t visited[128*128],stamp;
+  if(++stamp==0){memset(visited,0,sizeof visited);stamp=1;}
+  for(int cells=0;cells<260;cells++) {
+    if(bx<0 || bz<0 || bx>=map.block_n || bz>=map.block_n)break;
+    for(int pz=bz-1;pz<=bz+1;pz++)for(int px=bx-1;px<=bx+1;px++) {
+    if(px<0 || pz<0 || px>=map.block_n || pz>=map.block_n)continue;
+    unsigned cell=(unsigned)(pz*map.block_n+px);if(cell>=128*128 || visited[cell]==stamp)continue;visited[cell]=stamp;
+    const ForestPatch *patch=&map.forest[cell];
+    for(unsigned i=patch->first;i<patch->first+patch->count;i++) {
+      const Tree *tree=&map.trees[i];bool shrub=tree->variant>=3 && tree->variant<=5;
+      float t=clampf(((tree->x-x)*vx+(tree->z-z)*vz)/den,0,1),height=y+(ty-y)*t-map.tree_ground[i],dx=x+vx*t-tree->x,dz=z+vz*t-tree->z,d2=dx*dx+dz*dz;
+      float trunk=clampf(tree->size*.015f,.16f,.48f);
+      if(!shrub && d2<trunk*trunk && height>0 && height<tree->size*.64f)return 0;
+      float low=shrub?0:tree->size*(tree->variant>=16?.44f:.10f),radius=tree->size*(shrub?.65f:.34f);
+      if(foliage && height>=low && height<tree->size && d2<radius*radius)result*=shrub?.32f:.62f;
+      if(result<.06f)return result;
+    }
+    }
+    if(bx==endx && bz==endz)break;
+    if(nextx<nextz){if(nextx>1)break;nextx+=stepx;bx+=sx;}else{if(nextz>1)break;nextz+=stepz;bz+=sz;}
+  }
+  return result;
+}
+float vegetation_visibility(float x,float y,float z,float tx,float ty,float tz) {
+  float value=vegetation_ray(x,y,z,tx,ty,tz,true);
+  for(int i=0;i<SMOKES;i++) {const Blast *b=&game.blasts[i];if(!b->serial || !b->smoke || b->age>20)continue;
+    float dx=tx-x,dy=ty-y,dz=tz-z,den=dx*dx+dy*dy+dz*dz;
+    float t=den>.001f?clampf(((b->x-x)*dx+(b->y+1.5f-y)*dy+(b->z-z)*dz)/den,0,1):0;
+    if(hypotf(hypotf(x+dx*t-b->x,z+dz*t-b->z),(y+dy*t-b->y-1.5f)*2)<fminf(7,b->age*3+1))value*=.05f;
+  }
+  return value;
+}
 static bool can_place(float x,float z,float feet,float height) {
+  if(trunk_overlap(x,z,feet,height))return false;
   if(!(x>5 && z>5 && x<map.extent-5 && z<map.extent-5 && hypotf(x-2048,z-2048)<1995))return false;
   if(!map.building_heads)return !map.building_count?map.kind[cell_at(x,z)]!=5:true;
   int block=((int)z/32)*map.block_n+(int)x/32;
@@ -638,8 +714,8 @@ void free_spot(float *x, float *z) {
 }
 void actor_spawn(int id) {
   Actor *a = &game.actors[id];
-  int score = a->kills, weapon = a->weapon, kit = a->kit, face=a->face;
-  if (weapon < 0 || weapon >= WEAPON_COUNT)
+  int score = a->kills, weapon = a->inventory_ready?a->primary:a->weapon, kit = a->kit, face=a->face, secondary=a->secondary,utility=a->utility;
+  if (weapon < 0 || weapon >= PRIMARY_COUNT)
     weapon = 0;
   if (kit < 0 || kit >= KIT_COUNT)
     kit = 0;
@@ -650,7 +726,7 @@ void actor_spawn(int id) {
   a->kit = kit;
   a->face = (face>=0 && face<FACE_COUNT)?face:0;
   a->hp = kits[kit].health;
-  a->ammo = weapons[weapon].magazine;
+  a->secondary=secondary>=0&&secondary<3?secondary:0;a->utility=utility>=0&&utility<3?utility:0;inventory_init(a);
   a->kills = score;
   if (id < PLAYERS) {
     a->x = game.spawn_x + (id % 4) * 3;
@@ -819,16 +895,38 @@ static bool ray_world(const Actor *a,float dx,float dy,float dz,float *best,floa
   float tx=fabsf(dx)>1e-7f?((bx+(sx>0))*32-a->x)/dx:1e30f;
   float tz=fabsf(dz)>1e-7f?((bz+(sz>0))*32-a->z)/dz:1e30f;
   float stepx=fabsf(dx)>1e-7f?fabsf(32/dx):1e30f,stepz=fabsf(dz)>1e-7f?fabsf(32/dz):1e30f;
+  static uint32_t visits[MAX_BUILDINGS],query;
+  if(++query==0){memset(visits,0,sizeof visits);query=1;}
   float travel=0;
   while(map.building_heads && bx>=0 && bz>=0 && bx<map.block_n && bz<map.block_n && travel<*best) {
     for(int32_t ref=map.building_heads[bz*map.block_n+bx];ref>=0;ref=map.building_refs[ref].next) {
-      const Building *b=&map.buildings[map.building_refs[ref].building];
+      unsigned index=map.building_refs[ref].building;if(visits[index]==query)continue;visits[index]=query;
+      const Building *b=&map.buildings[index];
       for(uint32_t f=0;f<b->face_count;f++)
         if(ray_face(a->x,a->y,a->z,dx,dy,dz,&b->faces[f],best,nx,ny,nz))hit=true;
     }
     if(tx<tz){travel=tx;tx+=stepx;bx+=sx;}else{travel=tz;tz+=stepz;bz+=sz;}
   }
-  for(float t=.25f;t<*best;t+=.5f) {
+  if(map.forest && map.tree_ground) {
+    int x0=(int)a->x/32,z0=(int)a->z/32;float t=0;
+    for(int cell=0;cell<260 && t<*best;cell++) {
+      if(x0<0 || z0<0 || x0>=map.block_n || z0>=map.block_n)break;
+      for(int pz=z0-1;pz<=z0+1;pz++)for(int px=x0-1;px<=x0+1;px++) {
+      if(px<0 || pz<0 || px>=map.block_n || pz>=map.block_n)continue;
+      const ForestPatch *patch=&map.forest[pz*map.block_n+px];
+      for(unsigned i=patch->first;i<patch->first+patch->count;i++) {
+        const Tree *tree=&map.trees[i];if(tree->variant>=3 && tree->variant<=5)continue;
+        float vx=a->x-tree->x,vz=a->z-tree->z,r=clampf(tree->size*.015f,.16f,.48f),aa=dx*dx+dz*dz,bb=vx*dx+vz*dz,cc=vx*vx+vz*vz-r*r,disc=bb*bb-aa*cc;
+        if(aa<1e-8f || disc<0)continue;
+        float distance=(-bb-sqrtf(disc))/aa;
+        if(distance>.001f && distance<*best && a->y+dy*distance>=map.tree_ground[i] && a->y+dy*distance<map.tree_ground[i]+tree->size*.64f){*best=distance;*nx=(a->x+dx*distance-tree->x)/r;*ny=0;*nz=(a->z+dz*distance-tree->z)/r;hit=true;}
+      }
+      }
+      float tx=fabsf(dx)>1e-8f?((x0+(dx>0))*32-a->x)/dx:1e30f,tz=fabsf(dz)>1e-8f?((z0+(dz>0))*32-a->z)/dz:1e30f;
+      if(tx<tz){t=tx+.0001f;x0+=dx>0?1:-1;}else{t=tz+.0001f;z0+=dz>0?1:-1;}
+    }
+  }
+  for(float t=fminf(.25f,*best);t<=*best;t=fminf(t+.5f,*best)) {
     float x=a->x+dx*t,z=a->z+dz*t,y=a->y+dy*t;
     if(x<0 || z<0 || x>=map.extent || z>=map.extent)break;
     if(y<=ground_at(x,z)) {
@@ -836,6 +934,7 @@ static bool ray_world(const Actor *a,float dx,float dy,float dz,float *best,floa
       for(int k=0;k<8;k++){float m=(lo+hi)*.5f;if(a->y+dy*m<=ground_at(a->x+dx*m,a->z+dz*m))hi=m;else lo=m;}
       *best=hi;*nx=0;*ny=1;*nz=0;hit=true;break;
     }
+    if(t>=*best)break;
   }
   return hit;
 }
@@ -878,23 +977,77 @@ void combat_shoot(int id) {
   Actor *a=&game.actors[id];
   if(a->water_state==WATER_SWIM || water_state_at(a->x,a->z,a->y-1.75f)==WATER_SWIM)return;
   if(a->hp<=0 || a->cooldown>0 || a->reload>0 || a->ammo<=0)return;
-  a->ammo--;a->cooldown=weapons[a->weapon].interval;a->flash=.075f;a->shot_anim=.22f;a->noise=.4f;
+  int slot=-1;if(a->weapon!=W_KNIFE){for(int i=0;i<PROJECTILES;i++)if(!game.projectiles[i].active){slot=i;break;}if(slot<0)return;}
+  if(a->weapon!=W_KNIFE)a->ammo--;
+  if(a->inventory_ready)a->loaded[a->slot]=a->ammo;
+  a->cooldown=weapons[a->weapon].interval;a->flash=.075f;a->shot_anim=.22f;a->noise=.4f;a->noise_radius=a->weapon>=W_FRAG?6:weapons[a->weapon].hearing;
   float dx=sinf(a->yaw)*cosf(a->pitch),dz=cosf(a->yaw)*cosf(a->pitch),dy=sinf(a->pitch);
-  float best=weapons[a->weapon].range,nx=0,ny=1,nz=0;
   Actor muzzle=*a;muzzle.y=actor_eye(a);
-  bool world_hit=ray_world(&muzzle,dx,dy,dz,&best,&nx,&ny,&nz);
-  int target=-1,zone=HIT_NONE;
-  for(int i=0;i<ACTORS;i++) {
-    Actor *b=&game.actors[i];
-    if(i==id || !b->active || b->hp<=0 || (i<PLAYERS)==(id<PLAYERS))continue;
-    int candidate=actor_hit_zone(b,a->x,muzzle.y,a->z,dx,dy,dz,&best);
-    if(candidate){target=i;zone=candidate;}
+  if(a->weapon==W_KNIFE) {
+    float best=1.8f;int target=-1,zone=0;
+    for(int i=0;i<ACTORS;i++){Actor *victim=&game.actors[i];if(i==id || !victim->active || victim->hp<=0 || (i<PLAYERS)==(id<PLAYERS))continue;
+      int hit=actor_hit_zone(victim,a->x,muzzle.y,a->z,dx,dy,dz,&best);
+      if(hit && visible(a->x,muzzle.y,a->z,victim->x,actor_eye(victim),victim->z)){target=i;zone=hit;}}
+    if(target>=0)damage(target,id,zone==HIT_HEAD?HIT_HEAD:HIT_TORSO);
+    return;
   }
-  Tracer *trace=&game.tracers[(++game.tracer_serial)%TRACERS];
-  *trace=(Tracer){a->x+cosf(a->yaw)*.14f+dx*.45f,muzzle.y-.13f+dy*.45f,a->z-sinf(a->yaw)*.14f+dz*.45f,a->x+dx*best,muzzle.y+dy*best,a->z+dz*best,0,game.tracer_serial};
-  if(target>=0)damage(target,id,zone);
-  else if(world_hit)bullet_impact(a->x+dx*best,muzzle.y+dy*best,a->z+dz*best,nx,ny,nz);
+  uint32_t serial=++game.tracer_serial;if(!serial)serial=++game.tracer_serial;
+  float velocity=weapons[a->weapon].velocity;
+  Projectile *bullet=&game.projectiles[slot];
+  *bullet=(Projectile){a->x,muzzle.y,a->z,dx*velocity,dy*velocity,dz*velocity,0,0,serial,id,a->weapon,1};
+  if(a->weapon==W_FRAG || a->weapon==W_SMOKE)bullet->vy+=5;
+  Tracer *trace=&game.tracers[serial%TRACERS];
+  *trace=(Tracer){bullet->x,bullet->y,bullet->z,bullet->x+bullet->vx,bullet->y+bullet->vy,bullet->z+bullet->vz,0,serial,
+      sqrtf(bullet->vx*bullet->vx+bullet->vy*bullet->vy+bullet->vz*bullet->vz),a->weapon>=W_FRAG?3:weapons[a->weapon].range/velocity,a->weapon};
 }
+static void explosion(Projectile *p) {
+  uint32_t serial=++game.blast_serial;game.blasts[serial%SMOKES]=(Blast){p->x,p->y,p->z,0,serial,p->kind==W_SMOKE};
+  if(p->kind==W_FRAG)for(int i=0;i<ACTORS;i++) {
+    Actor *a=&game.actors[i];if(!a->active || a->hp<=0 || (i<PLAYERS)==(p->owner<PLAYERS))continue;
+    float d=hypotf(hypotf(a->x-p->x,a->z-p->z),actor_eye(a)-p->y);
+    if(d<9 && visible(p->x,p->y+.2f,p->z,a->x,actor_eye(a),a->z)) {
+      damage(i,p->owner,d<4?HIT_HEAD:HIT_TORSO);if(d>=4 && a->hp>0)damage(i,p->owner,HIT_TORSO);
+    }
+  }
+  bullet_impact(p->x,p->y,p->z,0,1,0);
+  for(int i=PLAYERS;i<ACTORS;i++) {
+    Actor *a=&game.actors[i];float d=hypotf(a->x-p->x,a->z-p->z),radius=p->kind==W_FRAG?160:20;
+    if(!a->active || a->hp<=0 || d>radius || a->alert_state==ENGAGED)continue;
+    a->known_x=p->x;a->known_y=p->y;a->known_z=p->z;a->target=-1;
+    a->alert_time=20;a->memory=10;a->alert_state=SUSPICIOUS;a->investigate_delay=.6f;a->sense_wait=0;
+  }
+  p->active=0;
+}
+void combat_advance(float dt) {
+  for(int i=0;i<PROJECTILES;i++) {
+    Projectile *p=&game.projectiles[i];if(!p->active)continue;
+    bool grenade=p->kind==W_FRAG || p->kind==W_SMOKE;
+    float dx=p->vx*dt,dy=p->vy*dt-4.905f*dt*dt,dz=p->vz*dt,length=sqrtf(dx*dx+dy*dy+dz*dz);
+    if(length<.00001f)length=.00001f;
+    float best=length,nx=0,ny=1,nz=0;Actor ray={.x=p->x,.y=p->y,.z=p->z};
+    bool hit=ray_world(&ray,dx/length,dy/length,dz/length,&best,&nx,&ny,&nz);
+    int target=-1,zone=0;
+    if(!grenade)for(int j=0;j<ACTORS;j++) {
+      Actor *a=&game.actors[j];if(j==p->owner || !a->active || a->hp<=0 || (j<PLAYERS)==(p->owner<PLAYERS))continue;
+      int candidate=actor_hit_zone(a,p->x,p->y,p->z,dx/length,dy/length,dz/length,&best);if(candidate){target=j;zone=candidate;}
+    }
+    float ratio=best/length;p->x+=dx*ratio;p->y+=dy*ratio;p->z+=dz*ratio;p->travel+=best;p->age+=dt;p->vy-=9.81f*dt;
+    Tracer *trace=&game.tracers[p->serial%TRACERS];
+    if(grenade) {
+      if(hit){float dot=p->vx*nx+p->vy*ny+p->vz*nz;p->vx=(p->vx-1.4f*dot*nx)*.62f;p->vy=(p->vy-1.4f*dot*ny)*.62f;p->vz=(p->vz-1.4f*dot*nz)*.62f;p->x+=nx*.08f;p->y+=ny*.08f;p->z+=nz*.08f;}
+      if(trace->serial==p->serial){*trace=(Tracer){p->x,p->y,p->z,p->x+p->vx,p->y+p->vy,p->z+p->vz,0,p->serial,sqrtf(p->vx*p->vx+p->vy*p->vy+p->vz*p->vz),fmaxf(0,3-p->age),p->kind};}
+      if(p->age>=3){explosion(p);if(trace->serial==p->serial)trace->duration=0;}
+    } else {
+      if(target>=0 || hit) {
+        if(target>=0){if(p->kind==W_HEAVY && zone!=HIT_HEAD){damage(target,p->owner,zone);if(game.actors[target].hp>0)damage(target,p->owner,zone);}else damage(target,p->owner,zone);}
+        else bullet_impact(p->x,p->y,p->z,nx,ny,nz);
+        p->active=0;if(trace->serial==p->serial)trace->duration=fmaxf(.001f,p->age-dt+dt*ratio);
+      }
+      if(p->travel>=weapons[p->kind].range || p->age>5)p->active=0;
+    }
+  }
+}
+
 static void movement(Actor *a, float dt) {
   float start_x = a->x, start_z = a->z;
   float f = a->input.forward, s = a->input.strafe, len = hypotf(f, s);
@@ -951,18 +1104,19 @@ static void perceive(Actor *a,float dt) {
     if (!p->active || p->hp<=0) continue;
     float dx=p->x-a->x,dz=p->z-a->z,d=hypotf(dx,dz);
     bool in_view=d<near && (d<1.5f || dx*sinf(a->yaw)+dz*cosf(a->yaw)>d*.574f);
-    float radius=p->noise>0 ? (p->weapon==1?190:p->weapon==2?95:140) :
+    float radius=p->noise>0 ? (p->noise_radius>0?p->noise_radius:weapons[p->weapon].hearing) :
       p->speed>.8f && fabsf(p->vy)<.2f ? ((p->input.buttons&SPRINT)?18:7) : 0;
     if(a->alert_time>0)radius*=1.15f;
     bool clear=false;
     if (in_view || d<radius) clear=visible(a->x,actor_eye(a),a->z,p->x,actor_eye(p)-(p->water_state==WATER_SWIM?.05f:.12f),p->z);
-    if (in_view && clear) { seen=j;near=d; }
+    float cover=clear?vegetation_visibility(a->x,actor_eye(a),a->z,p->x,actor_eye(p),p->z):0;
+    if (in_view && clear && d<near*fmaxf(.08f,cover)) { seen=j;near=d; }
     if (d<radius*(clear?1:.25f) && d<heard_distance) { heard=j;heard_distance=d; }
   }
   a->enemy_visible=false;
   if (seen>=0) {
     const Actor *p=&game.actors[seen];
-    a->awareness=fminf(1,a->awareness+.1f/(a->alert_time>0?.18f:near<35?.25f:.6f));
+    a->awareness=fminf(1,a->awareness+.1f*fmaxf(.08f,vegetation_visibility(a->x,actor_eye(a),a->z,p->x,actor_eye(p),p->z))/(a->alert_time>0?.18f:near<35?.25f:.6f));
     if (a->awareness>=1 || (a->alert_state==ENGAGED && a->target==seen)) {
       a->target=seen;a->alert_state=ENGAGED;a->memory=12;a->enemy_visible=true;
       a->known_x=p->x;a->known_z=p->z;a->known_y=actor_eye(p)-(p->water_state==WATER_SWIM?.05f:.12f);
@@ -1004,7 +1158,7 @@ static void enemy_step(Actor *a,int i,float dt) {
         a->input.forward=dist>18?.32f:0;a->input.strafe=(i%2?1:-1)*.22f;
       }
       if (a->cooldown<=0 && a->aim>.95f && error<.12f && (maneuver>=1.8f || dist<12)) {
-        a->ammo=30;combat_shoot(i);a->cooldown=1.5f+(i%3)*.35f;
+        combat_shoot(i);a->cooldown=1.5f+(i%3)*.35f;
       }
     } else {
       if (a->alert_state==SUSPICIOUS && a->investigate_delay<=0 && error<.2f) a->alert_state=SEARCHING;
@@ -1047,6 +1201,7 @@ unsigned actor_visual_frame(const Actor *a) {
   return POSE_IDLE;
 }
 void game_animate(float dt) {
+  for(int i=0;i<SMOKES;i++)if(game.blasts[i].serial)game.blasts[i].age=fminf(21,game.blasts[i].age+dt);
   for(int i=0;i<TRACERS;i++)if(game.tracers[i].serial)game.tracers[i].age=fminf(3,game.tracers[i].age+dt);
   for(int i=0;i<IMPACTS;i++)if(game.impacts[i].serial)game.impacts[i].age=fminf(25.5f,game.impacts[i].age+dt);
   for (int i=0;i<ACTORS;i++) {
@@ -1119,13 +1274,19 @@ void game_step(float dt) {
       a->pitch = a->input.pitch;
       a->aiming = (a->input.buttons & FIRE) || a->cooldown > 0;
     }
+    if(i<PLAYERS && (a->input.buttons&SELECT_SLOT))inventory_select(a,(a->input.buttons>>SLOT_SHIFT)&3);
+    if(i>=PLAYERS && a->ammo<=0 && inventory_reserve(a)>0)a->input.buttons|=RELOAD;
     if (a->reload > 0) {
       a->reload -= dt;
-      if (a->reload <= 0)
-        a->ammo = weapons[a->weapon].magazine;
+      if (a->reload <= 0) {
+        int amount=weapons[a->weapon].magazine-a->ammo;
+        if(a->inventory_ready){if(amount>a->reserve[a->slot])amount=a->reserve[a->slot];a->reserve[a->slot]-=amount;}
+        else amount=0;
+        a->ammo+=amount;if(a->inventory_ready)a->loaded[a->slot]=a->ammo;
+      }
     }
     if ((a->input.buttons & RELOAD) && a->ammo < weapons[a->weapon].magazine &&
-        a->reload <= 0)
+        a->reload <= 0 && a->weapon<W_FRAG && inventory_reserve(a)>0)
       a->reload = weapons[a->weapon].reload;
     if (a->input.buttons & FIRE)
       combat_shoot(i);
@@ -1133,6 +1294,7 @@ void game_step(float dt) {
     if (i < PLAYERS && a->recover == 0)
       a->hp = fminf(kits[a->kit].health, a->hp + dt * kits[a->kit].regen);
   }
+  combat_advance(dt);
   game_animate(dt);
   int complete = 0;
   for (int k = 0; k < OBJECTIVES; k++) {
