@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 int main(void) {
-  View v;if(SDL_Init(SDL_INIT_TIMER)<0 || !map_load("data/stettfeld.dcm.gz") || !view_init(&v,640,480))return 1;
+  View v;if(SDL_Init(SDL_INIT_TIMER)<0 || !map_load("data/sector-01.dcm.gz") || !view_init(&v,640,480))return 1;
   view_distance(&v,1200);game_init();actor_spawn(0);v.hide_hud=true;
   size_t bytes=(size_t)v.w*v.h*4;uint32_t *pixels=malloc(bytes);if(!pixels)return 1;
   static const float camera[][3]={{2055,2055,1},{2047,2047,1},{2049,2049,1},{2700,1700,1},{719,2688,1},{2055,2055,48}};

@@ -34,7 +34,7 @@ def run(windows_exe):
                 port = str(probe.getsockname()[1])
 
             def command(windows, args, report):
-                common = ['--map', wine_path(ROOT / 'data/stettfeld.dcm.gz') if windows else str(ROOT / 'data/stettfeld.dcm.gz'),
+                common = ['--map', wine_path(ROOT / 'data/sector-01.dcm.gz') if windows else str(ROOT / 'data/sector-01.dcm.gz'),
                           '--report', wine_path(report) if windows else str(report)]
                 return (['wine', str(executable)] if windows else [str(ROOT / 'frankenforce')]) + args + common
 

@@ -18,7 +18,7 @@ static void usage(void) {
        "  ./frankenforce --host               Spielen und LAN hosten\n"
        "  ./frankenforce --connect IP         LAN beitreten\n"
        "  ./frankenforce --server             Server ohne Fenster\n"
-       "  --port 26770 --map data/stettfeld.dcm.gz --no-audio\n"
+       "  --port 26770 --map data/sector-01.dcm.gz --no-audio\n"
        "  --headless --seconds N --autopilot --report DATEI\n"
        "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
        "  --menu --quickstart --mission 0|1|2|3 --weapon 0|1|2|3 --kit 0|1|2|3\n"
@@ -1076,7 +1076,7 @@ int main(int argc, char **argv) {
   int zoom = 1;
   bool north_view = false;
   const char *connect = NULL, *report = NULL, *shot = NULL,
-             *map_path = "data/stettfeld.dcm.gz";
+             *map_path = "data/sector-01.dcm.gz";
   for (int i = 1; i < argc; i++) {
     const char *arg = argv[i];
     if (!strcmp(arg, "--server")) {

@@ -75,7 +75,7 @@ Windows-5.0-Subsystem, `_WIN32_WINNT=0x0500`, MSVCRT, Winsock 2 und statische zl
 Eine Prüfung verwirft häufige jüngere API-/Runtime-Abhängigkeiten; sie ist keine
 vollständige Prüfung sämtlicher System-DLL-Exporte von Windows 2000.
 
-Im Programmverzeichnis wird eine passende lokale Karte unter `data/stettfeld.dcm.gz`
+Im Programmverzeichnis wird eine passende lokale Karte unter `data/sector-01.dcm.gz`
 sowie `assets/visuals.ffz` benötigt. `run.bat` startet aus diesem Verzeichnis und wählt SDLs Software-Treiber
 `windib`. Die SDL-Hauptfunktion schreibt Ausgaben nach `stdout.txt`/`stderr.txt`
 neben der EXE. Einstellungen liegen unter `%APPDATA%/Frankenforce/settings.cfg`,

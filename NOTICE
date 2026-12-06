@@ -32,8 +32,8 @@ Modified: regional extraction, coordinate conversion, multipolygon assembly,
 land-cover/road rasterization, CPU road strips, building geometry and usage
 profiles, mapped walls and benches, inferred cemetery decoration, vegetation
 and parked vehicles, connected inferred garden boundaries and the
-Bahnhofstrasse extension bridge across the A70 (OSM way 31395371), the mapped
-A70 bridge carriageways inside the play circle and approximate lower-road
+access-road bridge across the motorway (OSM way 31395371), the mapped
+motorway bridge carriageways inside the play circle and approximate lower-road
 corridors, railway tracks and underpasses, and road lane markings. Selected
 open-door single-room shelters are inferred mission geometry. Fictional cable ferry landings and path connections are mission
 additions. Bridge deck

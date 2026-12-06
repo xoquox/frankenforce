@@ -65,14 +65,14 @@ def download():
                 with gzip.GzipFile(filename='',mode='wb',fileobj=out,mtime=0) as compressed:shutil.copyfileobj(source,compressed)
             temporary.replace(target);raw.unlink()
     params=dict(SERVICE='WMS',VERSION='1.1.1',REQUEST='GetMap',LAYERS='by_dop20c',STYLES='',SRS='EPSG:25832',BBOX=f'{WEST},{NORTH-N*CELL},{WEST+N*CELL},{NORTH}',WIDTH=N,HEIGHT=N,FORMAT='image/png')
-    fetch('https://geoservices.bayern.de/od/wms/dop/v1/dop20?'+urllib.parse.urlencode(params),CACHE/'stettfeld-dop20-2m.png')
+    fetch('https://geoservices.bayern.de/od/wms/dop/v1/dop20?'+urllib.parse.urlencode(params),CACHE/'sector-01-dop20-2m.png')
     return cached_inputs()
 
 
 def cached_inputs():
     tiles=[CACHE/f'{e}_{n}.tif' for e in range(int(WEST//1000),int((WEST+N*CELL)//1000)+1) for n in range(int((NORTH-N*CELL)//1000),int(NORTH//1000)+1)]
     models=[CACHE/'lod2'/f'{e}_{n}.gml.gz' for e in range(int(WEST//2000)*2,int((WEST+N*CELL)//2000)*2+1,2) for n in range(int((NORTH-N*CELL)//2000)*2,int(NORTH//2000)*2+1,2)]
-    required=tiles+models+[CACHE/'osm.json',CACHE/'stettfeld-dop20-2m.png']
+    required=tiles+models+[CACHE/'osm.json',CACHE/'sector-01-dop20-2m.png']
     missing=[str(p) for p in required if not p.exists()]
     if missing:raise RuntimeError('Missing development inputs; run python3 -m mapbuilder fetch first: '+', '.join(missing))
     return tiles
@@ -153,7 +153,7 @@ def build(tiles):
         buildings.append((coords,tags,osm_id,None))
     with warnings.catch_warnings():
         warnings.simplefilter('ignore',rasterio.errors.NotGeoreferencedWarning)
-        with rasterio.open(CACHE/'stettfeld-dop20-2m.png') as source:
+        with rasterio.open(CACHE/'sector-01-dop20-2m.png') as source:
             photo=np.moveaxis(source.read()[:3],0,2)
     if photo.shape!=(N,N,3):raise RuntimeError('DOP image does not match map extent')
     # Broad field boundaries must not erase separately mapped woodland/water.
@@ -376,7 +376,7 @@ def build(tiles):
     river=[]
     for element in osm['elements']:
         t=element.get('tags',{})
-        if t.get('waterway')=='river' and t.get('name')=='Main':
+        if t.get('waterway')=='river':
             river=[(TO_UTM.transform(p['lon'],p['lat'])[0]-WEST,NORTH-TO_UTM.transform(p['lon'],p['lat'])[1]) for p in element['geometry']];break
     landing_meshes,boat,ferry_route,ferry_metadata=prepare_ferry(river,kind,CELL,ground,street_geometry)
     detailed.extend(landing_meshes);ferry_index=len(detailed);detailed.append(boat)
@@ -407,18 +407,18 @@ def build(tiles):
     payload+=struct.pack('<I',len(detailed))
     for geometry in detailed:payload+=geometry
     payload+=struct.pack('<I7f',ferry_index,*ferry_route)
-    out=ROOT/'data/stettfeld.dcm.gz'
+    out=ROOT/'data/sector-01.dcm.gz'
     out_tmp=out.with_suffix(out.suffix+'.tmp')
     with out_tmp.open('wb') as f:
         with gzip.GzipFile(filename='',mode='wb',fileobj=f,mtime=0) as z:z.write(payload)
     out_tmp.replace(out)
-    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP015','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
+    manifest={'license_scope':{'code':'MIT','osm':'ODbL-1.0','dgm':'CC-BY-4.0','combined_map':'Local output; not included in public source distribution. See LICENSING.md.'},'format':'DCMAP015','map_id':'sector-01','center_wgs84':[LAT,LON],'extent_m':N*CELL,'play_radius_m':2000,
       'cell_m':CELL,'building_representation':'Bavarian LoD2 surveyed wall/roof surfaces, OSM fallback, DOP roof palettes', 'visual_references':[{'url':'https://www.kirchbau.de/300_datenblatt.php?id=10337','use':'Church silhouette and palette only; no photograph pixels included.'}],'elevation_range_m':[float(height.min()),float(height.max())],
       'bridges':bridge_metadata,'enterable_buildings':interior_metadata,'underpasses':underpasses,'ferry':ferry_metadata,'inferred_boundary_runs':len(garden_walls),'buildings':count,'surveyed_buildings':survey_count,'osm_fallback_buildings':fallback_count,'building_profiles':profile_counts,'inferred_building_uses':inferred_count,'road_meshes':road_count,'wall_sections':wall_count,'decorations':prop_count,'parked_vehicles':len(parked),'vehicle_representation':'Fixed compact CPU-rasterized surfaces from stored parking footprints.','trees':len(trees),'mature_forest_trees':sum(t[3]>=16 for t in trees),'forest_interior_rule':{'minimum_patch_m2':40000,'edge_distance_m':24,'height_m':[20,29.0]},'garden_shrubs':sum(t[3]<6 for t in garden_plants),'garden_trees':sum(t[3]>=6 for t in garden_plants),'garden_wall_sections':garden_wall_sections,'garden_lawn_m2':int(np.count_nonzero(lawns&(kind==2))*CELL*CELL),'woodland_m2':int(np.count_nonzero(kind==1)*CELL*CELL),'woodland_north_m2':int(np.count_nonzero((kind==1)&(yy<cy))*CELL*CELL),'landuse_relations':sum(w['type']=='relation' for w in osm['elements']),'spawn_m':[(spawn_x+.5)*CELL,(spawn_y+.5)*CELL],
       'sources':[{'name':'Bayerische Vermessungsverwaltung LoD2','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2'},{'name':'Bayerische Vermessungsverwaltung DOP20','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb'},{'name':'Bayerische Vermessungsverwaltung DGM1','license':'CC BY 4.0','url':'https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1'},
                  {'name':'OpenStreetMap contributors','license':'ODbL 1.0','url':'https://www.openstreetmap.org/copyright'}],
       'tiles':[{ 'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in tiles],
-      'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'stettfeld-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
+      'lod2_tiles':[{'file':p.name,'sha256':hashlib.sha256(p.read_bytes()).hexdigest()} for p in model_paths],'dop_sha256':hashlib.sha256((CACHE/'sector-01-dop20-2m.png').read_bytes()).hexdigest(),'osm_api_queries':osm.get('sources',[]),
       'osm_sha256':hashlib.sha256((CACHE/'osm.json').read_bytes()).hexdigest(),
       'map_sha256':hashlib.sha256(out.read_bytes()).hexdigest(),
       'notes':'DGM1 resampled to 2m. LoD2 surveyed buildings retain wall and roof faces; foundations shifted to the local terrain. OSM adds roads, land cover and buildings missing from LoD2. Roof palette sampled from DOP20 resampled to 2m. Facade details and floor counts are inferred. CityGML and imagery are development inputs only. Runtime uses the compiled map without downloads. Cemetery details, garden vegetation and connected garden boundary walls with access openings are inferred; garden walls do not represent surveyed parcel boundaries. Parked vehicles are inferred decoration, not surveyed traffic. Bridge locations follow OSM; deck heights use local DGM endpoints, while slab thickness, rails, approach spans and piers are approximate. Mapped lower-road corridors are blended below motorway decks. The pedestrian cable ferry, detailed deck and landings are fictional mission additions, with a locally levelled water surface along the route. Road markings, railway sleepers/rails and selected open-door single-room shelters are inferred prepared mission geometry.'}

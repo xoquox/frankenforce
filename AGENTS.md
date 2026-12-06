@@ -9,6 +9,10 @@ when they help explain a concrete change. Keep player-facing text focused on
 the game and its controls. Use the project name consistently throughout code,
 documentation, build scripts and tooling.
 
+Use neutral sector identifiers and descriptive mission locations. Do not include real
+settlement names or postal codes in source code, documentation, game text or prepared
+asset filenames. Preserve original acquisition inputs and data-provider attribution.
+
 Keep the landscape a CPU heightfield/voxel-space renderer. Buildings may use compact
 CPU-rasterized walls and roofs. Sprites suit vegetation and actors. No GPU 3D API.
 Prefer a restrained military HUD, natural terrain, clear building silhouettes and a

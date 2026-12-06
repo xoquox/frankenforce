@@ -7,25 +7,25 @@
 const Mission missions[MISSION_COUNT] = {
     {"FUNKSTILLE",
      "Drei Funkstellen sichern und das Netz wiederherstellen.",
-     "STETTFELD / ORTSRAND",
+     "SEKTOR 01 / ORTSRAND",
      0,
      0,
      {{0, -95}, {220, -245}, {-190, -390}}},
     {"DORFPATROUILLE",
      "Drei Kontrollpunkte im Ort erreichen und bestaetigen.",
-     "STETTFELD / ORTSKERN",
+     "SEKTOR 01 / ORTSKERN",
      0,
      0,
      {{-85, 55}, {125, 100}, {80, -160}}},
     {"HOEHENLINIE",
      "Drei Beobachtungsposten in den noerdlichen Huegeln sichern.",
-     "STETTFELD / NORDHOEHEN",
+     "SEKTOR 01 / NORDHOEHEN",
      0,
      -320,
      {{-90, -100}, {160, -235}, {-220, -420}}},
-    {"MAINUFER",
-     "Ab Dippach die Vorposten Richtung Eschenbach umgehen oder bekaempfen. Die Seilfaehre sichern und nach Stettfeld uebersetzen.",
-     "DIPPACH / ESCHENBACH / STETTFELD",
+    {"FLUSSUFER",
+     "Vom suedlichen Dorf die Vorposten umgehen oder bekaempfen. Die Seilfaehre sichern und ans andere Ufer uebersetzen.",
+     "SUEDDORF / VORPOSTEN / NORDUFER",
      -680, 1720, {{-400,-780},{-650,-1100},{-630,-1180}}}};
 const Weapon weapons[WEAPON_COUNT] = {
  {"STURMGEWEHR","30 Schuss / 5 Reservemagazine",30,.16f,40,650,1.8f,850,140,5},
@@ -445,7 +445,7 @@ bool map_load(const char *path) {
     map_free();
     return false;
   }
-  printf("Stettfeld: %dx%d, %u Objekte, %u Baeume, Karte %08x, Speicher %.2f "
+  printf("Karte: %dx%d, %u Objekte, %u Baeume, Karte %08x, Speicher %.2f "
          "MiB\n",
          map.n, map.n, map.building_count, map.tree_count, map.hash,
          map.memory_bytes / 1048576.0);

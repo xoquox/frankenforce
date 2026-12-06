@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[1]
 
 def package(platform, output, sdl_source=None):
     info=json.loads((ROOT/'data/sources.json').read_text())
-    mapfile=ROOT/'data/stettfeld.dcm.gz'
+    mapfile=ROOT/'data/sector-01.dcm.gz'
     if hashlib.sha256(mapfile.read_bytes()).hexdigest()!=info['map_sha256']:
         raise ValueError('Prepared map does not match data/sources.json')
     if platform=='windows':
@@ -26,7 +26,7 @@ def package(platform, output, sdl_source=None):
         files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
     files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
     files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md','.json')]
-    files += [(mapfile,'data/stettfeld.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
+    files += [(mapfile,'data/sector-01.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
               (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
     files += [(p,'LICENSES/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]
     if output.exists():raise ValueError('Package already exists; choose a fresh output name')

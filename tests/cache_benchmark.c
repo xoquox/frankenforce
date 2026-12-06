@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 int main(void){
- if(SDL_Init(SDL_INIT_TIMER)<0 || !map_load("data/stettfeld.dcm.gz"))return 1;
+ if(SDL_Init(SDL_INIT_TIMER)<0 || !map_load("data/sector-01.dcm.gz"))return 1;
  char off[]="FRANKENFORCE_BUILDING_CACHE=0",on[]="FRANKENFORCE_BUILDING_CACHE=1";
  for(int scene=0;scene<3;scene++) {
    View v;if(!view_init(&v,scene==1?1280:640,scene==1?720:480))return 1;

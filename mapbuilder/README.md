@@ -18,7 +18,7 @@ nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder build'
 `fetch` speichert OSM, DGM1, komprimierte LoD2-CityGML-Kacheln und eine auf
 2 m resampelte DOP20-Aufnahme unter `data/cache/`. `build` benötigt vorhandene
 Eingaben und führt keine Netzwerkzugriffe aus. Es erzeugt atomar
-`data/stettfeld.dcm.gz` und `data/sources.json`. Python, numpy, rasterio und
+`data/sector-01.dcm.gz` und `data/sources.json`. Python, numpy, rasterio und
 pyproj werden nur auf dem Entwicklungsrechner benötigt.
 
 LoD2 liefert Gebäudegrundrisse, Nutzungsgruppen und tatsächliche Wand- und
@@ -42,11 +42,7 @@ Quellen der Bayerischen Vermessungsverwaltung, CC BY 4.0:
 OpenStreetMap-Mitwirkende, ODbL 1.0:
 https://www.openstreetmap.org/copyright
 
-Die Quellcode-Recherche in
-[World of Wachenroth](https://github.com/schinken/world-of-wachenroth) und dessen
-[Vorgänger-Importer](https://github.com/schinken/grand-theft-wachenroth/blob/master/tools/osm2map.py)
-verweist auf diese öffentlichen Datenangebote. Der Mapbuilder ist eine eigene
-Implementierung; er übernimmt keinen Programmcode oder Grafikassets dieser Projekte.
+Der Mapbuilder verarbeitet die oben genannten öffentlichen Datenangebote.
 
 Kartenpakete unterliegen den Datenlizenzen, siehe [LICENSING.md](../LICENSING.md).
 Rohdaten und Entwicklungswerkzeuge gehören nicht ins Spielpaket.
@@ -112,8 +108,8 @@ TinyWorlds CC0 sound archives. `python3 -m mapbuilder.footsteps build` uses FFmp
 to prepare fifteen surface clips and their provenance. Game builds and launchers
 only load the prepared WAV files.
 
-`bridges.py` prepares the mapped A70 bridge carriageways inside the play circle
-and the Bahnhofstraße extension across the A70 from OSM way 31395371. The deck interpolates the terrain heights at the two approaches;
+`bridges.py` prepares the mapped motorway bridge carriageways inside the play circle
+and the access-road bridge across the motorway from OSM way 31395371. The deck interpolates the terrain heights at the two approaches;
 underside, parapets and piers are closed CPU surfaces in profile 12. Dimensions
 are approximate. Vegetation is excluded from the deck corridor. The heightfield
 remains the lower road; actor support and collision respect the separate deck.
@@ -129,10 +125,10 @@ proximity is queried from the prepared 2 m water mask, without another raster.
 DCMAP015 appends the moving ferry building index and seven floats: start x/z,
 end x/z, deck height, width and length. Its immutable spatial index covers the
 entire route; only the deck points and faces move. The ferry site is selected
-offline along the Main with short access to mapped paths on both banks.
+offline along the river with short access to mapped paths on both banks.
 The ferry and its landing structures are fictional mission geometry.
-`bridges.py` prepares all mapped A70 bridge carriageways inside the play circle,
-the Bahnhofstrasse crossing, and blended lower-road corridors at mapped crossings.
+`bridges.py` prepares all mapped motorway bridge carriageways inside the play circle,
+the access-road crossing, and blended lower-road corridors at mapped crossings.
 Short decks include approach sections; construction dimensions are approximate.
 
 Road surfaces cover the prepared bounds. Road-local UVs and chainage preserve

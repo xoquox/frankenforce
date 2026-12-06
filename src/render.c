@@ -1148,7 +1148,7 @@ static void tactical_map(View *v, const Actor *a, bool full) {
   line(v, px, py, px + (int)(sinf(a->yaw) * 9), py + (int)(cosf(a->yaw) * 9),
        0xffffffff);
   text_draw(v, x0, y0 + size + 7,
-            full ? "STETTFELD / 4.096 KM / N OBEN" : "N / 4.096 KM", 0xffc9d6c1,
+            full ? "SEKTOR 01 / 4.096 KM / N OBEN" : "N / 4.096 KM", 0xffc9d6c1,
             1);
 }
 /* North-up local GPS; only teammates and mission waypoints are marked. */
@@ -1211,12 +1211,12 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   rect(v,157,25,4,6,a->ammo>0&&a->reload<=0?gold:dim);
   text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==W_KNIFE?"MESSER":a->weapon>=W_FRAG?"WURF":a->weapon==W_RIFLE || a->weapon==W_SMG?"AUTO":"EINZEL",dim,1);
   int right=v->w-176;
-  snprintf(s,sizeof s,game.mission==3?"MAINUFER %d/%d  %02d:%02d":"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
+  snprintf(s,sizeof s,game.mission==3?"FLUSSUFER %d/%d  %02d:%02d":"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
            (int)game.time/60,(int)game.time%60);
   text_draw(v,right,11,s,pale,1);
   nearest=mission_next();if(nearest>=0)distance=hypotf(a->x-game.objectives[nearest].x,a->z-game.objectives[nearest].z);
   if(nearest>=0)snprintf(s,sizeof s,"WEGPUNKT %c / %04d M",'A'+nearest,(int)distance);
-  else snprintf(s,sizeof s,game.mission==3?"MAINUFER GESICHERT":"ALLE FUNKPUNKTE AKTIV");
+  else snprintf(s,sizeof s,game.mission==3?"FLUSSUFER GESICHERT":"ALLE FUNKPUNKTE AKTIV");
   text_draw(v,right,25,s,gold,1);
   if(v->zoom==1)gps(v,a);
   float heading=fmodf(180-yaw*180/PI+360,360);
@@ -1493,7 +1493,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   if (help) {
     int x = v->w / 2 - 145, y = v->h / 2 - 68;
     rect(v, x - 8, y - 8, 306, 185, 0xff1b281d);
-    text_draw(v, x, y, game.mission==3?"AUFTRAG: MAINUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
+    text_draw(v, x, y, game.mission==3?"AUFTRAG: FLUSSUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
     text_draw(v, x, y + 17,
               "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC KNIEN / X LIEGEN: UMSCHALTEN\nLMB "
               "SCHIESSEN / R NACHLADEN\n1-4 WAFFEN / RAD WECHSEL\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "

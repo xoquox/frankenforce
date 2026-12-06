@@ -17,10 +17,10 @@ class OSMTests(unittest.TestCase):
     def test_only_landuse_areas(self):
         self.assertIsNone(land_code({'natural':'tree_row'}))
         self.assertEqual(land_code({'landuse':'forest'}),1)
-    @unittest.skipUnless((ROOT/'data/stettfeld.dcm.gz').exists(), 'Local real map not imported; topology tests still run')
+    @unittest.skipUnless((ROOT/'data/sector-01.dcm.gz').exists(), 'Local real map not imported; topology tests still run')
     def test_real_northern_woodland(self):
         # Regression against ways-only import: north 500..1800m was largely empty.
-        with gzip.open(ROOT/'data/stettfeld.dcm.gz','rb') as f:
+        with gzip.open(ROOT/'data/sector-01.dcm.gz','rb') as f:
             h=f.read(72);n=struct.unpack_from('<I',h,8)[0];f.read(n*n*4);kind=f.read(n*n)
         forest=sum(row.count(1) for row in [kind[z*n+650:z*n+1400] for z in range(125,775)])*4
         self.assertGreater(forest,800000)

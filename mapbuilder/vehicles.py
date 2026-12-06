@@ -98,7 +98,7 @@ def rebuild_prepared_map():
     from pathlib import Path
     import struct
     root=Path(__file__).resolve().parents[1]
-    path=root/'data/stettfeld.dcm.gz';metadata=root/'data/sources.json'
+    path=root/'data/sector-01.dcm.gz';metadata=root/'data/sources.json'
     data=gzip.decompress(path.read_bytes())
     if data[:8] not in (b'DCMAP010',b'DCMAP011',b'DCMAP012',b'DCMAP013',b'DCMAP014',b'DCMAP015'):raise ValueError('Prepared vehicle records required')
     n=struct.unpack_from('<I',data,8)[0];trees=struct.unpack_from('<I',data,68)[0]

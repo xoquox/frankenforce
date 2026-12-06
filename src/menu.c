@@ -609,9 +609,9 @@ void menu_draw(View *view, const Menu *u, const char *status) {
   fill(v, l.x, l.y, 600, 3, gold);
   text_draw(v, l.x + 20, l.y + 17, "FRANKENFORCE", pale, 4);
   const char *title =
-      u->page == UI_MAIN         ? "TAKTISCHER EINSATZ / STETTFELD"
+      u->page == UI_MAIN         ? "TAKTISCHER EINSATZ / SEKTOR 01"
       : u->page == UI_MULTI      ? "MULTIPLAYER / LOKALES NETZ"
-      : u->page == UI_MISSIONS   ? "MISSIONSWAHL / STETTFELD"
+      : u->page == UI_MISSIONS   ? "MISSIONSWAHL / SEKTOR 01"
       : u->page == UI_LOADOUT    ? "EINSATZVORBEREITUNG / AUSRUESTUNG"
       : u->page == UI_FACE       ? "GESICHT UND FIGUR"
       : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
@@ -628,7 +628,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
         c = 0xff000000u | ((c & 0xfefefe) >> 1);
         fill(v, l.x + 316 + x, l.y + 91 + y, 1, 1, c);
       }
-    text_draw(v, l.x + 324, l.y + 99, "STETTFELD / 96188", pale, 1);
+    text_draw(v, l.x + 324, l.y + 99, "SEKTOR 01", pale, 1);
     text_draw(v, l.x + 316, l.y + 263,
               u->active ? missions[game.mission].name
                         : "AUFKLAERUNG / SICHERUNG / KOOP",

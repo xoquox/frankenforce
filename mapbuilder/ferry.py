@@ -36,7 +36,7 @@ def prepare(river,kind,cell,ground,roads):
             level=ground(x,z)+.45
             if max(abs(ground(*q)-level) for q in ends)>2.5:continue
             candidates.append((max(d for d,q in access)+sum(d for d,q in access)*.2,ends,access,level))
-    if not candidates:raise RuntimeError('No accessible Main ferry site found')
+    if not candidates:raise RuntimeError('No accessible river ferry site found')
     _,ends,access,level=min(candidates,key=lambda x:x[0]);a,b=ends;distance=math.dist(a,b);ux=(b[0]-a[0])/distance;uz=(b[1]-a[1])/distance
     result=[]
     for endpoint,(d,road) in zip(ends,access):

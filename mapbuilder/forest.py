@@ -30,7 +30,7 @@ def rebuild():
     import gzip,struct,json,hashlib
     import numpy as np
     from pathlib import Path
-    root=Path(__file__).resolve().parents[1];path=root/'data/stettfeld.dcm.gz';data=gzip.decompress(path.read_bytes())
+    root=Path(__file__).resolve().parents[1];path=root/'data/sector-01.dcm.gz';data=gzip.decompress(path.read_bytes())
     if data[:8] not in (b'DCMAP014',b'DCMAP015'):raise ValueError('Prepared DCMAP014/015 required')
     n=struct.unpack_from('<I',data,8)[0];cell=struct.unpack_from('<d',data,12)[0];count=struct.unpack_from('<I',data,68)[0];offset=72+n*n*5
     kind=np.frombuffer(data,dtype='uint8',count=n*n,offset=72+n*n*4).reshape(n,n)

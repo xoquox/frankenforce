@@ -1,10 +1,10 @@
 # Frankenforce
 
-Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte um Stettfeld.
+Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte mit neutralen Gebietsbezeichnungen.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 
-Die vorbereitete Karte enthält bayerische DGM1-Höhen, LoD2-Gebäude, aus DOP20 abgeleitete Dachfarben und OSM-Daten um **96188 Stettfeld** (49.9714011 N, 10.7234745 E). Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das Spiel lädt ausschließlich das fertige Kartenpaket und führt keine Datenimporte oder Downloads aus.
+Die vorbereitete Karte enthält bayerische DGM1-Höhen, LoD2-Gebäude, aus DOP20 abgeleitete Dachfarben und OSM-Daten im Einsatzgebiet **Sektor 01**. Das Gelände umfasst 4.096 × 4.096 km bei 2 m Gitterweite; begehbar ist ein Kreis mit 2 km Radius. Das Spiel lädt ausschließlich das fertige Kartenpaket und führt keine Datenimporte oder Downloads aus.
 
 ## Start
 
@@ -32,7 +32,7 @@ make
 ./run.sh --profile low
 ```
 
-Auf NixOS kann die Entwicklungsumgebung ausdrücklich mit `nix-shell --run make` verwendet werden. Auch ein selbst gebautes Programm benötigt die bereits vorbereitete `data/stettfeld.dcm.gz`; der normale Build erzeugt oder lädt keine Geodaten.
+Auf NixOS kann die Entwicklungsumgebung ausdrücklich mit `nix-shell --run make` verwendet werden. Auch ein selbst gebautes Programm benötigt die bereits vorbereitete `data/sector-01.dcm.gz`; der normale Build erzeugt oder lädt keine Geodaten.
 
 Python, numpy, rasterio, pyproj und Nix werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze. SDL 1.2 steht unter LGPL-2.1-or-later; die Bibliotheksrechte sind in [THIRD_PARTY.md](THIRD_PARTY.md) beschrieben.
 
@@ -51,16 +51,16 @@ Grafik- und Mausoptionen liegen unter `$XDG_CONFIG_HOME/frankenforce/settings.cf
 
 ## Missionen und Ausrüstung
 
-Alle drei Missionen verwenden dieselbe echte Stettfeld-Karte mit verschiedenen Start-/Zielpunkten:
+Alle vier Missionen verwenden dieselbe vorbereitete Karte **Sektor 01** mit verschiedenen Start-/Zielpunkten:
 
 | Mission | Einsatz |
 |---|---|
 | Funkstille | Funknetz am Ortsrand wiederherstellen |
 | Dorfpatrouille | Kontrollpunkte im Ortskern sichern |
 | Höhenlinie | Beobachtungsposten in den nördlichen Hügeln sichern |
-| Mainufer | Ab Dippach die Vorposten Richtung Eschenbach passieren, Fähre sichern und nach Stettfeld übersetzen |
+| Flussufer | Vom südlichen Dorf die Vorposten passieren, Fähre sichern und ans andere Ufer übersetzen |
 
-Die drei Sicherungseinsätze besitzen je drei Funkpunkte und neun Gegner. **Mainufer** besitzt 15 Gegner: sechs an drei Vorposten, sechs an der südlichen Fährseite und drei am anderen Ufer. Vorposten lassen sich umgehen oder bekämpfen. Wegpunkt A wird beim Erreichen bestätigt; für B müssen die sechs Fährwachen besiegt und danach E fünf Sekunden gehalten werden. Anschließend die Fähre mit E starten; die Ankunft auf der Stettfelder Seite erfüllt C. Die Missionsauswahl zeigt Route, Wegpunkte und Aktionen auf der Karte. **M** zeigt im Einsatz die Verbindung zum nächsten aktiven Wegpunkt und die weitere Zielreihenfolge.
+Die drei Sicherungseinsätze besitzen je drei Funkpunkte und neun Gegner. **Flussufer** besitzt 15 Gegner: sechs an drei Vorposten, sechs an der südlichen Fährseite und drei am anderen Ufer. Vorposten lassen sich umgehen oder bekämpfen. Wegpunkt A wird beim Erreichen bestätigt; für B müssen die sechs Fährwachen besiegt und danach E fünf Sekunden gehalten werden. Anschließend die Fähre mit E starten; die Ankunft am gegenüberliegenden Ufer erfüllt C. Die Missionsauswahl zeigt Route, Wegpunkte und Aktionen auf der Karte. **M** zeigt im Einsatz die Verbindung zum nächsten aktiven Wegpunkt und die weitere Zielreihenfolge.
 
 | Primärwaffe | Magazin | Schaden | Schussabstand | Reichweite |
 |---|---:|---:|---:|---:|
@@ -130,7 +130,7 @@ horizontale Schwimmanimation, auch beim Wassertreten. Am Rand wird die Waffe
 wieder verfügbar. Uferabstand und Wasserfläche beruhen auf dem 2-m-Kartenraster;
 Wattiefen sind angenähert, es gibt keine vermessene Unterwasserlandschaft.
 
-Die Überführung in Verlängerung der Bahnhofstraße Richtung Kieswerk besitzt
+Die Überführung an der Zufahrt zum Werksgelände besitzt
 Fahrbahn, Brüstungen, Unterseite und Stützen. **Oben darüber und unten hindurch**
 sind getrennte begehbare Ebenen. Der Verlauf folgt OSM-Weg 31395371. Die
 Fahrbahnhöhe verbindet die DGM-Höhen der Zufahrten; Bauteildicken und Stützen
@@ -147,14 +147,14 @@ und 0,8 m/s beim Kriechen, jeweils mit Ausrüstungsfaktor. Sichtpunkt, Schussurs
 Trefferzonen und sichtbare Körperhaltung folgen der Haltung. Im Wasser bleiben
 Wat- und Schwimmgeschwindigkeit maßgeblich.
 
-Die A70 besitzt im begehbaren Kartenkreis ihre kartierten getrennten Brückendecks,
-einschließlich beider Fahrbahnen Richtung Staffelbach. Die unteren Wege bleiben
+Die Autobahn besitzt im begehbaren Kartenkreis ihre kartierten getrennten Brückendecks,
+einschließlich beider Fahrbahnen am östlichen Ortsrand. Die unteren Wege bleiben
 begehbar. Die kurze Unterführung westlich des Dorfes folgt dem kartierten
 Durchfahrtshinweis von 3,1 m; lichte Höhen und Bauwerksteile sind spielerisch
 angenähert. Alle vorbereiteten Bauwerke stehen in `data/sources.json`.
 
 Die Fähre besitzt Holzplanken, einen lackierten Rumpf, Geländerstützen, Poller
-und einen kompakten Seilantrieb. Eine **fiktive Fußgänger-Seilfähre** liegt am Main südwestlich des Dorfes, bei
+und einen kompakten Seilantrieb. Eine **fiktive Fußgänger-Seilfähre** liegt am Fluss südwestlich des Dorfes, bei
 lokalen Kartenmetern ungefähr (719, 2688) und (745, 2596). Beide Anleger besitzen
 kurze Zugänge zu vorhandenen Wegen. Auf die Plattform springen und **E drücken**
 startet die automatische Fahrt mit 2 m/s. Am leeren Anleger ruft **E** die Fähre
@@ -231,7 +231,7 @@ Bäume, Gartenbüsche und lebende Figuren sind Sprites. Fallende und tote Figure
 
 Die Karte benötigt einschließlich Hausflächen, Suchindex und Geländestufen etwa **56,02 MiB allozierten Kartenspeicher**. Dies ist nicht der gesamte Prozessspeicher: Pixel-/Tiefenpuffer, 13,71 MiB Grafikpixel, Farbpaletten und vorbereitete Körperflächen, bei Audio etwa 3,52 MiB für Geräusche, Stimmen und vorbereitete interne Musik, übrige Texturen, SDL, libc und Allokator kommen hinzu. Der Bedarf realer Audiotreiber und MIDI-Instrumente kann davon abweichen. Prozess-Spitzenwerte und Einkern-Messungen stehen in [data/benchmark.json](data/benchmark.json). Das Entwicklungsziel ist ein Spielprozess unter 64 MiB im niedrigen Profil, damit bei 1 GiB Gesamtspeicher ausreichend Platz für ein leichtes Linux bleibt. Mit Audio liegt die aktuelle Messung bei 87,79 MiB und damit über dem Entwicklungsziel. Das ist keine Messung des gesamten Betriebssystems.
 
-OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Vier ausgewählte Gebäude in Dippach und Stettfeld besitzen offene Eingänge und angenäherte, begehbare Einzelräume mit Boden und Dachunterseite. Innenräume und Türen sind Missionsgestaltung; sie behaupten keine reale Raumaufteilung. Echte Fensteröffnungen, Höhlen, Zerstörung und frei steuerbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; die kartierten A70-Brücken im Spielkreis und die Überführung Richtung Kieswerk besitzen getrennte Fahrbahnebenen; Bauwerksmaße und Unterführungskorridore sind angenähert. Baumstämme blockieren Bewegung, Sicht und Kugeln. Büsche und Baumkronen verringern Sichtweite und Erkennungsgeschwindigkeit der Wachen.
+OSM-Ersatzgebäude ohne Höhenangabe, Fassaden, Geschossaufteilung, Friedhofsdetails, Bankmaße und Bäume sind angenähert. Der Ort ist keine vermessene Fassadenrekonstruktion. Vier ausgewählte Gebäude im Einsatzgebiet besitzen offene Eingänge und angenäherte, begehbare Einzelräume mit Boden und Dachunterseite. Innenräume und Türen sind Missionsgestaltung; sie behaupten keine reale Raumaufteilung. Echte Fensteröffnungen, Höhlen, Zerstörung und frei steuerbare Fahrzeuge sind nicht implementiert. Mehrteilige OSM-Wald- und Wasserflächen werden einschließlich ihrer Innenringe importiert; die kartierten Autobahnbrücken im Spielkreis und die Überführung an der Werkszufahrt besitzen getrennte Fahrbahnebenen; Bauwerksmaße und Unterführungskorridore sind angenähert. Baumstämme blockieren Bewegung, Sicht und Kugeln. Büsche und Baumkronen verringern Sichtweite und Erkennungsgeschwindigkeit der Wachen.
 
 ## Leistungsmessungen
 
@@ -290,7 +290,7 @@ Der Benchmark bindet das gesamte Spiel an einen CPU-Kern und misst eine feste An
 Bilder ohne sichtbares Fenster:
 
 ```sh
-SDL_VIDEODRIVER=dummy ./frankenforce --resolution 1280x720 --frames 2 --screenshot /tmp/stettfeld.ppm
+SDL_VIDEODRIVER=dummy ./frankenforce --resolution 1280x720 --frames 2 --screenshot /tmp/sector-01.ppm
 ```
 
 `--quickstart` überspringt das Hauptmenü. Auch `--host`, `--connect`, `--server`, `--headless`, `--frames` und `--overview` starten direkt, damit automatisierte Tests und Messungen reproduzierbar bleiben. `--menu --frames 2` zeigt dagegen gezielt das Hauptmenü. `--mission 0|1|2`, `--weapon 0|1|2` und `--kit 0|1|2` wählen Startwerte für direkte Starts.
@@ -316,7 +316,7 @@ nix-shell --run make
 python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip
 ```
 
-Der Mapbuilder schreibt `data/stettfeld.dcm.gz` (DCMAP015) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
+Der Mapbuilder schreibt `data/sector-01.dcm.gz` (DCMAP015) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
 
 Die lokal vorbereitete Karte enthält rund 1.900 amtliche Gebäude sowie ergänzende OSM-Gebäude und etwa 79.700 angenäherte Landschaftsbäume sowie 580 Gartenbüsche und 110 kleinere Gartenbäume. LoD2 und DOP20 stammen von der Bayerischen Vermessungsverwaltung, CC BY 4.0. Die unabhängige Implementierung des Mapbuilders übernimmt keinen Code oder Grafikassets aus anderen Spielen. Hinweise zur Datenquelle stehen in der [Mapbuilder-Dokumentation](mapbuilder/README.md).
 
