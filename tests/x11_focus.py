@@ -36,7 +36,7 @@ def stop(process):
 
 
 def run(binary):
-    for tool in ('Xvfb', 'openbox', 'xdotool'):
+    for tool in ('Xvfb', 'openbox', 'xdotool', 'xrandr', 'xprop'):
         if not shutil.which(tool):
             raise SystemExit('Missing X11 test dependency: ' + tool)
     with tempfile.TemporaryDirectory(prefix='frankenforce-focus-') as name:
@@ -69,14 +69,29 @@ def run(binary):
                         time.sleep(.025)
                     raise AssertionError('No game window')
 
-                for case in ('menus', 'focus_loss', 'resume'):
+                for case in ('menus', 'focus_loss', 'resume', 'fullscreen'):
                     report = folder / (case + '.json')
                     with (folder / (case + '.log')).open('w') as output:
                         args = ['--menu'] if case == 'menus' else ['--quickstart']
                         process = subprocess.Popen([str(binary), *args, '--map', str(terrain), '--profile', 'low', '--seconds', '3', '--report', str(report)], cwd=ROOT, env=env, stdout=output, stderr=subprocess.STDOUT)
                         try:
                             wid = window(process)
-                            if case == 'menus':
+                            if case == 'fullscreen':
+                                def query(*args):
+                                    return subprocess.check_output(args,env=env,text=True,timeout=5)
+                                layout=query('xrandr','--query')
+                                original=xdo('getwindowgeometry','--shell',wid).stdout
+                                for repeat in range(3):
+                                    assert xdo('key','--clearmodifiers','F11').returncode==0
+                                    time.sleep(.12)
+                                    assert '_NET_WM_STATE_FULLSCREEN' in query('xprop','-id',wid,'_NET_WM_STATE')
+                                    assert layout==query('xrandr','--query'),'Fullscreen changed display configuration'
+                                    assert xdo('key','--clearmodifiers','F11').returncode==0
+                                    time.sleep(.12)
+                                    assert '_NET_WM_STATE_FULLSCREEN' not in query('xprop','-id',wid,'_NET_WM_STATE')
+                                    assert layout==query('xrandr','--query'),'Leaving fullscreen changed display configuration'
+                                assert original==xdo('getwindowgeometry','--shell',wid).stdout,'Window placement was not restored'
+                            elif case == 'menus':
                                 assert xdo('key', '--clearmodifiers', '--delay', '60', 'Return', 'Up', 'Up', 'Return', 'Down', 'Down', 'Down', 'Down', 'Return').returncode == 0
                                 time.sleep(.15)
                             else:

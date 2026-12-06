@@ -137,3 +137,8 @@ Primärquellen:
 - https://github.com/libsdl-org/SDL-1.2
 - https://www.libsdl.org/projects/SDL_net/release/SDL_net-1.2.7.tar.gz
 - https://discourse.libsdl.org/t/sdl-net-1-2-8-released/34
+
+Desktop-Vollbild ändert ausschließlich das Spielfenster. X11 verwendet EWMH über
+libX11 (Build-Erkennung mit pkg-config), Windows die Fensterstile und Größe des
+aktuellen Monitors. Es werden keine Bildschirmmodi angefordert. Ohne sicheren
+Desktop-Pfad wird der Vollbildwunsch abgelehnt; das Fenster bleibt erhalten.

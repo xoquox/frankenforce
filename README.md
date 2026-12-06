@@ -23,9 +23,9 @@ Unter Windows `run.bat` starten. `run.sh` startet nur das vorhandene Programm un
 | `balanced` | 960×540 | 1.700 m | Standard |
 | `high` | 1280×720 | 1.700 m | höhere Bildauflösung |
 
-Die Hausgrundrisse sind in allen Profilen dieselben. Es gibt keine groben Ersatzwürfel im niedrigen Profil. Auflösung ist separat wählbar, beispielsweise `./run.sh --resolution 1920x1080`. F5 wechselt zwischen 640×480, 800×600, 960×540, 1280×720 und 1920×1080. Fensteränderungen und Vollbild bewahren das Seitenverhältnis.
+Die Hausgrundrisse sind in allen Profilen dieselben. Es gibt keine groben Ersatzwürfel im niedrigen Profil. Auflösung ist separat wählbar, beispielsweise `./run.sh --resolution 1920x1080`. F5 wechselt zwischen 640×480, 800×600, 960×540, 1280×720 und 1920×1080. Fensteränderungen und Vollbild bewahren das Seitenverhältnis. Vollbild verwendet unter X11 die Vollbildfunktion des Fenstermanagers und unter Windows ein randloses Fenster auf dem aktuellen Monitor. Monitorauflösungen und Monitoranordnung werden nicht umgeschaltet. Ohne unterstützten Desktop-Pfad bleibt das Spiel im Fenster.
 
-Auf anderen Linux-Systemen benötigt der Laufzeitcode nur **native SDL 1.2, zlib, libm und libc**. Zum Bauen kommen ein C99-Compiler und Make hinzu:
+Auf anderen Linux-Systemen benötigt der Laufzeitcode nur **native SDL 1.2, zlib, libm und libc**, für X11-Desktop-Vollbild zusätzlich libX11. Zum Bauen kommen ein C99-Compiler und Make hinzu:
 
 ```sh
 make

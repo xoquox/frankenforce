@@ -1,4 +1,5 @@
 #include "video.h"
+#include "platform.h"
 #include <stdlib.h>
 #include <string.h>
 #if defined(FF_CLASSIC_MAC)
@@ -26,8 +27,7 @@ static void grab(void) {
 }
 static int video_mode(FFWindow *w, int width, int height, bool fullscreen) {
   SDL_Surface *screen = SDL_SetVideoMode(width, height, 32,
-                                         SDL_SWSURFACE | SDL_RESIZABLE |
-                                             (fullscreen ? SDL_FULLSCREEN : 0));
+                                         SDL_SWSURFACE | SDL_RESIZABLE);
   if (!screen) {
     w->screen = SDL_GetVideoSurface();
     return -1;
@@ -73,7 +73,9 @@ void ff_window_size(FFWindow *w, int *width, int *height) {
 }
 SDL_Surface *ff_window_surface(FFWindow *w) { return w->screen; }
 int ff_fullscreen(FFWindow *w, bool enabled) {
-  return video_mode(w, w->width, w->height, enabled);
+  if(w->fullscreen==enabled)return 0;
+  if(ff_desktop_fullscreen(enabled)<0)return -1;
+  w->fullscreen=enabled;return 0;
 }
 void ff_relative_mouse(bool enabled) {
   relative = enabled;
@@ -206,8 +208,8 @@ int ff_poll_event(FFEvent *out) {
       }
       break;
     case SDL_VIDEORESIZE:
-      if (current && !current->fullscreen)
-        video_mode(current, e.resize.w, e.resize.h, false);
+      if (current && (current->width!=e.resize.w || current->height!=e.resize.h))
+        video_mode(current, e.resize.w, e.resize.h, current->fullscreen);
       break;
     default:
       break;

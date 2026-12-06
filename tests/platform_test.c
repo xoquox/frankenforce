@@ -21,6 +21,10 @@ int main(int argc, char **argv) {
   CHECK(SDL_Init(SDL_INIT_TIMER | SDL_INIT_VIDEO) == 0);
   FFWindow *window = ff_create_window("Frankenforce platform test", 320, 240);
   CHECK(window);
+  CHECK(!(ff_window_surface(window)->flags & SDL_FULLSCREEN));
+  CHECK(ff_fullscreen(window,true)<0);
+  CHECK(!(ff_window_surface(window)->flags & SDL_FULLSCREEN));
+  CHECK(ff_fullscreen(window,false)==0);
   FFEvent e;
   while (ff_poll_event(&e)) {
   }

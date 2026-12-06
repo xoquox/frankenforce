@@ -16,6 +16,10 @@ endif
 ifneq ($(OS),Windows_NT)
 ifeq ($(shell uname -s),Linux)
 LDLIBS += -lrt
+ifneq ($(shell pkg-config --exists x11 2>/dev/null && echo yes),)
+CPPFLAGS += -DFF_X11 $(shell pkg-config --cflags x11)
+LDLIBS += $(shell pkg-config --libs x11)
+endif
 ifneq ($(shell pkg-config --exists alsa 2>/dev/null && echo yes),)
 CPPFLAGS += -DFF_ALSA_MIDI $(shell pkg-config --cflags alsa)
 LDLIBS += $(shell pkg-config --libs alsa)
