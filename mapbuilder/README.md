@@ -6,13 +6,13 @@ Das C-Spiel, seine Startskripte und `make` rufen dieses Werkzeug nicht auf.
 Daten einmal ausdrücklich herunterladen:
 
 ```sh
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder fetch'
+python3 -m mapbuilder fetch
 ```
 
 Anschließend offline kompilieren:
 
 ```sh
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder build'
+python3 -m mapbuilder build
 ```
 
 `fetch` speichert OSM, DGM1, komprimierte LoD2-CityGML-Kacheln und eine auf
@@ -53,7 +53,7 @@ Own weapon artwork and the articulated soldier generator are documented in
 [assets/art/PROMPTS.md](../assets/art/PROMPTS.md). Prepare the runtime atlas offline:
 
 ```sh
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
+python3 -m mapbuilder.visuals
 ```
 
 Pillow and numpy are development dependencies. The tool writes `assets/visuals.ffz`:

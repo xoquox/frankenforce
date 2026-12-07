@@ -8,11 +8,12 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = ['LICENSE', 'LICENSING.md', 'NOTICE', 'THIRD_PARTY.md', 'README.md',
-       'AGENTS.md', 'Makefile', 'shell.nix', 'run.sh', 'run.bat', 'PLATFORMS.md', '.gitignore']
+       'AGENTS.md', 'Makefile', 'run.sh', 'run.bat', 'PLATFORMS.md', '.gitignore']
 SOURCE_DIRS = {'assets/audio': {'.wav','.mid','.md','.json'}, 'assets': {'.ffz'}, 'assets/art': {'.png','.gif','.md'}, 'src': {'.c', '.h'}, 'tools': {'.py'}, 'tests': {'.py', '.c'},
-               'scripts': {'.py', '.sh'}, 'mapbuilder': {'.py','.md','.nix'}, 'LICENSES': {'.txt'}, 'nix': {'.nix'},
+               'scripts': {'.py', '.sh'}, 'mapbuilder': {'.py','.md'}, 'LICENSES': {'.txt'},
                '.github/workflows': {'.yml', '.yaml'}}
-DATA = ['data/README.md', 'data/benchmark.json', 'data/forest-benchmark.json', 'data/audio-benchmark.json']
+LOCAL_ONLY_FILES = {'scripts/prepare-website.py', 'tests/website.py'}
+DATA = ['data/README.md', 'data/MAP-LICENSE.txt', 'data/FORMAT.md', 'data/benchmark.json', 'data/forest-benchmark.json', 'data/audio-benchmark.json']
 
 
 def export(destination):
@@ -27,6 +28,8 @@ def export(destination):
                         if p.is_file() and p.suffix in extensions)
     manifest = []
     for source in files:
+        if source.relative_to(ROOT).as_posix() in LOCAL_ONLY_FILES:
+            continue
         if source.is_symlink() or not source.is_file():
             raise ValueError(f'Expected a regular source file: {source}')
         relative = source.relative_to(ROOT)

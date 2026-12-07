@@ -55,8 +55,15 @@ https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb
 
 Source-code exports exclude geographic raw inputs, prepared map files and map
 screenshots. Local game packages include prepared map data and source metadata.
-The MIT license does not relicense geographic inputs or the resulting mixed map.
-See LICENSING.md for the documented data-flow review and publication status.
+The prepared map database (data/sector-01.dcm.gz) is offered under ODbL 1.0.
+BVV source material and its modified contents retain CC BY 4.0 and the above
+attribution. These content rights are not replaced by ODbL or MIT.
+The entire prepared derivative database is supplied in machine-readable form
+in game packages, together with data/sources.json, data/MAP-LICENSE.txt and
+data/FORMAT.md. Decoder: src/world.c in https://github.com/xoquox/frankenforce
+Free release downloads: https://github.com/xoquox/frankenforce/releases
+No DRM or additional geographic-use restrictions are applied to these downloads.
+See LICENSING.md for the licence scope and source-specific obligations.
 
 SDL 1.2 and optional SDL_net 1.2.7: LGPL-2.1-or-later.
 See LICENSES/LGPL-2.1.txt and THIRD_PARTY.md.

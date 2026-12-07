@@ -18,7 +18,8 @@ typedef enum {
   UI_QUIT_CONFIRM,
   UI_CONNECTING,
   UI_AUDIO,
-  UI_FACE
+  UI_FACE,
+  UI_LICENSE
 } UiPage;
 typedef enum { MODE_SINGLE, MODE_HOST, MODE_JOIN } SessionMode;
 typedef enum {
@@ -33,6 +34,7 @@ typedef struct {
   UiPage page, parent;
   SessionMode mode;
   int selected, mission, weapon, kit, secondary, utility;
+  int license_document, license_line;
   bool editing, active;
   Settings settings;
   char address[128], port[6], message[160];

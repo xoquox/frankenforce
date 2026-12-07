@@ -1,6 +1,7 @@
 #include "menu.h"
 #include "audio.h"
 #include "visuals.h"
+#include "licenses.h"
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -136,12 +137,14 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l, 126, 244, "SINGLEPLAYER");
     row(l, 161, 244, "MULTIPLAYER");
     row(l, 196, 244, "EINSTELLUNGEN");
+    row(l, 231, 244, "LIZENZ");
     row(l, 266, 244, "BEENDEN");
     break;
   case UI_INGAME:
     row(l, 126, 244, "ZURUECK ZUM SPIEL");
     row(l, 161, 244, "EINSTELLUNGEN");
     row(l, 196, 244, "EINSATZ VERLASSEN");
+    row(l, 231, 244, "LIZENZ");
     row(l, 266, 244, "SPIEL BEENDEN");
     break;
   case UI_CONNECTING:
@@ -217,6 +220,13 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l,180,556,label);
     snprintf(label,sizeof label,"MIDI-AUSGABE   < %s >",u->settings.midi_output?"AUTO / HARDWARE":"INTERN");
     row(l,215,556,label);row(l,275,265,"ZURUECK");break;
+  case UI_LICENSE:
+    snprintf(label,sizeof label,"< %s >",license_title(u->license_document));
+    row(l,80,556,label);
+    row(l,275,170,"VORHERIGE SEITE");
+    row(l,275,170,"NAECHSTE SEITE");l->rows[2].x=l->x+211;
+    row(l,275,170,"ZURUECK");l->rows[3].x=l->x+406;
+    break;
   case UI_LEAVE:
   case UI_QUIT_CONFIRM:
     row(l, 242, 265,
@@ -228,6 +238,10 @@ static void layout(const Menu *u, const View *v, Layout *l) {
   }
 }
 static void adjust(Menu *u, int delta) {
+  if(u->page==UI_LICENSE) {
+    u->license_document=(u->license_document+license_count()+delta)%license_count();
+    u->license_line=0;return;
+  }
   if(u->page==UI_FACE){u->settings.face=(u->settings.face+delta+FACE_COUNT)%FACE_COUNT;u->selected=u->settings.face;return;}
   if (u->page==UI_AUDIO) {
     int *volume=u->selected==0?&u->settings.sound_volume:u->selected==1?&u->settings.music_volume:&u->settings.voice_volume;
@@ -298,6 +312,7 @@ static UiAction back(Menu *u) {
   case UI_AUDIO:
     menu_open(u,UI_SETTINGS);u->selected=5;break;
   case UI_SETTINGS:
+  case UI_LICENSE:
     menu_open(u, u->parent);
     break;
   case UI_LEAVE:
@@ -330,7 +345,8 @@ static UiAction activate(Menu *u) {
       u->parent = UI_MAIN;
       menu_open(u, UI_SETTINGS);
     }
-    if (selected == 3)
+    if(selected==3) {u->parent=UI_MAIN;menu_open(u,UI_LICENSE);}
+    if (selected == 4)
       return UI_EXIT;
     break;
   case UI_INGAME:
@@ -344,7 +360,8 @@ static UiAction activate(Menu *u) {
     }
     if (selected == 2)
       menu_open(u, UI_LEAVE);
-    if (selected == 3)
+    if(selected==3) {u->parent=UI_INGAME;menu_open(u,UI_LICENSE);}
+    if (selected == 4)
       menu_open(u, UI_QUIT_CONFIRM);
     break;
   case UI_CONNECTING:
@@ -402,6 +419,14 @@ static UiAction activate(Menu *u) {
     else if(selected==8)menu_open(u,UI_FACE);
     else
       return back(u);
+    break;
+  case UI_LICENSE:
+    if(selected==0)adjust(u,1);
+    else if(selected==3)return back(u);
+    else {
+      int last=(license_lines(u->license_document)-1)/15*15;
+      u->license_line=(int)clampf(u->license_line+(selected==1?-15:15),0,last);
+    }
     break;
   case UI_FACE:
     if(selected<FACE_COUNT)u->settings.face=selected;else return back(u);
@@ -470,6 +495,15 @@ UiAction menu_event(Menu *u, const FFEvent *e, const View *v, int mx, int my) {
   FFKeycode key = e->data.key.keysym.sym;
   if (key == SDLK_ESCAPE)
     return back(u);
+  if(u->page==UI_LICENSE) {
+    int last=(license_lines(u->license_document)-1)/15*15;
+    if(key==SDLK_PAGEUP || key==SDLK_PAGEDOWN) {
+      u->license_line=(int)clampf(u->license_line+(key==SDLK_PAGEUP?-15:15),0,last);return UI_NONE;
+    }
+    if(key==SDLK_HOME || key==SDLK_END) {
+      u->license_line=key==SDLK_HOME?0:last;return UI_NONE;
+    }
+  }
   if (u->editing) {
     char *text = u->selected == 0 ? u->address : u->port;
     size_t n = strlen(text);
@@ -607,7 +641,10 @@ void menu_draw(View *view, const Menu *u, const char *status) {
   }
   fill(v, l.x, l.y, 600, 334, 0xff1b2821);
   fill(v, l.x, l.y, 600, 3, gold);
-  text_draw(v, l.x + 20, l.y + 17, "FRANKENFORCE", pale, 4);
+  const Visual *logo=visual_logo();
+  if(u->page==UI_MAIN && logo->pixels)
+    picture(v,logo,l.x+20,l.y+6,370,65,-1);
+  else text_draw(v, l.x + 20, l.y + 17, "FRANKENFORCE", pale, 4);
   const char *title =
       u->page == UI_MAIN         ? "TAKTISCHER EINSATZ / SEKTOR 01"
       : u->page == UI_MULTI      ? "MULTIPLAYER / LOKALES NETZ"
@@ -616,11 +653,19 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       : u->page == UI_FACE       ? "GESICHT UND FIGUR"
       : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
       : u->page == UI_SETTINGS   ? "EINSTELLUNGEN"
+      : u->page == UI_LICENSE    ? "LIZENZ / QUELLEN UND VOLLSTAENDIGE TEXTE"
       : u->page == UI_CONNECTING ? "VERBINDUNG WIRD AUFGEBAUT"
       : u->page == UI_INGAME     ? "EINSATZMENUE / SIMULATION LAEUFT WEITER"
       : u->page == UI_LEAVE      ? "EINSATZ WIRKLICH VERLASSEN?"
                                  : "FRANKENFORCE WIRKLICH BEENDEN?";
-  text_draw(v, l.x + 20, l.y + 57, title, gold, 1);
+  text_draw(v, l.x + 20, l.y + (u->page==UI_MAIN?77:57), title, gold, 1);
+  if(u->page==UI_LICENSE) {
+    for(int i=0;i<15;i++)
+      text_draw(v,l.x+20,l.y+112+i*10,license_line(u->license_document,u->license_line+i),pale,1);
+    char page[96];
+    snprintf(page,sizeof page,"DOKUMENT %d/%d  SEITE %d/%d / BILD AUF-AB / LINKS-RECHTS",u->license_document+1,license_count(),u->license_line/15+1,(license_lines(u->license_document)+14)/15);
+    text_draw(v,l.x+20,l.y+265,page,muted,1);
+  }
   if (u->page == UI_MAIN || u->page == UI_INGAME) {
     for (int y = 0; y < 164; y++)
       for (int x = 0; x < 256; x++) {

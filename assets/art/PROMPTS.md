@@ -53,3 +53,9 @@ rounded hands with articulated fingers, and shaped camouflage sleeves. The game
 loads only the resulting transparent 384×384 sprites.
 The heavy rifle has a long barrel, rectangular muzzle brake, scope and folded bipod.
 Menu previews cover four primary weapons and four equipment sets, including ammunition pouches.
+
+The selected original logo is `frankenforce-logo.png`. The offline
+`scripts/prepare-logo.py` crops transparent margins and resamples the same
+artwork with a Lanczos filter to 370 by 65 pixels for `assets/logo.ffz`.
+The prepared variant contains no new geographic imagery and is offered under
+MIT to the extent rights apply.

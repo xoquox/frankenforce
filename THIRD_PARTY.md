@@ -11,7 +11,7 @@ separat und erzeugen lokale Build-Verzeichnisse.
 | zlib | komprimierte Karten | zlib-Lizenz, https://zlib.net/zlib_license.html |
 | libc / libm | native C-Laufzeit | hängt von der jeweiligen Toolchain ab |
 | Python, numpy, rasterio, pyproj | separater Mapbuilder auf dem Entwicklungsrechner | separat vom Paketmanager installiert; eigene und transitive Lizenzen |
-| GCC / Make / Nix / MinGW | Build-Werkzeuge | separat installiert; eigene Lizenzen |
+| GCC / Make / MinGW | Build-Werkzeuge | separat installiert; eigene Lizenzen |
 
 Der eigene Spielcode steht unter MIT. Die LGPL-Bibliotheken werden dadurch nicht
 umgelizenziert. Der vollständige LGPL-2.1-Text liegt in `LICENSES/LGPL-2.1.txt`.
@@ -29,8 +29,16 @@ ersetzt keine Prüfung auf dem Zielsystem.
 Geodaten stehen getrennt unter den in [LICENSING.md](LICENSING.md) und
 [NOTICE](NOTICE) genannten Lizenzen. Sie sind nicht Teil des Quellcode-Pakets.
 
-Lokale Windows-Spielpakete enthalten SDL.dll und das unveränderte offizielle
-SDL-1.2.15-Quellarchiv. Mapbuilder und seine Bibliotheken sind nicht enthalten.
+Windows-Spielpakete enthalten SDL.dll und das unveränderte offizielle
+SDL-1.2.15-Quellarchiv. Linux-Spielpakete enthalten die native SDL-1.2-Bibliothek
+unter `lib/`, dasselbe Originalarchiv und `LICENSES/SDL-x11.patch`. Dieser Patch
+passt ausschließlich den const-Parameter von `_XData32` an die Xlib-Deklaration
+an. Auf das entpackte Original ist er mit `patch -p1 < SDL-x11.patch` anwendbar;
+der vollständige Buildablauf steht in `scripts/build-linux-release.py`.
+Die dynamische SDL-Bibliothek kann ausgetauscht werden. Linux verwendet die
+systemeigenen X11-/ALSA-Bibliotheken; diese werden nicht mitkopiert. ALSA 1.0.29
+wird ausschließlich für Header und Linkprüfung im Buildcontainer erzeugt.
+Mapbuilder und seine Bibliotheken sind nicht Bestandteil der Spielpakete.
 
 Die eigenen Waffenbilder wurden mit dem eingebauten OpenAI-Bildwerkzeug erzeugt. Herkunft und Prompt-Satz stehen unter [assets/art/PROMPTS.md](assets/art/PROMPTS.md); sie enthalten keine übernommenen Spielgrafiken. Soldatensprites werden aus einem eigenen beweglichen Modell vorab berechnet. Pillow und numpy werden ausschließlich im Entwicklungswerkzeug für die Sprite-Aufbereitung benötigt und nicht ausgeliefert.
 

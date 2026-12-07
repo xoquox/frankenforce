@@ -8,35 +8,31 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "7d9f277e263ddd3961e378855773c8861dc50efcacfbd82e9abb2efe03549d54"
+      "sha256": "cf8fb5c322d97f2b105d7ec3fa458aef9457489deb68c6e322b7facbd4301fb0"
     },
     {
       "path": "NOTICE",
-      "sha256": "258b2771f47dedc7eec6da72d2c57647d880514a4f5e6c26a85f317c1dde1469"
+      "sha256": "be59eb56e542d6d6d295b17eaa3d5edab38f39fb6eb6aa39d30b99bcead55d45"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "ba1f107061dc803cfb8858bc33a87672a25fd7143e1290f94d365ae60ccec785"
+      "sha256": "49595975b238496f8f354d14e040051b8a360f2e458fd8f305e20988b0836487"
     },
     {
       "path": "README.md",
-      "sha256": "8e1dabd2f979dfddc1004f0448a2d7128f0ca995605360a7164413066a7f0697"
+      "sha256": "74491a4f0d89b1c0e746c088700b848123970cd9435326a182999d636de5c75b"
     },
     {
       "path": "AGENTS.md",
-      "sha256": "08d5b9fe54c1bc2c2ecdc93ce1c5d35888982afee5f270b72354acb7b61e6900"
+      "sha256": "ded9f2e94f699637d8e8d66fffcdb8becf5ee3612900181aba553ac129e828c6"
     },
     {
       "path": "Makefile",
-      "sha256": "2ad3d2633d1f19acecde26f31abdc5ee2c80ec9a0a5e322c90dc0d6b6a73d648"
-    },
-    {
-      "path": "shell.nix",
-      "sha256": "ef9cda2a7609ad32504507fb23985c5334f41ec0e45ba9e8ae6f7ade857a0f83"
+      "sha256": "d0415f6a2d075ff5b3a95072fe35c958eba67b2c311262f54acacd8a3df79e90"
     },
     {
       "path": "run.sh",
-      "sha256": "dc457948134ef3e0b43ea26a5b93d96015956b9381cdc3d19b11b3a29d02f53b"
+      "sha256": "ce47292c459278908c765d5920c6666d4c75b9ed01a68100ae7b14806ec328c9"
     },
     {
       "path": "run.bat",
@@ -44,15 +40,23 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "26e501dc6101d9aa35e54a1ed1baf579484de8a057504fc633e736f33cc372ba"
+      "sha256": "c02a06c1e09fd58dafb9c5a661d2273e7e0c37d9430519a90a59e2d4123a4c76"
     },
     {
       "path": ".gitignore",
-      "sha256": "f00077914d95e43f9e2a4c6be135342e32d20229d2ff267dfe8554165356f9dd"
+      "sha256": "f59785bdaf0f9597636249567607839a83c52a9a7ecd609e59a33f8d43c4e19c"
     },
     {
       "path": "data/README.md",
-      "sha256": "81f629f86a5c2d20789d661b790b0f2f113f0d29e53534d32d99bb5de27f0871"
+      "sha256": "8036d41115c5d085cee246cd63e820321c93f6a35fd5861ae983346de346c202"
+    },
+    {
+      "path": "data/MAP-LICENSE.txt",
+      "sha256": "6dee49bfb5b031f22554b9cd7b10e32f059e4b45600f1be75e27559e9121bc21"
+    },
+    {
+      "path": "data/FORMAT.md",
+      "sha256": "d0432b632959e177d4746e0a790583c8348f0317121b89f636041615efe717f9"
     },
     {
       "path": "data/benchmark.json",
@@ -227,12 +231,16 @@
       "sha256": "2d8982ce8f4cbee816c970ca8b540deda7c048b5a23da0b3bfc0cac028c00473"
     },
     {
+      "path": "assets/logo.ffz",
+      "sha256": "c080c06cac5273e917faf58cdd677a7a8d7c7eabe3b492a91be3d2b96c70c80b"
+    },
+    {
       "path": "assets/visuals.ffz",
       "sha256": "0a0b6d3524d796d507d5491fe84d5619ed86db5700bacdb8d3bf229ed2bf2f66"
     },
     {
       "path": "assets/art/PROMPTS.md",
-      "sha256": "77bf0c7362384a38f668f1cd0b13baf4adb88d2837cfcb31c754479411977202"
+      "sha256": "a6b0d95bfec612ca1e5d4f6d7ca6558819ab22ae38717431180f7e24d0e16ff5"
     },
     {
       "path": "assets/art/aim-walk-0.gif",
@@ -249,6 +257,10 @@
     {
       "path": "assets/art/faces.png",
       "sha256": "c6f17d0e36206763a5b68eee50ce59fd88b82c65b314d9f2c615ea3e0a2182c5"
+    },
+    {
+      "path": "assets/art/frankenforce-logo.png",
+      "sha256": "1484335b4d1a189c271b9553e537313083ca969ada95b7efb84d4fa7c15e1436"
     },
     {
       "path": "assets/art/soldier-poses.png",
@@ -311,16 +323,24 @@
       "sha256": "c474f687fddb724408150e32cfd6a962e746d2004eabad09c120633843e58df6"
     },
     {
+      "path": "src/licenses.c",
+      "sha256": "69df8410d740c2bfd643ea21eeec193d8b3759532bce702fccfcf6362f884955"
+    },
+    {
+      "path": "src/licenses.h",
+      "sha256": "6409cf2d8ad41f800ee41bd6f244e5ada7c82ee60f71c4d29634503ede4c85e7"
+    },
+    {
       "path": "src/main.c",
-      "sha256": "5bf11395c9b2cac553c12af2f80c94d96c676b2e5ee147e30773b5677a2f7e03"
+      "sha256": "9243bf0da3f70f9a97a3f2e1e0384dd37471985dfb801521ad3c4804fdf431ff"
     },
     {
       "path": "src/menu.c",
-      "sha256": "4e92cd8ad8b29a42e0a60502fb8cb3a239c364d43a95729d4776a6d7d429a401"
+      "sha256": "354e64e8132050c8c84a7eb1a12b41844d8f7c5aabde861ad07ca11c856193bb"
     },
     {
       "path": "src/menu.h",
-      "sha256": "8b90c14503b55dd980eeaf8c8a07fd7df128ba25b4e4e64517840a61408f8ae0"
+      "sha256": "c0c0a19f4f51312f226a12cad2dfb8e258a71fd66c1c7791f4899d7323c585c9"
     },
     {
       "path": "src/midi_output.c",
@@ -344,7 +364,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "0966ad2b3079774fa557138236018e5bc3a6e711027d575a15afe72da68261cc"
+      "sha256": "eaa2c111b1c08f591394b5575de9bc4728e09189aae86991eb85ef3fed86252e"
     },
     {
       "path": "src/types.h",
@@ -368,11 +388,11 @@
     },
     {
       "path": "src/visuals.c",
-      "sha256": "550dc063ad4e42062675434d787dcde8403c5e11358e168caf047542bf227f15"
+      "sha256": "20aee1f9e67dabcb130b7645a1bdfc4f7a13cbd4d407b92567be79adfd989e8a"
     },
     {
       "path": "src/visuals.h",
-      "sha256": "22b59a7d26bf9d166c622a8e6a47202226192355da9821a3cf0d0656ae6d7be3"
+      "sha256": "0602b6763a590baca44bb6f087d36ac3c313346e1047b109063080922d756d70"
     },
     {
       "path": "src/world.c",
@@ -416,7 +436,7 @@
     },
     {
       "path": "tests/frontend.py",
-      "sha256": "516232b3781ce5fe19e8d70b974d7c2e7052bb70e5f61157f4dbdba8cf8fac0e"
+      "sha256": "d68215ea8b8f9258c3dae5664b5976bff051278e10c9409dd77be8d4d9f3134c"
     },
     {
       "path": "tests/gait_test.py",
@@ -447,6 +467,10 @@
       "sha256": "e53b1e3057501110b076735495cd50a7684f7c37831b58fef8b3b42201f15095"
     },
     {
+      "path": "tests/presentation.c",
+      "sha256": "88160c3dddf8c015feb188c76ff0d86dc30c82ccca46f04959299227b069273b"
+    },
+    {
       "path": "tests/render_cache_test.c",
       "sha256": "bdecefd2bdc0b1b5c0daadf43eb7ca1ece72575892a5b1e300ba8fc412f5125e"
     },
@@ -475,24 +499,36 @@
       "sha256": "fe0ee2e3606c53c150f7214c11793a0030ccd55168c2e47be0f42b3b83c2ce98"
     },
     {
+      "path": "scripts/build-linux-release.py",
+      "sha256": "a944d83884b85c021afec5c15896d4114fd9f0d83e574c5d451bfc1b7bdf8807"
+    },
+    {
       "path": "scripts/build-sdl12.py",
-      "sha256": "07336c977e9ce9d51797b82b03beb632336e6c4e2bc637cc74fed3be0c904f75"
+      "sha256": "0a51ca0c3fb72ea015ff725b3f46a49ebb0802f764be6b1f19b43bcf81066bab"
     },
     {
       "path": "scripts/build-windows.py",
-      "sha256": "f8e9b127aa55703a5c8dc65a4f9af140c33dba1db4799ef47589ca9422f539a4"
+      "sha256": "3c0911473247bab4660b8ab3ca55b1c5c9ed2853496258837eb1cee7cb169550"
+    },
+    {
+      "path": "scripts/linux_binary.py",
+      "sha256": "c01138d6df034c79b262d22d673f0c807da8fa86a833f55abf8435ba6914244c"
     },
     {
       "path": "scripts/package-game.py",
-      "sha256": "a3698e6d603c5c567d41a5c2111b1b535f7d9399750b55512a44cf995f716794"
+      "sha256": "6fe8968fb8e007be68eea61206cb1b515a7e123fb701c9327d5a106e0dec11bd"
+    },
+    {
+      "path": "scripts/prepare-logo.py",
+      "sha256": "8e35860de48e96aff23c6f534ca11f62e6cada0ae0dc3ee127dbeadd88695fc8"
     },
     {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "8ed4ce3abe3614c6e9497ffa8d2802deefa9850154f44ac9b6f69ed1cc75d312"
+      "sha256": "f4d2a5540695e610af4bead5da92aa87b1cd94c2afacdf1f9f79a940b9ca6a99"
     },
     {
       "path": "mapbuilder/README.md",
-      "sha256": "720142cc7ca7e8e4e04ad7bb37dd16f051f3c1aac64ede60a92943bac932b6c8"
+      "sha256": "02c9a48c797aa0a8542e6a60f552c8a0de674a58168090f6c91e8121059483df"
     },
     {
       "path": "mapbuilder/__init__.py",
@@ -520,7 +556,7 @@
     },
     {
       "path": "mapbuilder/compiler.py",
-      "sha256": "4e07a4cb32b617c491781dd607049de6c9fd898e5e2834800307a83680b28c75"
+      "sha256": "45d5b4d3b25aa13f16f370c6341d00f8f05061746ff0f140b60116b3ac5bb02c"
     },
     {
       "path": "mapbuilder/ferry.py",
@@ -567,10 +603,6 @@
       "sha256": "ded287bfebed4f305ebe7f33ac7c4a80980bbe442fabb6dcf41323b101e75914"
     },
     {
-      "path": "mapbuilder/shell.nix",
-      "sha256": "a8d0fc03bea06fe6315ad9ea5d3a9c330dddea5b8d15cd6f3ffb20c4bea6d918"
-    },
-    {
       "path": "mapbuilder/survey.py",
       "sha256": "0c664d7c5df466d4cfbbb000505b1128dd2b04ee46a4a7f3b8dc1ce1c3ca236e"
     },
@@ -615,16 +647,8 @@
       "sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
     },
     {
-      "path": "nix/sdl12.nix",
-      "sha256": "e970dce8f5ff96bee497466379b13b0250756ec53f008749159b2980c14678e9"
-    },
-    {
       "path": ".github/workflows/ci.yml",
-      "sha256": "8b2facac990099fe3b3fdb74a7e1d52285074bb5f1c769fbf74d3379bb5fcea3"
-    },
-    {
-      "path": "assets/art/frankenforce-logo.png",
-      "sha256": "1484335b4d1a189c271b9553e537313083ca969ada95b7efb84d4fa7c15e1436"
+      "sha256": "87cda0205105ebf7e2c89ce3fc2576ccb2c5c8cb77a87a753c12416550e07adb"
     }
   ]
 }

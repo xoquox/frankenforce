@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 static const char glyph_chars[] =
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .:-/+%[]()?=!_<>";
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .:-/+%[]()?=!_<>,;'\"&*|#\\`{}@$^~";
 static const uint8_t glyphs[][7] = {
     {14, 17, 17, 31, 17, 17, 17}, {30, 17, 17, 30, 17, 17, 30},
     {14, 17, 16, 16, 16, 17, 14}, {30, 17, 17, 17, 17, 17, 30},
@@ -33,7 +33,13 @@ static const uint8_t glyphs[][7] = {
     {8, 4, 2, 2, 2, 4, 8},        {14, 17, 1, 2, 4, 0, 4},
     {0, 0, 31, 0, 31, 0, 0},      {4, 4, 4, 4, 4, 0, 4},
     {0, 0, 0, 0, 0, 0, 31},       {2, 4, 8, 16, 8, 4, 2},
-    {8, 4, 2, 1, 2, 4, 8}};
+    {8, 4, 2, 1, 2, 4, 8},
+    {0,0,0,0,0,4,8}, {0,4,0,0,4,4,8}, {4,4,8,0,0,0,0},
+    {10,10,0,0,0,0,0}, {12,18,20,8,21,18,13}, {0,21,14,31,14,21,0},
+    {4,4,4,4,4,4,4}, {10,31,10,10,31,10,0}, {16,8,8,4,2,2,1},
+    {8,4,0,0,0,0,0}, {2,4,4,8,4,4,2}, {8,4,4,2,4,4,8},
+    {14,17,23,21,23,16,14}, {4,15,20,14,5,30,4}, {4,10,17,0,0,0,0},
+    {0,0,9,22,0,0,0}};
 static uint32_t mix(uint32_t a, uint32_t b, float f) {
   int t = (int)(clampf(f, 0, 1) * 256), s = 256 - t;
   return 0xff000000u |
@@ -1485,14 +1491,9 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   }
   if (tactical)
     tactical_map(v, a, true);
-  text_draw(v, 10, v->h - 22, "(C) OPENSTREETMAP CONTRIBUTORS / ODBL 1.0",
-            0xff82917b, 1);
-  text_draw(v, 10, v->h - 10,
-            "BAYERISCHE VERMESSUNGSVERWALTUNG (DATEN VERAENDERT) / CC BY 4.0",
-            0xff82917b, 1);
   if (help) {
     int x = v->w / 2 - 145, y = v->h / 2 - 68;
-    rect(v, x - 8, y - 8, 306, 185, 0xff1b281d);
+    rect(v, x - 8, y - 8, 306, 145, 0xff1b281d);
     text_draw(v, x, y, game.mission==3?"AUFTRAG: FLUSSUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
     text_draw(v, x, y + 17,
               "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC KNIEN / X LIEGEN: UMSCHALTEN\nLMB "
@@ -1501,10 +1502,6 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
               "VOLLBILD\nM KARTE / F1 HILFE AUS",
               pale, 1);
     text_draw(v, x, y + 115, status, gold, 1);
-    text_draw(v, x, y + 134,
-              "OPENSTREETMAP.ORG/COPYRIGHT\nGEODATEN.BAYERN.DE / CC BY "
-              "4.0\nDETAILS: NOTICE / LICENSING.MD",
-              pale, 1);
   }
   if(map.ferry_building>=0 && a->hp>0) {
     float x=map.ferry_route[0]+(map.ferry_route[2]-map.ferry_route[0])*game.ferry_position;

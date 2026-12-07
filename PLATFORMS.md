@@ -24,14 +24,47 @@ sind für alle Builds Voraussetzung.
 
 ## Linux
 
-Mit Nix:
+Der öffentliche Download verwendet den generischen x86-64-Release-Build.
+Er wird in einem per SHA-256 fixierten manylinux2010-Container mit glibc 2.12
+gebaut. Das Programm verwendet `/lib64/ld-linux-x86-64.so.2` und `$ORIGIN/lib`;
+native SDL 1.2.15 liegt unter `lib/` bei. Erforderliche Systembibliotheken sind
+glibc ab 2.12, libX11 und libasound. Die grafische Sitzung benötigt X11 oder
+XWayland. Es gibt keine GPU-3D-Abhängigkeit. Andere CPU-Architekturen und
+musl-Systeme benötigen eigene Builds.
 
 ```sh
-nix-shell --run 'make'
+python3 scripts/build-linux-release.py
+python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip --sdl-source build/linux-inputs/SDL-1.2.15.tar.gz
+```
+
+Der Buildhelfer benötigt Docker und lädt geprüfte SDL-, zlib- und ALSA-Quellarchive
+explizit auf dem Entwicklungsrechner. Der eigentliche Containerbuild läuft ohne
+Netzwerk. Er bindet nur C-Quellcode und Bibliotheksarchive ein, keine Karten und
+keine Zugangsdaten. `--offline` verlangt bereits vorhandene Archive. Compiler,
+Container und Buildwerkzeuge werden zum Spielen nicht benötigt. Der Pakethelfer
+prüft ELF-Loader, relative Laufzeitpfade und die glibc-Symbolversionen.
+`build/linux/build-info.json` dokumentiert Toolchain und Quellprüfsummen.
+
+Geprüft ist der Release-Build mit glibc 2.12 im Buildcontainer und als entpacktes
+Spielpaket auf Debian 12 mit glibc 2.36 und dessen eigenen X11-/ALSA-Bibliotheken.
+Dort bestehen Selbsttests, SDL-Menü-/LAN-Tests und die isolierten X11-Prüfungen
+für Missionsstart, Fokusverlust, Fortsetzen und drei Vollbild-Wechselpaare ohne
+XRandR-Änderung. Die Container verwenden den aktuellen Kernel des Testrechners.
+
+Ein erfolgreicher Test gegen alte glibc im Container belegt keinen Start auf
+einem tatsächlich alten Kernel. Ein Lauf auf Linux 2.6.32 bleibt gesondert zu
+prüfen. Die Binärdatei verwendet keine optionalen Prozessorerweiterungen oberhalb
+der generischen x86-64-Basis.
+
+Für lokale Quellcode-Builds werden native SDL-1.2-Entwicklungsdateien, zlib,
+ein C99-Compiler und Make benötigt. Ein separat gebautes SDL 1.2.15 ist möglich:
+
+```sh
+python3 scripts/build-sdl12.py
+make SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config"
 ./run.sh --profile low
 ```
 
-`shell.nix` baut den fest gepinnten SDL-1.2.15-Quellstand mit X11-Software-Ausgabe.
 Die SDL-Bibliothek besitzt ALSA-/PulseAudio-Ausgabe; CD-ROM und Joystick sind deaktiviert.
 Der Mixer nutzt ausschließlich SDL-1.2-Audiofunktionen. Der Windows-Build verwendet
 WinMM für optionale MIDI-Ausgabe. Unter Linux wird ALSA-Sequencer-Ausgabe optional
@@ -41,8 +74,7 @@ Classic Mac OS und macOS nutzen die interne Wiedergabe.
 Audio-Mischung und MIDI-Fallback sind mit dem SDL-Dummy-Treiber und einem
 Test-MIDI-Ausgang geprüft; ein echter MIDI-Hardwarelauf ist nicht nachgewiesen.
 
-Ohne Nix: native SDL-1.2-Entwicklungsdateien, zlib, einen C99-Compiler und Make
-installieren. `sdl-config` muss zu dieser Bibliothek gehören:
+`sdl-config` muss zur verwendeten SDL-1.2-Bibliothek gehören:
 
 ```sh
 make SDL_CONFIG=/pfad/zu/sdl-config
@@ -115,7 +147,7 @@ Spiel-, Menü- und UDP-Protokolltests geprüft; das testet nicht Open Transport 
 
 ```sh
 # Lokale importierte Karte erforderlich:
-nix-shell --run 'make test'
+make test
 
 # Mit gebauter Windows-EXE, Wine und eigenem Test-Winepräfix:
 WINEPREFIX=/pfad/zum/testpraefix python3 tests/wine_interop.py

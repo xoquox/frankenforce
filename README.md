@@ -2,8 +2,6 @@
 
 ![Frankenforce](assets/art/frankenforce-logo.png)
 
-<!-- TODO: Das ausgewaehlte Logo bei der naechsten groesseren Aenderungsrunde ins Spiel integrieren. -->
-
 Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
@@ -36,9 +34,9 @@ make
 ./run.sh --profile low
 ```
 
-Auf NixOS kann die Entwicklungsumgebung ausdrücklich mit `nix-shell --run make` verwendet werden. Auch ein selbst gebautes Programm benötigt die bereits vorbereitete `data/sector-01.dcm.gz`; der normale Build erzeugt oder lädt keine Geodaten.
+Auch ein selbst gebautes Programm benötigt die bereits vorbereitete `data/sector-01.dcm.gz`; der normale Build erzeugt oder lädt keine Geodaten.
 
-Python, numpy, rasterio, pyproj und Nix werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze. SDL 1.2 steht unter LGPL-2.1-or-later; die Bibliotheksrechte sind in [THIRD_PARTY.md](THIRD_PARTY.md) beschrieben.
+Python, numpy, rasterio und pyproj werden vom fertigen Spiel nicht benötigt. Python-Geopakete dienen ausschließlich dem Kartenimport auf einem Entwicklungsrechner. Der normale Build benötigt weder OpenMP noch LTO noch spezielle Prozessor-Instruktionssätze. SDL 1.2 steht unter LGPL-2.1-or-later; die Bibliotheksrechte sind in [THIRD_PARTY.md](THIRD_PARTY.md) beschrieben.
 
 ## Hauptmenü und Einsatzstart
 
@@ -267,7 +265,7 @@ Ein kleiner Linux-Build mit passenden Zielsystem-Bibliotheken:
 make legacy SDL_CONFIG=/pfad/zur/nativen/sdl-config
 ```
 
-`make legacy` verwendet `-Os -std=c99 -fomit-frame-pointer`. Compiler, C-Laufzeit und Bibliotheken müssen zum jeweiligen Zielsystem passen. Ein aktueller Nix-/glibc-Build und die Bindung an einen CPU-Kern emulieren keinen alten Rechner.
+`make legacy` verwendet `-Os -std=c99 -fomit-frame-pointer`. Compiler, C-Laufzeit und Bibliotheken müssen zum jeweiligen Zielsystem passen. Ein Build mit aktueller glibc und die Bindung an einen CPU-Kern emulieren keinen alten Rechner.
 
 Strahlprüfungen verwenden den Gebäudeindex und testen jedes Gebäude höchstens einmal pro Strahl. Stammkollision und Sichtdeckung verwenden den vorhandenen 32-m-Waldindex. Entfernte Waldkronen besitzen kompakte Gruppenbilder; die Nähe und das Zielfernrohr zeigen Einzelbäume. Ein optionaler Gebäudekandidaten-Cache ist standardmäßig ausgeschaltet. Er ist mit `FRANKENFORCE_BUILDING_CACHE=1` für Entwicklungsmessungen aktivierbar. Der Vergleich in [data/forest-benchmark.json](data/forest-benchmark.json) verwendet identische feste Ansichten und eingefrorene Simulation, drei wechselnde Durchläufe pro Einstellung und einen CPU-Kern. Die Messungen erlauben keine verlässliche allgemeine Beschleunigungszusage; 48 Ansichten prüfen pixelgleiche Ausgabe beider Einstellungen.
 
@@ -275,11 +273,11 @@ Strahlprüfungen verwenden den Gebäudeindex und testen jedes Gebäude höchsten
 
 ```sh
 # Vollständige Spieltests benötigen die zuvor lokal importierte Karte.
-nix-shell --run 'make test'
-nix-shell --run 'python3 tools/benchmark.py --resolution 1280x720'
-nix-shell --run 'python3 tools/benchmark.py --profile low --resolution 640x480'
+make test
+python3 tools/benchmark.py --resolution 1280x720
+python3 tools/benchmark.py --profile low --resolution 640x480
 # Optionalen Cache mit eingefrorener Szene vergleichen, an einen Kern binden:
-nix-shell --run 'make benchmark-renderer'
+make benchmark-renderer
 taskset -c 0 ./build/renderer-benchmark
 ```
 
@@ -309,24 +307,27 @@ Der eigenständige [Mapbuilder](mapbuilder/README.md) liegt außerhalb des C-Spi
 
 ```sh
 # Datenbeschaffung auf dem Entwicklungsrechner:
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder fetch'
+python3 -m mapbuilder fetch
 # Offline-Aufbereitung vor dem C-Build:
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder build'
+python3 -m mapbuilder build
 # Eigene Sprite-Grafiken offline vorbereiten (nur bei Grafikänderungen):
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder.visuals'
+python3 -m mapbuilder.visuals
 # Das Spiel selbst bauen:
-nix-shell --run make
+make
 # Lokales Spielpaket mit fertiger Karte erstellen:
-python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip
+python3 scripts/build-linux-release.py
+python3 scripts/package-game.py --platform linux --output build/releases/frankenforce-linux.zip --sdl-source build/linux-inputs/SDL-1.2.15.tar.gz
 ```
 
-Der Mapbuilder schreibt `data/sector-01.dcm.gz` (DCMAP015) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Entwicklungspakete benötigen zum Binary passende Laufzeitbibliotheken und sind kein universeller Alt-Linux-Build.
+Der Mapbuilder schreibt `data/sector-01.dcm.gz` (DCMAP015) und `data/sources.json` mit Quellen und Prüfsummen. `build` benötigt vorhandene Rohdaten und greift nicht aufs Netzwerk zu. Das Spielpaket enthält Programm, fertige Karte, vorbereitete Sprite-Grafiken, Quellenvermerke und Lizenztexte; Mapbuilder, Rohdaten, Python und Geobibliotheken werden nicht hineinkopiert. Windows-Pakete enthalten SDL.dll und das zugehörige SDL-Quellarchiv über `--sdl-source`; sie werden mit `--platform windows` erzeugt. Linux-Release-Pakete verwenden einen generischen x86-64-Build auf glibc-2.12-Basis, den normalen ELF-Loader und einen relativen Bibliothekspfad. Native SDL 1.2 wird mitgeliefert; X11/XWayland, libX11 und libasound gehören zum Zielsystem. Der Pakethelfer weist unpassende Interpreter, absolute Bibliothekspfade und neuere glibc-Anforderungen zurück. Ein Containerlauf prüft keinen historischen Kernel.
 
 Die lokal vorbereitete Karte enthält rund 1.900 amtliche Gebäude sowie ergänzende OSM-Gebäude und etwa 79.700 angenäherte Landschaftsbäume sowie 580 Gartenbüsche und 110 kleinere Gartenbäume. LoD2 und DOP20 stammen von der Bayerischen Vermessungsverwaltung, CC BY 4.0. Die unabhängige Implementierung des Mapbuilders übernimmt keinen Code oder Grafikassets aus anderen Spielen. Hinweise zur Datenquelle stehen in der [Mapbuilder-Dokumentation](mapbuilder/README.md).
 
 Spielcode, eigene prozedurale Grafikroutinen und Fahrzeugzeichnungen: **MIT**, siehe [LICENSE](LICENSE). Geodaten sind davon ausgenommen. Die Lizenzzuordnung, vollständigen Lizenztexte, Quellenvermerke, Änderungen und die Veröffentlichungsgrenze stehen in [LICENSING.md](LICENSING.md), [NOTICE](NOTICE) und [data/README.md](data/README.md).
 
-Das öffentliche Quellcode-Repository enthält Quellcode, Importwerkzeuge und Lizenzhinweise. Die zusammengeführte DCMAP-Karte und Kartenbilder sind lokale Importergebnisse und nicht Teil des Quellcode-Pakets. Der Import kombiniert OSM- und DGM-Inhalte und passt Gebäudesockel anhand beider Quellen an. Eine pauschale MIT- oder ODbL-Lizenzierung des gesamten Ergebnisses wird nicht behauptet. Die konkrete Lizenzprüfung in [LICENSING.md](LICENSING.md) dokumentiert den gemischten Gebäudebestand, die fehlende abschließende Einordnung und den vorgeschlagenen Veröffentlichungsweg über unabhängig aufbereitete Datenbestände.
+Die vorbereitete Kartendatenbank wird unter ODbL 1.0 angeboten. Die bayerischen Geodateninhalte behalten ihre CC-BY-4.0-Lizenz und Quellenvermerke. Das vollständige maschinenlesbare Datenangebot ist die im Spielpaket enthaltene `data/sector-01.dcm.gz`, zusammen mit `data/sources.json`, `data/MAP-LICENSE.txt` und der [Formatbeschreibung](data/FORMAT.md). Die Quellcode-Veröffentlichung enthält keine geografischen Rohdaten; Spielpakete und Kartenpakete werden als Release-Dateien bereitgestellt.
+
+Im Haupt- und Einsatzmenü öffnet **Lizenz** die Quellenangaben und vollständigen Lizenztexte. Dokumente werden mit Links/Rechts gewechselt, mit Bild auf/ab oder den Schaltflächen geblättert. Die Hinweise im Menü begleiten die Karte; im HUD stehen keine dauerhaften Quellenzeilen.
 
 ## Quellcode-Veröffentlichung
 

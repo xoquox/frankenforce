@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import zipfile
+from linux_binary import inspect as inspect_linux
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -23,11 +24,23 @@ def package(platform, output, sdl_source=None):
             raise ValueError('Unexpected SDL source archive checksum')
         files=[(binary,'frankenforce.exe'),(ROOT/'run.bat','run.bat'),(ROOT/'build/windows/SDL.dll','SDL.dll'),(sdl_source,'LICENSES/SDL-1.2.15.tar.gz')]
     else:
-        files=[(ROOT/'frankenforce','frankenforce'),(ROOT/'run.sh','run.sh')]
-    files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
+        binary=ROOT/'build/linux/frankenforce'
+        library=ROOT/'build/linux/lib/libSDL-1.2.so.0'
+        binary_info=inspect_linux(binary)
+        library_info=inspect_linux(library,library=True)
+        if not sdl_source or not sdl_source.is_file():
+            raise ValueError('Linux package requires --sdl-source for bundled native SDL 1.2')
+        if hashlib.sha256(sdl_source.read_bytes()).hexdigest()!='d6d316a793e5e348155f0dd93b979798933fb98aa1edebcc108829d6474aad00':
+            raise ValueError('Unexpected SDL source archive checksum')
+        files=[(binary,'frankenforce'),(ROOT/'run.sh','run.sh'),
+               (library,'lib/libSDL-1.2.so.0'),(sdl_source,'LICENSES/SDL-1.2.15.tar.gz'),
+               (ROOT/'build/linux/SDL-x11.patch','LICENSES/SDL-x11.patch'),
+               (ROOT/'build/linux/build-info.json','build-info.json')]
+    files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/logo.ffz','assets/logo.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
     files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md','.json')]
     files += [(mapfile,'data/sector-01.dcm.gz'),(ROOT/'data/sources.json','data/sources.json'),
-              (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md')]
+              (ROOT/'LICENSE','LICENSE'),(ROOT/'NOTICE','NOTICE'),(ROOT/'LICENSING.md','LICENSING.md'),(ROOT/'THIRD_PARTY.md','THIRD_PARTY.md'),
+              (ROOT/'data/MAP-LICENSE.txt','data/MAP-LICENSE.txt'),(ROOT/'data/FORMAT.md','data/FORMAT.md')]
     files += [(p,'LICENSES/'+p.name) for p in (ROOT/'LICENSES').glob('*.txt')]
     if output.exists():raise ValueError('Package already exists; choose a fresh output name')
     output.parent.mkdir(parents=True,exist_ok=True)
@@ -43,10 +56,13 @@ def package(platform, output, sdl_source=None):
             '1-4: Primaerwaffe, Seitenwaffe, Wurfmittel, Messer; Mausrad: Wechsel/Zoom.\n'
             'R: Nachladen aus begrenzter Reserve. Ausruestung bestimmt Munitionsvorrat.\n'
             'Einzelspieler und LAN im Hauptmenue.\n'
-            'Linux-Pakete benoetigen zur Binaerdatei passende Laufzeitbibliotheken.\n'
+            'Linux: x86-64, glibc ab 2.12, X11/XWayland, libX11 und libasound.\n'
+            'SDL 1.2 liegt unter lib/ bei. Kein Compiler zum Spielen erforderlich.\n'
             'Dieser Entwicklungsbuild ist kein Nachweis fuer einen Lauf auf alten Systemen.\n',encoding='utf-8')
         manifest={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file()}
-        (root/'package.json').write_text(json.dumps({'project':'Frankenforce','platform':platform,'map_sha256':info['map_sha256'],'files':manifest},indent=2)+'\n')
+        metadata={'project':'Frankenforce','platform':platform,'map_sha256':info['map_sha256'],'files':manifest}
+        if platform=='linux':metadata['elf']={'application':binary_info,'SDL':library_info}
+        (root/'package.json').write_text(json.dumps(metadata,indent=2)+'\n')
         staging=output.with_name(output.name+'.tmp')
         if staging.exists():raise ValueError('Staging archive already exists')
         try:

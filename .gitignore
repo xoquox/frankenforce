@@ -20,3 +20,9 @@ __pycache__/
 
 /build/
 /frankenforce.exe
+
+/local_only/
+/frankenforce-private/
+/website/
+/scripts/prepare-website.py
+/tests/website.py

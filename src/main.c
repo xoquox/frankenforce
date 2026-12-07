@@ -1056,6 +1056,20 @@ static bool ui_script(App *a, UiTest *t) {
     post_key(SDLK_DOWN);
     post_key(SDLK_RETURN);
     break;
+  case 13:
+    if(u->page!=UI_LICENSE)return false;
+    post_key(SDLK_PAGEDOWN);
+    post_key(SDLK_RIGHT);
+    break;
+  case 14:
+    if(u->page!=UI_LICENSE || u->license_document!=1)return false;
+    post_key(SDLK_ESCAPE);
+    break;
+  case 15:
+    if(u->page!=UI_MAIN)return false;
+    for(int i=0;i<4;i++)post_key(SDLK_DOWN);
+    post_key(SDLK_RETURN);
+    break;
   default:
     return true;
   }
@@ -1444,7 +1458,7 @@ int main(int argc, char **argv) {
     SDL_Delay(!app.active ? 33 : headless ? 2 : 1);
   }
   if (ui_test) {
-    if (test.stage < 13) {
+    if (test.stage < 16) {
       fprintf(stderr, "UI TEST INCOMPLETE stage=%d\n", test.stage);
       exit_code = 1;
     } else

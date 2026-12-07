@@ -12,11 +12,11 @@ Quellcode-Export ausgeschlossen:
 Einmalig auf dem Importrechner:
 
 ```sh
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder fetch'
-nix-shell mapbuilder/shell.nix --run 'python3 -m mapbuilder build'
+python3 -m mapbuilder fetch
+python3 -m mapbuilder build
 ```
 
-Ohne Nix: Python 3 mit numpy, rasterio und pyproj installieren, dann
+Python 3 mit numpy, rasterio und pyproj installieren, dann
 `python3 -m mapbuilder fetch` und `python3 -m mapbuilder build` ausführen. Rohdaten werden direkt von den
 angegebenen Datenanbietern geladen; vorhandene Cache-Dateien werden wiederbenutzt.
 Der Import benötigt mehr Ressourcen als das fertige C-Spiel. Nach dem Import
@@ -32,8 +32,9 @@ Geobasisdaten: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de
 https://creativecommons.org/licenses/by/4.0/
 
 [NOTICE](../NOTICE) beschreibt die Änderungen. [LICENSING.md](../LICENSING.md)
-erläutert, weshalb die verknüpfte Karte nicht Teil der öffentlichen
-Quellcode-Veröffentlichung ist. Messberichte sind eigene Dokumentation; sie
+erläutert die Lizenzzuordnung und das vollständige maschinenlesbare
+Datenangebot unter ODbL. [MAP-LICENSE.txt](MAP-LICENSE.txt) enthält den
+Kartenlizenzvermerk und [FORMAT.md](FORMAT.md) beschreibt das Laufzeitformat. Messberichte sind eigene Dokumentation; sie
 enthalten keine vollständigen geografischen Eingabedatensätze.
 
 Spielpakete enthalten die fertig kompilierte Karte. Das Spiel, seine Startskripte

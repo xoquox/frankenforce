@@ -15,9 +15,11 @@ static CorpseFace *bodies[8];
 static unsigned body_count[8];
 static size_t memory;
 static bool ready;
+static Visual logo;
 static unsigned little16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
 static uint32_t little32(const unsigned char *p){return p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static void release(void) {
+  free(logo.pixels);logo=(Visual){0};
   for(unsigned i=0;i<VISUAL_COUNT;i++){free(images[i].pixels);free(images[i].indices);images[i]=(Visual){0};}
   for(unsigned i=0;i<8;i++){free(bodies[i]);bodies[i]=NULL;body_count[i]=0;}
   memory=0;ready=false;
@@ -71,8 +73,24 @@ bool visuals_load(void) {
   int error;gzerror(f,&error);if(error!=Z_OK && error!=Z_STREAM_END)ok=false;
   if(gzclose(f)!=Z_OK)ok=false;
   if(!ok){release();fprintf(stderr,"Invalid prepared graphics\n");return false;}
+  ff_native_path(path,sizeof path,"assets/logo.ffz");
+  f=gzopen(path,"rb");
+  if(f) {
+    unsigned char h[12];
+    if(gzread(f,h,12)==12 && !memcmp(h,"FFLOGO01",8) && little16(h+8)==370 && little16(h+10)==65) {
+      size_t bytes=370*65*4;
+      logo.pixels=malloc(bytes);
+      if(logo.pixels && gzread(f,logo.pixels,(unsigned)bytes)==(int)bytes && gzgetc(f)==-1) {
+        logo.w=370;logo.h=65;
+        for(unsigned i=0;i<370*65;i++)logo.pixels[i]=little32((unsigned char *)logo.pixels+i*4);
+        memory+=bytes;
+      } else {free(logo.pixels);logo=(Visual){0};}
+    }
+    gzclose(f);
+  }
   memory+=sizeof palette;ready=true;atexit(release);return true;
 }
+const Visual *visual_logo(void){return &logo;}
 size_t visuals_bytes(void){return memory;}
 const uint32_t *visual_colors(int face){return palette[face<0?0:1+(unsigned)face%FACE_COUNT];}
 const Visual *visual_weapon(unsigned weapon){return &images[weapon%WEAPON_COUNT];}

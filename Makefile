@@ -26,8 +26,8 @@ LDLIBS += $(shell pkg-config --libs alsa)
 endif
 endif
 endif
-SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
-HEADERS = src/game.h src/menu.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
+SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/licenses.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
+HEADERS = src/game.h src/menu.h src/licenses.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
 .PHONY: all clean test test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)

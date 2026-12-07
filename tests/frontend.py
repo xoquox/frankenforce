@@ -13,7 +13,7 @@ def run():
             return p.stdout
         output=execute(['--ui-test','--profile','balanced','--resolution','960x540','--report',str(folder/'single.json')])
         assert 'UI TEST PASS' in output,output
-        r=json.loads((folder/'single.json').read_text());assert r['ui_test_stage']==13 and not r['session_active'],r
+        r=json.loads((folder/'single.json').read_text());assert r['ui_test_stage']==16 and not r['session_active'],r
         assert 'width=1280' in config.read_text()
         config.write_text(config.read_text().replace('face=0','face=15'))
         execute(['--menu','--frames','2','--report',str(folder/'reload.json')])

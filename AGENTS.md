@@ -22,7 +22,7 @@ Engineering target: one old CPU core, at most 1 GiB total system RAM, and a pote
 Linux 2.6.32-era native build. Target Windows 2000 and Classic Mac OS 9 on
 PowerPC as well. Preserve C99, zlib and the native SDL 1.2 API. Keep OS-specific
 networking, paths and clocks inside the platform modules. No required OpenMP, C11, recent SDL APIs or architecture-specific CPU flags.
-The current Nix/glibc executable is not proof of Linux 2.6 binary compatibility.
+A build using current system libraries is not proof of Linux 2.6 binary compatibility.
 
 Measure optimizations at identical resolution, view and affinity on one CPU core.
 Report maximum resident memory separately from allocated map memory. Preserve fine

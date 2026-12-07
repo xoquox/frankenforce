@@ -41,3 +41,28 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686 binutils-mingw-w64-i686 make python3
       - name: Build PE32 application and check imports
         run: python3 scripts/build-windows.py
+  linux-release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build generic x86-64 Linux artifacts
+        run: python3 scripts/build-linux-release.py
+      - name: Check relocatable ELF and old glibc symbol baseline
+        run: |
+          python3 -c 'from scripts.linux_binary import inspect; print(inspect("build/linux/frankenforce")); print(inspect("build/linux/lib/libSDL-1.2.so.0", library=True))'
+      - name: Install runtime and isolated desktop test tools
+        run: sudo apt-get update && sudo apt-get install -y libx11-6 libxext6 libxrandr2 libxrender1 libasound2-dev xvfb xauth openbox xdotool x11-xserver-utils x11-utils
+      - name: Check real X11 menu, focus, resume and desktop fullscreen
+        run: python3 tests/x11_focus.py --binary build/linux/frankenforce
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frankenforce-linux-x86_64-runtime
+          path: |
+            build/linux/frankenforce
+            build/linux/lib/
+            build/linux/build-info.json
+            build/linux/SDL-x11.patch
+            build/linux-inputs/SDL-1.2.15.tar.gz
+            LICENSE
+            LICENSES/LGPL-2.1.txt
+            THIRD_PARTY.md
