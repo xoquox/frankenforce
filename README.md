@@ -1,6 +1,10 @@
 # Frankenforce
 
-Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte mit neutralen Gebietsbezeichnungen.
+![Frankenforce](assets/art/frankenforce-logo.png)
+
+<!-- TODO: Das ausgewaehlte Logo bei der naechsten groesseren Aenderungsrunde ins Spiel integrieren. -->
+
+Frankenforce ist ein taktisches First-Person-Spiel in C mit SDL 1.2. Landschaft, Gebäude, Vegetation und Figuren werden vollständig auf der CPU gerendert. Das Spiel bietet Singleplayer und Multiplayer im lokalen Netzwerk auf einer aus realen Geodaten erzeugten Karte.
 
 [GitHub-Projekt](https://github.com/xoquox/frankenforce) · [MIT-Lizenz für den Code](LICENSE) · [Datenlizenzen und Veröffentlichung](LICENSING.md)
 

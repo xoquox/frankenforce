@@ -20,7 +20,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "537b304540f073d42d49a0b5844bdf162ea89988e337c52a8c687197ef5aa395"
+      "sha256": "8e1dabd2f979dfddc1004f0448a2d7128f0ca995605360a7164413066a7f0697"
     },
     {
       "path": "AGENTS.md",
@@ -621,6 +621,10 @@
     {
       "path": ".github/workflows/ci.yml",
       "sha256": "8b2facac990099fe3b3fdb74a7e1d52285074bb5f1c769fbf74d3379bb5fcea3"
+    },
+    {
+      "path": "assets/art/frankenforce-logo.png",
+      "sha256": "1484335b4d1a189c271b9553e537313083ca969ada95b7efb84d4fa7c15e1436"
     }
   ]
 }
