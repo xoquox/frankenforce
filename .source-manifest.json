@@ -496,7 +496,7 @@
     },
     {
       "path": "tests/x11_focus.py",
-      "sha256": "fe0ee2e3606c53c150f7214c11793a0030ccd55168c2e47be0f42b3b83c2ce98"
+      "sha256": "67d61fdf341d592e48011de5deae216160ec43bbdf6252a5fa1bef146122a6b8"
     },
     {
       "path": "scripts/build-linux-release.py",

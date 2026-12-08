@@ -57,10 +57,10 @@ def run(binary):
                 def xdo(*args):
                     return subprocess.run(['xdotool', *map(str, args)], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=5)
 
-                def window(process):
+                def window(process, logfile):
                     deadline = time.monotonic() + 5
                     while time.monotonic() < deadline:
-                        assert process.poll() is None, 'Game stopped before showing a window'
+                        assert process.poll() is None, ('Game stopped before showing a window', process.returncode, logfile.read_text())
                         result = xdo('search', '--onlyvisible', '--name', '^Frankenforce$')
                         if result.returncode == 0:
                             wid = result.stdout.splitlines()[0]
@@ -75,7 +75,7 @@ def run(binary):
                         args = ['--menu'] if case == 'menus' else ['--quickstart']
                         process = subprocess.Popen([str(binary), *args, '--map', str(terrain), '--profile', 'low', '--seconds', '3', '--report', str(report)], cwd=ROOT, env=env, stdout=output, stderr=subprocess.STDOUT)
                         try:
-                            wid = window(process)
+                            wid = window(process, folder / (case + '.log'))
                             if case == 'fullscreen':
                                 def query(*args):
                                     return subprocess.check_output(args,env=env,text=True,timeout=5)
