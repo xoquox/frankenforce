@@ -31,9 +31,12 @@ Geodaten stehen getrennt unter den in [LICENSING.md](LICENSING.md) und
 
 Windows-Spielpakete enthalten SDL.dll und das unveränderte offizielle
 SDL-1.2.15-Quellarchiv. Linux-Spielpakete enthalten die native SDL-1.2-Bibliothek
-unter `lib/`, dasselbe Originalarchiv und `LICENSES/SDL-x11.patch`. Dieser Patch
-passt ausschließlich den const-Parameter von `_XData32` an die Xlib-Deklaration
-an. Auf das entpackte Original ist er mit `patch -p1 < SDL-x11.patch` anwendbar;
+unter `lib/`, dasselbe Originalarchiv und `LICENSES/SDL-compat.patch`. Der Patch
+passt den const-Parameter von `_XData32` an die Xlib-Deklaration an und übergibt
+beim dynamischen Laden die tatsächliche Restgröße des Symbolnamenpuffers.
+Damit löst die Unterstrich-Suche auf aktuellen glibc-Versionen keinen
+Puffergrößen-Abbruch aus. Auf das entpackte Original ist er mit
+`patch -p1 < SDL-compat.patch` anwendbar;
 der vollständige Buildablauf steht in `scripts/build-linux-release.py`.
 Die dynamische SDL-Bibliothek kann ausgetauscht werden. Linux verwendet die
 systemeigenen X11-/ALSA-Bibliotheken; diese werden nicht mitkopiert. ALSA 1.0.29

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import tarfile
 import urllib.request
+from sdl12_patches import apply as patch_sdl
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA256 = 'd6d316a793e5e348155f0dd93b979798933fb98aa1edebcc108829d6474aad00'
@@ -27,10 +28,7 @@ def build(prefix, dummy, jobs):
     if not source.exists():
         with tarfile.open(archive) as tar:
             tar.extractall(deps, filter='data')
-    header = source / 'src/video/x11/SDL_x11sym.h'
-    text = header.read_text()
-    header.write_text(text.replace('register long *data,unsigned len',
-                                  'register _Xconst long *data,unsigned len'))
+    patch_sdl(source, deps / 'SDL-compat.patch')
     flags = ['--prefix=' + str(prefix.resolve()), '--enable-audio',
              '--disable-cdrom', '--disable-joystick', '--disable-video-opengl',
              '--disable-video-dga', '--disable-video-fbcon']

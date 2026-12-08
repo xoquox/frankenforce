@@ -32,8 +32,7 @@ make -j2
 cd /tmp/ff-build
 tar xf /input/SDL-1.2.15.tar.gz
 cd SDL-1.2.15
-sed -i '/_XData32/s/register long/register _Xconst long/' src/video/x11/SDL_x11sym.h
-diff -u --label a/src/video/x11/SDL_x11sym.h --label b/src/video/x11/SDL_x11sym.h /input/SDL_x11sym.h.original src/video/x11/SDL_x11sym.h > /out/SDL-x11.patch || test "$?" -eq 1
+/opt/python/cp310-cp310/bin/python3 /input/sdl12_patches.py . /out/SDL-compat.patch
 CPPFLAGS=-I/tmp/ff-deps/include LDFLAGS=-L/tmp/ff-deps/lib CFLAGS='-O2 -march=x86-64 -mtune=generic' ./configure --prefix=/tmp/ff-sdl --enable-shared --disable-static --enable-audio --enable-alsa --enable-alsa-shared --disable-pulseaudio --disable-esd --disable-arts --disable-cdrom --disable-joystick --disable-video-opengl --disable-video-dga --disable-video-fbcon --disable-video-directfb --disable-video-svga --disable-video-aalib --enable-video-x11 --enable-x11-shared
 make -j2
 make install
@@ -56,10 +55,7 @@ def build(offline):
             if hashlib.sha256(data).hexdigest()!=digest:raise ValueError('Checksum mismatch: '+name)
             path.write_bytes(data)
         if hashlib.sha256(path.read_bytes()).hexdigest()!=digest:raise ValueError('Checksum mismatch: '+name)
-    import tarfile
-    with tarfile.open(inputs/'SDL-1.2.15.tar.gz') as archive:
-        f=archive.extractfile('SDL-1.2.15/src/video/x11/SDL_x11sym.h')
-        (inputs/'SDL_x11sym.h.original').write_bytes(f.read())
+    shutil.copy2(ROOT/'scripts/sdl12_patches.py',inputs/'sdl12_patches.py')
     source=inputs/'src';source.mkdir(exist_ok=True)
     for path in (ROOT/'src').iterdir():
         if path.suffix in ('.c','.h'):shutil.copy2(path,source/path.name)

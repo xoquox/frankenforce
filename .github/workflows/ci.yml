@@ -61,7 +61,7 @@ jobs:
             build/linux/frankenforce
             build/linux/lib/
             build/linux/build-info.json
-            build/linux/SDL-x11.patch
+            build/linux/SDL-compat.patch
             build/linux-inputs/SDL-1.2.15.tar.gz
             LICENSE
             LICENSES/LGPL-2.1.txt

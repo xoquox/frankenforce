@@ -16,7 +16,7 @@
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "49595975b238496f8f354d14e040051b8a360f2e458fd8f305e20988b0836487"
+      "sha256": "9ca0699a3435cd5a643bd7bdaf8faeea0a8b12cbdd8e43a9a0f1cb9044d2dd1f"
     },
     {
       "path": "README.md",
@@ -500,11 +500,11 @@
     },
     {
       "path": "scripts/build-linux-release.py",
-      "sha256": "a944d83884b85c021afec5c15896d4114fd9f0d83e574c5d451bfc1b7bdf8807"
+      "sha256": "efd87a2d043bb954d2d20f50a1a822c9fca071639c6945501a0473f6e7ed6f25"
     },
     {
       "path": "scripts/build-sdl12.py",
-      "sha256": "0a51ca0c3fb72ea015ff725b3f46a49ebb0802f764be6b1f19b43bcf81066bab"
+      "sha256": "42f61c8bd1de44e53193f2d6bc57e4c15c2b77a7b902ec101c822127bf20907b"
     },
     {
       "path": "scripts/build-windows.py",
@@ -516,7 +516,7 @@
     },
     {
       "path": "scripts/package-game.py",
-      "sha256": "6fe8968fb8e007be68eea61206cb1b515a7e123fb701c9327d5a106e0dec11bd"
+      "sha256": "9f90cb17df9af4ced5229e397e36c0a7089956126d4c27bb72e464c323a6854a"
     },
     {
       "path": "scripts/prepare-logo.py",
@@ -525,6 +525,10 @@
     {
       "path": "scripts/prepare-source-release.py",
       "sha256": "f4d2a5540695e610af4bead5da92aa87b1cd94c2afacdf1f9f79a940b9ca6a99"
+    },
+    {
+      "path": "scripts/sdl12_patches.py",
+      "sha256": "10a0301f30ecbeb39d5bb04a913ebfb84f1f585b709ce497d42cf8ec72d252d0"
     },
     {
       "path": "mapbuilder/README.md",
@@ -648,7 +652,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "87cda0205105ebf7e2c89ce3fc2576ccb2c5c8cb77a87a753c12416550e07adb"
+      "sha256": "b8656f3c2060eb525d4daae1e2486d2041c71525eb9240cbf8ad054c084a1369"
     }
   ]
 }

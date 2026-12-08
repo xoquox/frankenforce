@@ -34,7 +34,7 @@ def package(platform, output, sdl_source=None):
             raise ValueError('Unexpected SDL source archive checksum')
         files=[(binary,'frankenforce'),(ROOT/'run.sh','run.sh'),
                (library,'lib/libSDL-1.2.so.0'),(sdl_source,'LICENSES/SDL-1.2.15.tar.gz'),
-               (ROOT/'build/linux/SDL-x11.patch','LICENSES/SDL-x11.patch'),
+               (ROOT/'build/linux/SDL-compat.patch','LICENSES/SDL-compat.patch'),
                (ROOT/'build/linux/build-info.json','build-info.json')]
     files += [(ROOT/'assets/visuals.ffz','assets/visuals.ffz'),(ROOT/'assets/logo.ffz','assets/logo.ffz'),(ROOT/'assets/art/PROMPTS.md','assets/art/PROMPTS.md')]
     files += [(p,'assets/audio/'+p.name) for p in (ROOT/'assets/audio').iterdir() if p.suffix in ('.wav','.mid','.md','.json')]
