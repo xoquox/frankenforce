@@ -20,7 +20,7 @@ def run():
                 while 'SERVER READY' not in (temp/'server.log').read_text():
                     assert server.poll() is None,(temp/'server.log').read_text()
                     assert time.monotonic()<deadline;time.sleep(.03)
-                crc=int(re.search(r'Karte ([0-9a-f]{8})',(temp/'server.log').read_text())[1],16)
+                crc=int(re.search(r'Netzkarte ([0-9a-f]{8})',(temp/'server.log').read_text())[1],16)
                 with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as client:
                     client.settimeout(3);client.connect(('127.0.0.1',port));client.send(header(1,255,1,123,crc));reply=receive(client,3);pid=reply[6];offset=24+pid*44;initial_z=struct.unpack_from('!i',reply,offset+4)[0];seq=2
                     deadline=time.monotonic()+7.2;seen_stance=False;moving=False;arrived=False

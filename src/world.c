@@ -4,29 +4,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <zlib.h>
-const Mission missions[MISSION_COUNT] = {
-    {"FUNKSTILLE",
-     "Drei Funkstellen sichern und das Netz wiederherstellen.",
-     "SEKTOR 01 / ORTSRAND",
-     0,
-     0,
-     {{0, -95}, {220, -245}, {-190, -390}}},
-    {"DORFPATROUILLE",
-     "Drei Kontrollpunkte im Ort erreichen und bestaetigen.",
-     "SEKTOR 01 / ORTSKERN",
-     0,
-     0,
-     {{-85, 55}, {125, 100}, {80, -160}}},
-    {"HOEHENLINIE",
-     "Drei Beobachtungsposten in den noerdlichen Huegeln sichern.",
-     "SEKTOR 01 / NORDHOEHEN",
-     0,
-     -320,
-     {{-90, -100}, {160, -235}, {-220, -420}}},
-    {"FLUSSUFER",
-     "Vom suedlichen Dorf die Vorposten umgehen oder bekaempfen. Die Seilfaehre sichern und ans andere Ufer uebersetzen.",
-     "SUEDDORF / VORPOSTEN / NORDUFER",
-     -680, 1720, {{-400,-780},{-650,-1100},{-630,-1180}}}};
 const Weapon weapons[WEAPON_COUNT] = {
  {"STURMGEWEHR","30 Schuss / 5 Reservemagazine",30,.16f,40,650,1.8f,850,140,5},
  {"PRAEZISIONSGEWEHR","Zielfernrohr 2-12X / 3 Reservemagazine",10,.60f,85,1100,2.4f,780,190,3},
@@ -251,6 +228,7 @@ static bool build_indices(void) {
   return true;
 }
 bool map_load(const char *path) {
+  if(strlen(path)>=sizeof map.path)return false;
   char native[1024];
   ff_native_path(native, sizeof native, path);
   gzFile f = gzopen(native, "rb");
@@ -445,11 +423,17 @@ bool map_load(const char *path) {
     map_free();
     return false;
   }
+  snprintf(map.path,sizeof map.path,"%s",path);
   printf("Karte: %dx%d, %u Objekte, %u Baeume, Karte %08x, Speicher %.2f "
          "MiB\n",
          map.n, map.n, map.building_count, map.tree_count, map.hash,
          map.memory_bytes / 1048576.0);
   return true;
+}
+bool map_replace(const char *path){
+  Map previous=map;memset(&map,0,sizeof map);
+  if(!map_load(path)){map_free();map=previous;return false;}
+  Map replacement=map;map=previous;map_free();map=replacement;return true;
 }
 void map_free(void) {
   free(map.ground);
@@ -732,26 +716,15 @@ void actor_spawn(int id) {
     a->x = game.spawn_x + (id % 4) * 3;
     a->z = game.spawn_z + (id / 4) * 3;
   } else {
-    int b = id - PLAYERS, k = b / 3;
-    if(game.mission==3) {
-      static const float posts[3][2]={{1370,3450},{1150,3210},{965,2960}};
-      if(b<6){a->x=posts[b/2][0]+(b%2?7:-7);a->z=posts[b/2][1]+(b%2?5:-5);}
-      else {
-        int side=b>=12?1:0;float x=map.ferry_route[side*2],z=map.ferry_route[side*2+1];
-        float vx=map.ferry_route[2]-map.ferry_route[0],vz=map.ferry_route[3]-map.ferry_route[1],length=hypotf(vx,vz);vx/=length;vz/=length;
-        int rank=b-(side?12:6);float inland=side?1:-1;
-        a->x=x+vx*inland*(15+rank/3*12)-vz*((rank%3)-1)*13;
-        a->z=z+vz*inland*(15+rank/3*12)+vx*((rank%3)-1)*13;
-      }
-      a->goal_x=a->x;a->goal_z=a->z;
-    } else {
-    a->x = game.objectives[k].x + 18 * cosf(b * 2.4f);
-    a->z = game.objectives[k].z + 18 * sinf(b * 2.4f);
-    }
+    const MissionEnemy *e=&missions[game.mission].enemies[id-PLAYERS];
+    a->x=e->x;a->z=e->z;a->weapon=e->weapon;a->kit=e->kit;a->face=e->face;
+    a->hp=kits[a->kit].health;inventory_init(a);
+    a->goal_x=a->x;a->goal_z=a->z;
+
   }
   free_spot(&a->x, &a->z);
   a->y = ground_at(a->x, a->z) + 1.75f;
-  a->yaw = PI;
+  a->yaw = id<PLAYERS?PI:missions[game.mission].enemies[id-PLAYERS].yaw;
   if (id < PLAYERS) {
     // Start along the road rather than facing the nearest facade.
     int best = -1000;
@@ -771,27 +744,39 @@ void actor_spawn(int id) {
   }
 }
 void mission_points(int mission,float *x,float *z,Point goals[OBJECTIVES]) {
-  const Mission *m=&missions[mission];*x=map.spawn_x+m->spawn_x;*z=map.spawn_z+m->spawn_z;free_spot(x,z);
-  for(int k=0;k<OBJECTIVES;k++){goals[k]=(Point){*x+m->objectives[k][0],*z+m->objectives[k][1]};free_spot(&goals[k].x,&goals[k].z);}
-  if(mission==3){goals[0]=(Point){965,2960};goals[1]=(Point){map.ferry_route[0],map.ferry_route[1]};goals[2]=(Point){map.ferry_route[2],map.ferry_route[3]};}
+  const Mission *m=&missions[mission];*x=m->spawn_x;*z=m->spawn_z;free_spot(x,z);
+  for(int k=0;k<OBJECTIVES;k++){goals[k]=(Point){m->goals[k].x,m->goals[k].z};free_spot(&goals[k].x,&goals[k].z);}
 }
 const char *mission_action(int mission,int goal) {
-  static const char *normal[]={"A: E HALTEN - SICHERN","B: E HALTEN - SICHERN","C: E HALTEN - SICHERN"};
-  static const char *river[]={"A: VORPOSTEN PASSIEREN","B: WACHEN BESIEGEN / E SICHERN","C: MIT FAEHRE UEBERSETZEN"};
-  return goal<0?"AUFTRAG ERFUELLT":mission==3?river[goal]:normal[goal];
+  return goal<0?"AUFTRAG ERFUELLT":missions[mission].goals[goal].label;
 }
+
 int mission_next(void){for(int k=0;k<OBJECTIVES;k++)if(!game.objectives[k].done)return k;return -1;}
 void game_init(void) { game_init_mission(0); }
 void game_init_mission(int mission) {
+  if(!mission_count && !missions_load("missions/index.txt"))return;
   ferry_place(0);
-  if (mission < 0 || mission >= MISSION_COUNT || (mission==3 && (map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY)))
+  if (mission < 0 || mission >= MISSION_COUNT || (missions[mission].ferry_goal>=0 && (map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY)))
     mission = 0;
+  mission_restart(mission);
   memset(&game, 0, sizeof game);
-  game.mission = mission;
+  game.mission = mission;game.round=1;
   Point goals[OBJECTIVES];mission_points(mission,&game.spawn_x,&game.spawn_z,goals);
   for(int k=0;k<OBJECTIVES;k++)game.objectives[k]=(Objective){goals[k].x,goals[k].z,0,0};
-  for (int i = PLAYERS; i < PLAYERS+(mission==3?BOTS:9); i++)actor_spawn(i);
-  for(int i=PLAYERS;i<ACTORS;i++)game.actors[i].face=(i-PLAYERS)*7%FACE_COUNT;
+  for (int i = PLAYERS; i < PLAYERS+missions[mission].enemy_count; i++)actor_spawn(i);
+
+}
+void game_restart(void){
+  Actor players[PLAYERS];memcpy(players,game.actors,sizeof players);
+  uint32_t tick=game.tick,round=game.round,impacts=game.impact_serial,tracers=game.tracer_serial,blasts=game.blast_serial;
+  game_init_mission(game.mission);
+  game.tick=tick+1;game.round_tick=game.tick;game.round=round+1;if(!game.round)game.round=1;
+  game.impact_serial=impacts;game.tracer_serial=tracers;game.blast_serial=blasts;
+  for(int i=0;i<PLAYERS;i++)if(players[i].active){
+    Actor*p=&players[i];Actor*a=&game.actors[i];
+    a->weapon=p->inventory_ready?p->primary:p->weapon;a->kit=p->kit;
+    a->face=p->face;a->secondary=p->secondary;a->utility=p->utility;actor_spawn(i);
+  }
 }
 static bool ray_world(const Actor *a,float dx,float dy,float dz,float *best,float *nx,float *ny,float *nz);
 bool visible(float x, float y, float z, float tx, float ty, float tz) {
@@ -1169,14 +1154,9 @@ static void enemy_step(Actor *a,int i,float dt) {
     a->patrol_wait-=dt;
     float dist=hypotf(a->goal_x-a->x,a->goal_z-a->z);
     if (a->patrol_wait<=0 || dist<1.2f) {
-      const Objective *o=&game.objectives[((i-PLAYERS)/3)%OBJECTIVES];
+      const MissionEnemy *post=&missions[game.mission].enemies[i-PLAYERS];
       float angle=a->patrol_point++*2.4f+i*1.7f;
-      if(game.mission==3) {
-        int b=i-PLAYERS;
-        static const float posts[3][2]={{1370,3450},{1150,3210},{965,2960}};
-        float x=b<6?posts[b/2][0]:map.ferry_route[b>=12?2:0],z=b<6?posts[b/2][1]:map.ferry_route[b>=12?3:1];
-        a->goal_x=x+sinf(angle)*10;a->goal_z=z+cosf(angle)*10;
-      } else {a->goal_x=o->x+sinf(angle)*(9+i%3*4);a->goal_z=o->z+cosf(angle)*(9+i%3*4);}
+      a->goal_x=post->x+sinf(angle)*10;a->goal_z=post->z+cosf(angle)*10;
       free_spot(&a->goal_x,&a->goal_z);a->patrol_wait=10;
     }
     turn_towards(a,a->goal_x,a->goal_z,dt,1.3f);a->pitch=0;
@@ -1232,8 +1212,8 @@ static void ferry_step(float dt) {
     Actor *a=&game.actors[i];if(!a->active || a->hp<=0)continue;
     riders[i]=in_footprint(boat,a->x,a->z) && fabsf(a->y-1.75f-map.ferry_route[4])<.15f;
     bool pressed=(a->input.buttons&INTERACT)!=0;
-    if(game.mission==3 && riders[i] && game.objectives[1].done)game.ferry_passengers|=1u<<i;
-    if(pressed && !a->interact_held && idle && (game.mission!=3 || game.objectives[1].done)) {
+    if(riders[i] && (missions[game.mission].ferry_goal<0 || game.objectives[missions[game.mission].ferry_goal].done))game.ferry_passengers|=1u<<i;
+    if(pressed && !a->interact_held && idle && (missions[game.mission].ferry_goal<0 || game.objectives[missions[game.mission].ferry_goal].done)) {
       if(riders[i])game.ferry_target=game.ferry_position<.5f?1:0;
       else for(int side=0;side<2;side++)if(hypotf(a->x-map.ferry_route[side*2],a->z-map.ferry_route[side*2+1])<10 && fabsf(a->y-1.75f-map.ferry_route[4])<3)game.ferry_target=(float)side;
     }
@@ -1296,40 +1276,5 @@ void game_step(float dt) {
   }
   combat_advance(dt);
   game_animate(dt);
-  int complete = 0;
-  for (int k = 0; k < OBJECTIVES; k++) {
-    Objective *o = &game.objectives[k];
-    if (o->done) {
-      complete++;
-      continue;
-    }
-    if(game.mission==3) {
-      bool reached=false;
-      for(int i=0;i<PLAYERS;i++) {
-        const Actor *a=&game.actors[i];if(!a->active || a->hp<=0)continue;
-        if(k==0 && hypotf(a->x-o->x,a->z-o->z)<32)reached=true;
-        if(k==2 && game.objectives[1].done && game.ferry_position>.98f && (game.ferry_passengers&(1u<<i)) && hypotf(a->x-o->x,a->z-o->z)<14)reached=true;
-      }
-      if(k!=1){if(reached){o->done=1;complete++;}continue;}
-      bool defenders=false;
-      for(int i=PLAYERS+6;i<PLAYERS+12;i++)if(game.actors[i].active && game.actors[i].hp>0)defenders=true;
-      if(defenders || !game.objectives[0].done)continue;
-    }
-    bool using = false;
-    for (int i = 0; i < PLAYERS; i++) {
-      Actor *a = &game.actors[i];
-      if (a->active && a->hp > 0 && (a->input.buttons & INTERACT) &&
-          hypotf(a->x - o->x, a->z - o->z) < 12)
-        using = true;
-    }
-    if (using)
-      o->progress += dt;
-    else
-      o->progress = fmaxf(0, o->progress - dt * .3f);
-    if (o->progress >= 5) {
-      o->done = 1;
-      complete++;
-    }
-  }
-  game.won = complete == OBJECTIVES;
+  mission_tick(dt);
 }

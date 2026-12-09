@@ -26,20 +26,25 @@ LDLIBS += $(shell pkg-config --libs alsa)
 endif
 endif
 endif
-SOURCES = src/main.c src/world.c src/net.c src/render.c src/menu.c src/licenses.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
-HEADERS = src/game.h src/menu.h src/licenses.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
-.PHONY: all clean test test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
+LUA_SOURCES = $(wildcard vendor/lua/*.c)
+MISSION_SOURCES = src/missions.c $(LUA_SOURCES)
+SOURCES = $(MISSION_SOURCES) src/main.c src/world.c src/net.c src/render.c src/menu.c src/licenses.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
+HEADERS = $(wildcard vendor/lua/*.h) src/game.h src/menu.h src/licenses.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
+.PHONY: all clean test test-mission-result test-missions test-editor test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)
 TARGET = frankenforce.exe
 endif
-all: $(TARGET)
+EDITOR_TARGET = frankenforce-editor$(if $(filter Windows_NT,$(OS)),.exe,)
+all: $(TARGET) $(EDITOR_TARGET)
+$(EDITOR_TARGET): editor/main.c $(filter-out src/main.c,$(SOURCES)) $(HEADERS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) editor/main.c $(filter-out src/main.c,$(SOURCES)) -Isrc -o $@ $(LDFLAGS) $(LDLIBS)
 $(TARGET): $(SOURCES) $(HEADERS) Makefile
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDFLAGS) $(LDLIBS)
 legacy:
 	$(MAKE) clean
 	$(MAKE) CFLAGS='-Os -std=c99 -Wall -Wextra -fomit-frame-pointer'
-test: $(TARGET) test-audio test-combat test-render-cache
+test: $(TARGET) test-mission-result test-missions test-editor test-audio test-combat test-render-cache
 	SDL_AUDIODRIVER=dummy FRANKENFORCE_MIDI_DEVICE=none ./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
@@ -59,12 +64,12 @@ test: $(TARGET) test-audio test-combat test-render-cache
 	$(MAKE) test-platform
 benchmark-renderer:
 	mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/cache_benchmark.c src/world.c src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o build/renderer-benchmark $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/cache_benchmark.c src/world.c $(MISSION_SOURCES) src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o build/renderer-benchmark $(LDFLAGS) $(LDLIBS)
 test-render-cache:
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/render_cache_test.c src/world.c src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-cache-test $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/render_cache_test.c src/world.c $(MISSION_SOURCES) src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-cache-test $(LDFLAGS) $(LDLIBS)
 	/tmp/frankenforce-cache-test
 test-combat:
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/combat_test.c src/world.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-combat-test $(LDFLAGS) $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/combat_test.c src/world.c $(MISSION_SOURCES) src/platform.c src/video.c -Isrc -o /tmp/frankenforce-combat-test $(LDFLAGS) $(LDLIBS)
 	/tmp/frankenforce-combat-test
 test-audio:
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/audio_test.c src/audio.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-audio-test $(LDFLAGS) $(LDLIBS)
@@ -73,4 +78,16 @@ test-platform:
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/platform_test.c src/platform.c src/video.c -Isrc -o /tmp/frankenforce-platform-test $(LDFLAGS) $(LDLIBS)
 	SDL_VIDEODRIVER=dummy /tmp/frankenforce-platform-test
 clean:
-	rm -f frankenforce frankenforce.exe
+	rm -f frankenforce frankenforce.exe frankenforce-editor frankenforce-editor.exe
+
+test-missions:
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/missions_test.c src/world.c $(MISSION_SOURCES) src/platform.c src/video.c -Isrc -o /tmp/frankenforce-missions-test $(LDFLAGS) $(LDLIBS)
+	/tmp/frankenforce-missions-test
+test-editor: frankenforce-editor
+	./frankenforce-editor --self-test
+
+build/mission-result-test: tests/mission_result_test.c $(SOURCES) $(HEADERS)
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mission_result_test.c $(filter-out src/main.c,$(SOURCES)) -Isrc -o build/mission-result-test $(LDFLAGS) $(LDLIBS)
+test-mission-result: build/mission-result-test
+	python3 tests/mission_result.py

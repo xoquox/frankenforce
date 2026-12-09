@@ -69,3 +69,7 @@ SDL 1.2 and optional SDL_net 1.2.7: LGPL-2.1-or-later.
 See LICENSES/LGPL-2.1.txt and THIRD_PARTY.md.
 zlib is an external dependency under the zlib license.
 No endorsement by the data providers or other named projects is implied.
+
+Lua 4.0.1: Copyright (C) 1994-2000 TeCGraf, PUC-Rio.
+Embedded core with execution and memory limits. License: LICENSES/Lua-4.0.txt.
+Source: https://www.lua.org/ftp/lua-4.0.1.tar.gz

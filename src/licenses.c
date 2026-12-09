@@ -13,6 +13,7 @@ static const struct { const char *title, *path; } documents[] = {
   {"SCHRITTGERAEUSCHE / CC0 1.0", "LICENSES/CC0-1.0.txt"},
   {"SDL / LGPL 2.1", "LICENSES/LGPL-2.1.txt"},
   {"ZLIB", "LICENSES/zlib.txt"},
+  {"LUA 4.0.1", "LICENSES/Lua-4.0.txt"},
   {"LIZENZZUORDNUNG UND DATENANGEBOT", "LICENSING.md"},
   {"BIBLIOTHEKEN UND LAUFZEIT", "THIRD_PARTY.md"},
   {"AUDIOQUELLEN", "assets/audio/README.md"},

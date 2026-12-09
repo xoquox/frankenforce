@@ -14,7 +14,11 @@ jobs:
       - name: Build native SDL 1.2
         run: python3 scripts/build-sdl12.py
       - name: Build CPU renderer and test SDL 1.2 integration
-        run: make all test-platform test-audio test-combat SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+        run: make all build/mission-result-test test-platform test-audio test-combat SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+      - name: Completion choices and shared mission restart
+        run: python3 tests/mission_result.py --synthetic
+      - name: Mission editor mouse placement, save and game loading
+        run: python3 tests/editor_ui.py --synthetic
       - name: Real X11 start, focus loss and resume regression
         run: python3 tests/x11_focus.py
       - name: Geometry and OSM topology tests
@@ -49,7 +53,7 @@ jobs:
         run: python3 scripts/build-linux-release.py
       - name: Check relocatable ELF and old glibc symbol baseline
         run: |
-          python3 -c 'from scripts.linux_binary import inspect; print(inspect("build/linux/frankenforce")); print(inspect("build/linux/lib/libSDL-1.2.so.0", library=True))'
+          python3 -c 'from scripts.linux_binary import inspect; print(inspect("build/linux/frankenforce")); print(inspect("build/linux/frankenforce-editor")); print(inspect("build/linux/lib/libSDL-1.2.so.0", library=True))'
       - name: Install runtime and isolated desktop test tools
         run: sudo apt-get update && sudo apt-get install -y libx11-6 libxext6 libxrandr2 libxrender1 libasound2-dev xvfb xauth openbox xdotool x11-xserver-utils x11-utils
       - name: Check real X11 menu, focus, resume and desktop fullscreen
@@ -59,6 +63,9 @@ jobs:
           name: frankenforce-linux-x86_64-runtime
           path: |
             build/linux/frankenforce
+            build/linux/frankenforce-editor
+            missions/
+            LICENSES/Lua-4.0.txt
             build/linux/lib/
             build/linux/build-info.json
             build/linux/SDL-compat.patch

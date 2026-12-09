@@ -11,12 +11,13 @@
 #define ACTORS (PLAYERS + BOTS)
 #define OBJECTIVES 3
 #define PORT 26770
-#define PROTOCOL 10
+#define PROTOCOL 11
 #define FACE_COUNT 16
 #define IMPACTS 64
 #define TRACERS 32
 #define MAX_BUILDINGS 20000
-#define MISSION_COUNT 4
+#define MAX_MISSIONS 32
+#define MISSION_COUNT mission_count
 #define PRIMARY_COUNT 4
 #define WEAPON_COUNT 8
 #define PROJECTILES 256
@@ -68,6 +69,7 @@ typedef struct {
   bool garden,mature;
 } ForestPatch;
 typedef struct {
+  char path[192];
   int n;
   float cell, extent, spawn_x, spawn_z;
   double west, north, lat, lon;
@@ -93,10 +95,24 @@ static inline uint32_t color32(uint16_t c) {
   return 0xff000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) |
          (b << 3 | b >> 2);
 }
+typedef struct { float x,z,yaw; int weapon,kit,face; } MissionEnemy;
+typedef struct { float x,z; int kind; char label[80]; } MissionGoal;
 typedef struct {
-  const char *name, *description, *route;
-  float spawn_x, spawn_z, objectives[OBJECTIVES][2];
+  char name[64], description[256], route[96], map_path[192], path[192];
+  float spawn_x,spawn_z;
+  MissionGoal goals[OBJECTIVES];
+  MissionEnemy enemies[BOTS];
+  Point waypoints[32];
+  int enemy_count,waypoint_count,ferry_goal;
+  uint32_t hash;
 } Mission;
+extern int mission_count;
+bool missions_load(const char *index_path);
+bool mission_read(const char *path,Mission *out);
+bool mission_save(const char *path,const Mission *m);
+void mission_tick(float dt);
+void mission_restart(int index);
+uint32_t missions_hash(void);
 typedef struct {
   const char *name, *description;
   int magazine;
@@ -107,7 +123,7 @@ typedef struct {
   const char *name, *description;
   float health, speed, regen;
 } Kit;
-extern const Mission missions[MISSION_COUNT];
+extern Mission missions[MAX_MISSIONS];
 extern const Weapon weapons[WEAPON_COUNT];
 extern const Kit kits[KIT_COUNT];
 void mission_points(int mission,float *x,float *z,Point goals[OBJECTIVES]);
@@ -171,7 +187,7 @@ typedef struct {
   Objective objectives[OBJECTIVES];
   float ferry_position, ferry_target;
   float time;
-  uint32_t tick;
+  uint32_t tick, round, round_tick;
   int won, mission;
   float spawn_x, spawn_z;
 } Game;
@@ -210,9 +226,11 @@ bool solid_at(float x,float y,float z);
 const Building *building_at(float x, float z, float *height);
 int cell_at(float x, float z);
 bool map_load(const char *path);
+bool map_replace(const char *path);
 void map_free(void);
 void game_init(void);
 void game_init_mission(int mission);
+void game_restart(void);
 void actor_spawn(int id);
 void game_step(float dt);
 void combat_shoot(int id);
@@ -243,6 +261,7 @@ bool net_finished(Net *net);
 int net_self_test(void);
 bool view_init(View *v, int w, int h);
 void view_free(View *v);
+void view_map_refresh(View *v);
 void view_distance(View *v, float distance);
 void view_zoom(View *v, float zoom);
 void render(View *v, int player, float yaw, float pitch, bool tactical,

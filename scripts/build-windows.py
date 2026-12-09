@@ -54,12 +54,16 @@ def build(prefix, jobs):
         run(['make', '-j' + str(jobs), 'libz.a'], cwd=zlib, env=env)
     out = ROOT / 'build' / 'windows'
     out.mkdir(parents=True, exist_ok=True)
-    sources = ['main', 'world', 'net', 'render', 'menu', 'licenses', 'platform', 'udp', 'video', 'visuals', 'audio', 'midi_output']
-    run([compiler, '-std=c99', '-O2', '-Wall', '-Wextra', '-pedantic',
+    sources = ['missions', 'main', 'world', 'net', 'render', 'menu', 'licenses', 'platform', 'udp', 'video', 'visuals', 'audio', 'midi_output']
+    for target in ('frankenforce','frankenforce-editor'):
+        run([compiler, '-std=c99', '-O2', '-Wall', '-Wextra', '-pedantic',
          '-D_WIN32_WINNT=0x0500', '-DWINVER=0x0500', '-D__USE_MINGW_ANSI_STDIO=1',
          '-I' + str(sdl / 'include' / 'SDL'), '-I' + str(zlib),
-         *[str(ROOT / 'src' / (s + '.c')) for s in sources],
-         '-o', str(out / 'frankenforce.exe'), '-L' + str(sdl / 'lib'),
+         *[str(ROOT / 'src' / (s + '.c')) for s in sources if s!='main'],
+         str(ROOT/'src/main.c') if target=='frankenforce' else str(ROOT/'editor/main.c'),
+         '-I'+str(ROOT/'src'),
+         *[str(p) for p in sorted((ROOT/'vendor/lua').glob('*.c'))],
+         '-o', str(out / (target+'.exe')), '-L' + str(sdl / 'lib'),
          '-lmingw32', '-lSDLmain', '-l:libSDL.dll.a', str(zlib / 'libz.a'), '-lws2_32', '-lwinmm',
          '-lm', '-static', '-static-libgcc',
          '-Wl,--major-os-version,5,--minor-os-version,0,--major-subsystem-version,5,--minor-subsystem-version,0'])
@@ -71,7 +75,7 @@ def build(prefix, jobs):
         'https://www.libsdl.org/release/SDL-1.2.15.tar.gz\n'
         'The source repository contains the application and its build procedure.\n'
         'This local build directory contains no geographic map data.\n')
-    for file in ('frankenforce.exe', 'SDL.dll'):
+    for file in ('frankenforce.exe', 'frankenforce-editor.exe', 'SDL.dll'):
         imports = subprocess.check_output([prefix + 'objdump', '-p', str(out / file)], text=True)
         (out / (file + '.imports.txt')).write_text(imports)
         dlls = set(re.findall(r'DLL Name:\s*(\S+)', imports, flags=re.I))

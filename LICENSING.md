@@ -15,6 +15,7 @@ oder zusätzliche Freigabe der Datenanbieter.
 | DGM1, LoD2 und DOP20 der Bayerischen Vermessungsverwaltung sowie deren bearbeitete Inhalte | CC BY 4.0, mit Quellen- und Änderungsvermerken |
 | Schrittgeräusche von Kenney und TinyWorlds | CC0 1.0, bearbeitet; [Audioquellen](assets/audio/README.md) |
 | „Soldier Voice Acting“ von kurt | CC BY 3.0, bearbeitet; [Audioquellen](assets/audio/README.md) |
+| Lua 4.0.1 | TeCGraf-Lizenz, [vollständiger Text](LICENSES/Lua-4.0.txt) |
 | SDL, optional SDL_net, zlib und Systembibliotheken | Jeweilige Bibliothekslizenzen, [THIRD_PARTY.md](THIRD_PARTY.md) |
 
 Die vollständigen Texte liegen unter `LICENSES/`. MIT ersetzt keine Daten-,
@@ -118,3 +119,8 @@ BVV-Produktquellen:
 [DGM1](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dgm1),
 [LoD2](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=lod2),
 [DOP20](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=dop20rgb).
+
+Die Missionsskripte und der Editor gehören zum MIT-lizenzierten Projektcode.
+Die eingebettete Lua-4.0.1-Laufzeit von TeCGraf/PUC-Rio verwendet die
+Bedingungen in `LICENSES/Lua-4.0.txt`. Der Quellcode mit gekennzeichneten
+Änderungen liegt in `vendor/lua/`; die Lizenz ist im Spielmenü lesbar.

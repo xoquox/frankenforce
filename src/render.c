@@ -134,6 +134,12 @@ bool view_init(View *v, int w, int h) {
     view_free(v);
     return false;
   }
+  view_map_refresh(v);
+  view_distance(v, 1700);
+  return true;
+}
+void view_map_refresh(View *v) {
+  if(!v->minimap)return;
   for (int y = 0; y < 256; y++)
     for (int x = 0; x < 256; x++) {
       int i = y * 8 * map.n + x * 8;
@@ -148,8 +154,6 @@ bool view_init(View *v, int w, int h) {
         c = mix(c, 0xff121e22, .15f);
       v->minimap[y * 256 + x] = c;
     }
-  view_distance(v, 1700);
-  return true;
 }
 void view_free(View *v) {
   if (v->surface)
@@ -1126,6 +1130,16 @@ static void tactical_map(View *v, const Actor *a, bool full) {
     line(v,ax,az,bx,bz,0xffd8debb);disc(v,ax,az,2,0xffd8debb);disc(v,bx,bz,2,0xffd8debb);
     text_draw(v,ax+5,az-8,"SEILFAEHRE",0xffe6d29a,1);
   }
+  if(full && game.mission>=0 && game.mission<mission_count){
+    const Mission*m=&missions[game.mission];
+    int sx=x0+(int)(m->spawn_x/map.extent*size),sz=y0+(int)(m->spawn_z/map.extent*size);
+    for(int i=0;i<m->waypoint_count;i++){
+      int tx=x0+(int)(m->waypoints[i].x/map.extent*size),tz=y0+(int)(m->waypoints[i].z/map.extent*size);
+      line(v,sx,sz,tx,tz,0xff819777);disc(v,tx,tz,2,0xffd5c795);
+      char label[8];snprintf(label,sizeof label,"W%d",i+1);text_draw(v,tx+4,tz-4,label,0xffd5c795,1);sx=tx;sz=tz;
+    }
+    if(m->waypoint_count)line(v,sx,sz,x0+(int)(m->goals[0].x/map.extent*size),y0+(int)(m->goals[0].z/map.extent*size),0xff819777);
+  }
   int next=mission_next();
   if(next>=0) {
     int sx=x0+(int)(a->x/map.extent*size),sz=y0+(int)(a->z/map.extent*size);
@@ -1518,7 +1532,7 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     text_draw(v, cx - 78, cy - 20, s, gold, 1);
   }
   if (game.won)
-    text_draw(v, cx - 90, 44, "MISSION ERFUELLT / FUNKNETZ AKTIV", gold, 1);
+    text_draw(v, cx - 90, 44, "MISSION ERFUELLT", gold, 1);
 
   original_view->ui_ms += (ff_perf_counter() - phase) * ms;
   original_view->render_calls++;

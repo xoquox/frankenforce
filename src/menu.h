@@ -19,7 +19,8 @@ typedef enum {
   UI_CONNECTING,
   UI_AUDIO,
   UI_FACE,
-  UI_LICENSE
+  UI_LICENSE,
+  UI_SUCCESS
 } UiPage;
 typedef enum { MODE_SINGLE, MODE_HOST, MODE_JOIN } SessionMode;
 typedef enum {
@@ -28,7 +29,8 @@ typedef enum {
   UI_APPLY,
   UI_RESUME,
   UI_END_SESSION,
-  UI_EXIT
+  UI_EXIT,
+  UI_RESTART
 } UiAction;
 typedef struct {
   UiPage page, parent;

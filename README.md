@@ -51,6 +51,14 @@ Im Spiel öffnet **Esc** das Einsatzmenü mit Fortsetzen, Einstellungen, Einsatz
 
 Grafik- und Mausoptionen liegen unter `$XDG_CONFIG_HOME/frankenforce/settings.cfg`, sonst unter `$HOME/.config/frankenforce/settings.cfg`. Für Tests oder portable Starts überschreibt `FRANKENFORCE_CONFIG=/pfad/settings.cfg` diesen Ort. Die Datei enthält ausschließlich Einstellungen. Kommandozeilenoptionen ändern zunächst nur den aktuellen Start; im Menü gespeicherte Werte gelten bei späteren normalen Starts.
 
+## Missionseditor
+
+`./frankenforce-editor` öffnet die Kartenansicht mit Mausplatzierung für
+Spielerstart, Gegner, Wegpunkte und Ziele. Das Menü bietet Speichern,
+Rückgängig, neue Missionen und die Übernahme in die Spielauswahl.
+Missionen werden vollständig als Lua-4.0-Skripte in `missions/` gespeichert.
+[Bedienung und Skriptfunktionen](missions/README.md).
+
 ## Missionen und Ausrüstung
 
 Alle vier Missionen verwenden dieselbe vorbereitete Karte **Sektor 01** mit verschiedenen Start-/Zielpunkten:
@@ -74,7 +82,7 @@ Feldausrüstung bietet normales Tempo und 100 Lebenspunkte. Die Schutzweste erh�
 
 ## Spielen
 
-In den Sicherungseinsätzen drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden halten**. Neun einfache Gegner bewachen die Punkte. Alle Spieler arbeiten zusammen; Funkpunkte und Gegner sind gemeinsam. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen überträgt vorhandene Reserve ins Magazin; bei leerer Reserve bleibt es leer. Es gibt keinen Friendly Fire. Nach Aktivierung aller Punkte erscheint die Erfolgsmeldung; die Karte bleibt begehbar. Neustart des Hosts/Servers setzt die Mission zurück.
+In den Sicherungseinsätzen drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden halten**. Neun einfache Gegner bewachen die Punkte. Alle Spieler arbeiten zusammen; Funkpunkte und Gegner sind gemeinsam. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen überträgt vorhandene Reserve ins Magazin; bei leerer Reserve bleibt es leer. Es gibt keinen Friendly Fire. Nach Erfüllung aller Ziele öffnet sich die Auswahl „Mission neu starten“, „Weiterspielen“ und „Zurück zum Hauptmenü“. Weiterspielen lässt den Einsatz geöffnet. Im LAN startet der Host die Mission gemeinsam für die verbundenen Spieler neu; Gäste wählen zwischen Weiterspielen und Hauptmenü. Die Simulation läuft hinter der Auswahl weiter. Neustart des Hosts/Servers setzt die Mission zurück.
 
 | Taste | Aktion |
 |---|---|
@@ -215,9 +223,9 @@ Entfernung und Sichtdeckung dämpfen sie. Der Regler **Stimmen** kann sie stumms
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer benötigen den neuen Programmstand mit **Netzwerkprotokoll FF10** und dieselbe **DCMAP015-Karte**; die Karte wird beim Verbindungsaufbau über CRC geprüft. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer verwenden **Netzwerkprotokoll FF11**, dieselbe **DCMAP015-Karte** und dieselben Missionsskripte. Der Verbindungsaufbau prüft Karte und Missionskatalog über ihre Prüfsummen. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
-Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; Figurensnapshots benötigen 1.444 Byte, Einschlagspuren höchstens 1.304 Byte und getrennte Leuchtspurpakete höchstens 920 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
+Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; Figurensnapshots benötigen 1.452 Byte, Einschlagspuren höchstens 1.304 Byte und getrennte Leuchtspurpakete höchstens 920 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
 ## Darstellung und Speicher
 

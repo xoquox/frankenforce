@@ -71,3 +71,7 @@ Geschwindigkeitsänderungen. Quellen, Änderungen und Prüfsummen stehen in
 [assets/audio/footsteps.json](assets/audio/footsteps.json), der Lizenztext in
 [LICENSES/CC0-1.0.txt](LICENSES/CC0-1.0.txt). FFmpeg und Roharchive gehören nur zur
 expliziten Vorbereitung und werden nicht mit dem Spiel ausgeliefert.
+
+Lua 4.0.1: Copyright (C) 1994-2000 TeCGraf, PUC-Rio.
+Embedded core with execution and memory limits. License: LICENSES/Lua-4.0.txt.
+Source: https://www.lua.org/ftp/lua-4.0.1.tar.gz

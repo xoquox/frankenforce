@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 static volatile sig_atomic_t running = 1;
+static bool map_override;
 static void stop(int sig) {
   (void)sig;
   running = 0;
@@ -21,7 +22,7 @@ static void usage(void) {
        "  --port 26770 --map data/sector-01.dcm.gz --no-audio\n"
        "  --headless --seconds N --autopilot --report DATEI\n"
        "  --frames N --screenshot DATEI.ppm --overview --self-test\n"
-       "  --menu --quickstart --mission 0|1|2|3 --weapon 0|1|2|3 --kit 0|1|2|3\n"
+       "  --menu --quickstart --mission N --weapon 0|1|2|3 --kit 0|1|2|3\n"
        "  --zoom 2|4|8|12 (Waffe 1), 8|16|24|32|48 (Waffe 3) --north-view\n"
        "  --profile low|balanced|high (Standard: balanced)\n"
        "  --resolution 640x480|800x600|960x540|1280x720|1920x1080\n"
@@ -601,7 +602,8 @@ typedef struct {
   bool active, captured, release_mouse, help, tactical;
   float yaw, pitch, camera_x, camera_y, camera_z;
   int scope, stance,slot;
-  bool scoped;
+  bool scoped, victory_seen;
+  uint32_t round;
 } App;
 static void scope_toggle(App *a) {
   int id = net_id(a->net);
@@ -635,6 +637,12 @@ static bool start_session(App *a) {
   int port = menu_port(u);
   if (a->active || !port)
     return false;
+  if(!map_override && u->mode!=MODE_JOIN && strcmp(map.path,missions[u->mission].map_path)) {
+    if(!map_replace(missions[u->mission].map_path) || !missions_load("missions/index.txt")) {
+      snprintf(u->message,sizeof u->message,"Karte oder Mission konnte nicht geladen werden.");return false;
+    }
+    view_map_refresh(&a->view);
+  }
   game_init_mission(u->mode == MODE_JOIN ? 0 : u->mission);
   game.actors[0].weapon = u->weapon;
   game.actors[0].secondary=u->secondary;game.actors[0].utility=u->utility;
@@ -652,6 +660,7 @@ static bool start_session(App *a) {
   net_loadout(a->net, u->weapon, u->kit,u->settings.face);net_equipment(a->net,u->secondary,u->utility);
   a->mode = u->mode;
   a->active = true;a->stance=STAND;a->slot=0;
+  a->round=game.round;a->victory_seen=false;
   u->active = true;
   a->yaw = game.actors[0].yaw;
   a->pitch = 0;
@@ -664,6 +673,22 @@ static bool start_session(App *a) {
   menu_open(u, u->mode == MODE_JOIN && a->window ? UI_CONNECTING : UI_CLOSED);
   capture(a, u->page == UI_CLOSED);
   return true;
+}
+static void round_camera(App*a){
+  int id=net_id(a->net);Actor*p=&game.actors[id>=0?id:0];
+  a->yaw=p->yaw;a->pitch=p->pitch;a->stance=STAND;a->slot=0;a->scoped=false;a->scope=1;
+  a->camera_x=p->x;a->camera_y=p->y;a->camera_z=p->z;view_zoom(&a->view,1);
+}
+static void mission_result(App*a){
+  if(!a->active)return;
+  if(a->round!=game.round){
+    a->round=game.round;a->victory_seen=false;round_camera(a);
+    if(a->menu.page==UI_SUCCESS){menu_open(&a->menu,UI_CLOSED);capture(a,true);}
+  }
+  if(a->window && game.won && !a->victory_seen && !net_finished(a->net) && a->menu.page==UI_CLOSED){
+    a->victory_seen=true;menu_open(&a->menu,UI_SUCCESS);capture(a,false);
+    int id=net_id(a->net);game.actors[id>=0?id:0].input=(Input){0};
+  }
 }
 static bool apply_settings(App *a, const Settings *requested, bool persist) {
   if (a->window &&
@@ -707,6 +732,12 @@ static void action(App *a, UiAction command) {
   switch (command) {
   case UI_START:
     start_session(a);
+    break;
+  case UI_RESTART:
+    if(a->active && a->mode!=MODE_JOIN && game.won){
+      game_restart();round_camera(a);a->round=game.round;a->victory_seen=false;
+      menu_open(&a->menu,UI_CLOSED);capture(a,true);
+    }
     break;
   case UI_APPLY:
     apply_settings(a, &a->menu.settings, true);
@@ -1133,8 +1164,9 @@ int main(int argc, char **argv) {
       frames_limit = atoi(value(&i, argc, argv));
     else if (!strcmp(arg, "--seconds"))
       seconds = atof(value(&i, argc, argv));
-    else if (!strcmp(arg, "--map"))
-      map_path = value(&i, argc, argv);
+    else if (!strcmp(arg, "--map")) {
+      map_path = value(&i, argc, argv);map_override=true;
+    }
     else if (!strcmp(arg, "--report"))
       report = value(&i, argc, argv);
     else if (!strcmp(arg, "--screenshot"))
@@ -1187,7 +1219,7 @@ int main(int argc, char **argv) {
   bool valid_zoom=zoom==1 || (weapon==W_SNIPER && (zoom==2 || zoom==4 || zoom==8 || zoom==12)) ||
       (weapon==W_HEAVY && (zoom==8 || zoom==16 || zoom==24 || zoom==32 || zoom==48));
   if (!valid_zoom || port < 1 || port > 65535 || mission < 0 ||
-      mission >= MISSION_COUNT || weapon < 0 || weapon >= PRIMARY_COUNT ||
+      mission >= MAX_MISSIONS || weapon < 0 || weapon >= PRIMARY_COUNT ||
       kit < 0 || kit >= KIT_COUNT || ((server || host) && connect) ||
       (server && host) || (!isfinite(seconds) || seconds < 0) ||
       frames_limit < 0 ||
@@ -1219,6 +1251,8 @@ int main(int argc, char **argv) {
     SDL_Quit();
     return 1;
   }
+  if (!missions_load("missions/index.txt")) { map_free(); SDL_Quit(); return 1; }
+  if(mission>=MISSION_COUNT){fprintf(stderr,"Mission ungueltig.\n");map_free();SDL_Quit();return 2;}
   if (self) {
     int result = self_test();
     map_free();
@@ -1397,6 +1431,7 @@ int main(int argc, char **argv) {
       }
     } else
       accumulator = 0;
+    mission_result(&app);
     if (!headless && !no_audio) {
       const Settings *sound=(app.menu.page==UI_SETTINGS || app.menu.page==UI_AUDIO)?&app.menu.settings:&app.settings;
       audio_configure(sound->sound_volume,sound->music_volume,sound->voice_volume,sound->midi_output);
@@ -1486,6 +1521,7 @@ int main(int argc, char **argv) {
           "{\"id\":%d,\"connected\":%s,\"tick\":%u,\"players\":%d,\"peers\":%d",
           id, net_connected(app.net) ? "true" : "false", game.tick, active,
           net_peers(app.net));
+      fprintf(f,",\"round\":%u,\"round_tick\":%u,\"won\":%s",game.round,game.round_tick,game.won?"true":"false");
       fprintf(
           f, ",\"map_bytes\":%lu,\"view_bytes\":%lu,\"width\":%d,\"height\":%d",
           (unsigned long)map.memory_bytes,

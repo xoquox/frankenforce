@@ -8,8 +8,8 @@ import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP = ['LICENSE', 'LICENSING.md', 'NOTICE', 'THIRD_PARTY.md', 'README.md',
-       'AGENTS.md', 'Makefile', 'run.sh', 'run.bat', 'PLATFORMS.md', '.gitignore']
-SOURCE_DIRS = {'assets/audio': {'.wav','.mid','.md','.json'}, 'assets': {'.ffz'}, 'assets/art': {'.png','.gif','.md'}, 'src': {'.c', '.h'}, 'tools': {'.py'}, 'tests': {'.py', '.c'},
+       'vendor/lua/COPYRIGHT', 'AGENTS.md', 'Makefile', 'run.sh', 'run.bat', 'PLATFORMS.md', '.gitignore', '.gitattributes']
+SOURCE_DIRS = {'assets/audio': {'.wav','.mid','.md','.json'}, 'assets': {'.ffz'}, 'assets/art': {'.png','.gif','.md'}, 'src': {'.c', '.h'}, 'editor': {'.c', '.h'}, 'missions': {'.lua','.txt','.md'}, 'vendor/lua': {'.c','.h','.md'}, 'tools': {'.py'}, 'tests': {'.py', '.c'},
                'scripts': {'.py', '.sh'}, 'mapbuilder': {'.py','.md'}, 'LICENSES': {'.txt'},
                '.github/workflows': {'.yml', '.yaml'}}
 LOCAL_ONLY_FILES = {'scripts/prepare-website.py', 'tests/website.py'}

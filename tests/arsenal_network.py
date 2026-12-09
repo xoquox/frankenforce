@@ -17,7 +17,7 @@ def run():
                 while 'SERVER READY' not in (folder/'server.log').read_text():
                     assert server.poll() is None,(folder/'server.log').read_text()
                     assert time.monotonic()<deadline;time.sleep(.025)
-                map_hash=int(re.search(r'Karte ([0-9a-f]{8})',(folder/'server.log').read_text())[1],16)
+                map_hash=int(re.search(r'Netzkarte ([0-9a-f]{8})',(folder/'server.log').read_text())[1],16)
                 with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sock:
                     sock.settimeout(3);sock.connect(('127.0.0.1',port));token=912
                     hello=bytearray(header(1,255,1,token,map_hash));hello[7]=3|(3<<2);struct.pack_into('!I',hello,20,1<<2)

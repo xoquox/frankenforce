@@ -26,3 +26,6 @@ __pycache__/
 /website/
 /scripts/prepare-website.py
 /tests/website.py
+
+/frankenforce-editor
+/frankenforce-editor.exe

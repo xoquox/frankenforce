@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define HEADER 24
-#define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16 + 8)
+#define SNAP (HEADER + ACTORS * 44 + OBJECTIVES * 16 + 16)
 enum { HELLO = 1, COMMAND = 2, SNAPSHOT = 3, REJECT = 4, LEAVE = 5, IMPACT_STATE=6, TRACER_STATE=7, INVENTORY_STATE=8, BLAST_STATE=9 };
 typedef struct {
   FFAddress addr;
@@ -48,14 +48,14 @@ static bool same(FFAddress a, FFAddress b) {
 }
 static void header(uint8_t *p, int type, int id, uint32_t seq, uint32_t token) {
   memset(p, 0, HEADER);
-  memcpy(p, "FF10", 4);
+  memcpy(p, "FF11", 4);
   p[4] = PROTOCOL;
   p[5] = (uint8_t)type;
   p[6] = (uint8_t)id;
   p[7] = (uint8_t)(type == SNAPSHOT ? game.mission : 0);
   put(p + 8, seq);
   put(p + 12, token);
-  put(p + 16, map.hash);
+  put(p + 16, (map.hash ^ missions_hash()));
   put(p + 20, game.tick);
 }
 static Net *open_net(int port) {
@@ -78,6 +78,7 @@ Net *net_server(int port) {
   n->server = 1;
   n->id = 0;
   snprintf(n->status, sizeof n->status, "LAN HOST :%d", port);
+  printf("Netzkarte %08x\n",map.hash ^ missions_hash());
   printf("SERVER READY UDP %d\n", port);
   fflush(stdout);
   return n;
@@ -169,6 +170,7 @@ static void pack_snapshot(uint8_t *p) {
     fixed(p + 8, o->progress, 1000);
     put(p + 12, (uint32_t)o->done);
   }
+  put(p,game.round);put(p+4,game.round_tick);p+=8;
   fixed(p,game.ferry_position,1000000);fixed(p+4,game.ferry_target,1000000);
 }
 static void unpack_snapshot(const uint8_t *p) {
@@ -219,6 +221,13 @@ static void unpack_snapshot(const uint8_t *p) {
     if (!o->done)
       game.won = 0;
   }
+  uint32_t round=get(p);game.round_tick=get(p+4);p+=8;
+  if(round!=game.round){
+    memset(game.impacts,0,sizeof game.impacts);memset(game.tracers,0,sizeof game.tracers);
+    memset(game.projectiles,0,sizeof game.projectiles);memset(game.blasts,0,sizeof game.blasts);
+    game.ferry_passengers=0;
+  }
+  game.round=round;
   game.ferry_position=clampf(unfixed(p,1000000),0,1);game.ferry_target=clampf(unfixed(p+4,1000000),0,1);ferry_place(game.ferry_position);
 }
 static void send_impacts(Net *n,int id) {
@@ -290,12 +299,12 @@ void net_poll(Net *n, Input input) {
     len = ff_udp_receive(n->socket, p, sizeof p, &from);
     if (len < 0)
       break;
-    if (len < HEADER || memcmp(p, "FF10", 4) || p[4] != PROTOCOL)
+    if (len < HEADER || memcmp(p, "FF11", 4) || p[4] != PROTOCOL)
       continue;
     int type = p[5], id = p[6];
     uint32_t token = get(p + 12), seq = get(p + 8);
     if (n->server) {
-      if (type == LEAVE && len == HEADER && get(p + 16) == map.hash) {
+      if (type == LEAVE && len == HEADER && get(p + 16) == (map.hash ^ missions_hash())) {
         for (int i = 1; i < PLAYERS; i++) {
           Peer *peer = &n->peers[i];
           if (peer->used && peer->token == token && same(peer->addr, from)) {
@@ -322,10 +331,10 @@ void net_poll(Net *n, Input input) {
               slot = i;
               break;
             }
-        if (get(p + 16) != map.hash || slot < 0) {
+        if (get(p + 16) != (map.hash ^ missions_hash()) || slot < 0) {
           uint8_t r[HEADER];
           header(r, REJECT, 255, 0, token);
-          put(r + 20, get(p + 16) != map.hash ? 1 : 2);
+          put(r + 20, get(p + 16) != (map.hash ^ missions_hash()) ? 1 : 2);
           ff_udp_send(n->socket, r, (int)(sizeof r), from);
           continue;
         }
@@ -348,8 +357,8 @@ void net_poll(Net *n, Input input) {
         pack_snapshot(reply + HEADER);
         ff_udp_send(n->socket, reply, (int)(sizeof reply), from);
         send_impacts(n,slot);
-      } else if (type == COMMAND && len == HEADER + 20 && id > 0 &&
-                 id < PLAYERS && get(p + 16) == map.hash) {
+      } else if (type == COMMAND && len == HEADER + 20 && (int32_t)(get(p+20)-game.round_tick)>=0 && id > 0 &&
+                 id < PLAYERS && get(p + 16) == (map.hash ^ missions_hash())) {
         Peer *peer = &n->peers[id];
         if (!peer->used || peer->token != token || !same(peer->addr, from) ||
             (peer->have_seq && !newer(seq, peer->seq)))
@@ -368,7 +377,7 @@ void net_poll(Net *n, Input input) {
     } else {
       if (!same(from, n->remote) || token != n->token)
         continue;
-      if (type == LEAVE && len == HEADER && get(p + 16) == map.hash) {
+      if (type == LEAVE && len == HEADER && get(p + 16) == (map.hash ^ missions_hash())) {
         n->ended = true;
         snprintf(n->status, sizeof n->status, "HOST HAT DEN EINSATZ BEENDET");
         continue;
@@ -378,27 +387,29 @@ void net_poll(Net *n, Input input) {
                  get(p + 20) == 1 ? "ANDERE KARTE" : "SERVER VOLL");
         continue;
       }
-      if(type==INVENTORY_STATE && id==n->id && id>=1 && id<PLAYERS && n->have_snapshot && len==HEADER+20 && get(p+16)==map.hash && (!n->last_inventory || newer(seq,n->last_inventory))) {
+      if((type==INVENTORY_STATE || type==BLAST_STATE || type==TRACER_STATE || type==IMPACT_STATE) &&
+         (int32_t)(get(p+20)-game.round_tick)<0)continue;
+      if(type==INVENTORY_STATE && id==n->id && id>=1 && id<PLAYERS && n->have_snapshot && len==HEADER+20 && get(p+16)==(map.hash ^ missions_hash()) && (!n->last_inventory || newer(seq,n->last_inventory))) {
         n->last_inventory=seq;Actor *a=&game.actors[id];a->primary=p[24]%PRIMARY_COUNT;a->secondary=p[25]%3;a->utility=p[26]%3;a->slot=p[27]%4;a->inventory_ready=true;
         for(int k=0;k<4;k++){a->loaded[k]=(p[28+k*2]<<8)|p[29+k*2];a->reserve[k]=(p[36+k*2]<<8)|p[37+k*2];}continue;
       }
-      if(type==BLAST_STATE && n->have_snapshot && p[7]<=SMOKES && len==HEADER+p[7]*24 && get(p+16)==map.hash && (!n->last_blast || newer(seq,n->last_blast))) {
+      if(type==BLAST_STATE && n->have_snapshot && p[7]<=SMOKES && len==HEADER+p[7]*24 && get(p+16)==(map.hash ^ missions_hash()) && (!n->last_blast || newer(seq,n->last_blast))) {
         n->last_blast=seq;for(int k=0;k<p[7];k++){const uint8_t *q=p+HEADER+k*24;uint32_t serial=get(q+12);if(newer(serial,game.blast_serial))game.blast_serial=serial;game.blasts[serial%SMOKES]=(Blast){unfixed(q,100),unfixed(q+4,100),unfixed(q+8,100),get(q+16)*.001f,serial,get(q+20)!=0};}continue;
       }
-      if(type==TRACER_STATE && n->have_snapshot && p[7]<=TRACERS && len==HEADER+p[7]*36 && get(p+16)==map.hash && (!n->last_trace || newer(seq,n->last_trace))) {
+      if(type==TRACER_STATE && n->have_snapshot && p[7]<=TRACERS && len==HEADER+p[7]*36 && get(p+16)==(map.hash ^ missions_hash()) && (!n->last_trace || newer(seq,n->last_trace))) {
         n->last_trace=seq;unpack_tracers(p+HEADER,p[7]);continue;
       }
       if(type==IMPACT_STATE && n->have_snapshot && p[7]<=IMPACTS &&
-         len==HEADER+p[7]*20 && get(p+16)==map.hash && (!n->last_impact || newer(seq,n->last_impact))) {
+         len==HEADER+p[7]*20 && get(p+16)==(map.hash ^ missions_hash()) && (!n->last_impact || newer(seq,n->last_impact))) {
         n->last_impact=seq;unpack_impacts(p+HEADER,p[7]);continue;
       }
       if (type != SNAPSHOT || len != SNAP || p[7] >= MISSION_COUNT || id < 1 ||
-          id >= PLAYERS || get(p + 16) != map.hash ||
+          id >= PLAYERS || get(p + 16) != (map.hash ^ missions_hash()) ||
           (n->have_snapshot && !newer(seq, n->last_snapshot)))
         continue;
       if (!n->have_snapshot || game.mission != p[7]) {
-        game.spawn_x = map.spawn_x + missions[p[7]].spawn_x;
-        game.spawn_z = map.spawn_z + missions[p[7]].spawn_z;
+        game.spawn_x = missions[p[7]].spawn_x;
+        game.spawn_z = missions[p[7]].spawn_z;
         free_spot(&game.spawn_x, &game.spawn_z);
       }
       if (n->id < 0) {
@@ -410,7 +421,7 @@ void net_poll(Net *n, Input input) {
       n->have_snapshot = true;
       n->received = now();
       unpack_snapshot(p + HEADER);
-      game.tick = get(p + 20);game.time=game.tick*STEP;
+      game.tick = get(p + 20);game.time=(game.tick-game.round_tick)*STEP;
       game.mission = p[7];
       snprintf(n->status, sizeof n->status, "LAN / SPIELER %02d", id + 1);
     }
@@ -485,7 +496,7 @@ int net_self_test(void) {
   if (fabsf(unfixed(p, 1000) + 1.234f) > .001f)
     return 1;
   Game before = game;
-  game.ferry_position=.42f;game.ferry_target=1;
+  game.ferry_position=.42f;game.ferry_target=1;game.round=7;game.round_tick=123;
   game.actors[PLAYERS].stance=LIE;game.actors[PLAYERS].water_state=WATER_SWIM;game.actors[PLAYERS].death_time=.73f;game.actors[PLAYERS].hit=.23f;game.actors[PLAYERS].face=15;
   game.actors[PLAYERS].voice=7;game.actors[PLAYERS].voice_serial=65535;
   game.actors[PLAYERS].alert_state=SEARCHING;
@@ -498,7 +509,7 @@ int net_self_test(void) {
   pack_snapshot(p);
   memset(&game, 0, sizeof game);
   unpack_snapshot(p);
-  int fail = fabsf(game.ferry_position-.42f)>.0001f || game.ferry_target!=1 || game.actors[PLAYERS].stance!=LIE || game.actors[PLAYERS].water_state!=WATER_SWIM || fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
+  int fail = game.round!=7 || game.round_tick!=123 || fabsf(game.ferry_position-.42f)>.0001f || game.ferry_target!=1 || game.actors[PLAYERS].stance!=LIE || game.actors[PLAYERS].water_state!=WATER_SWIM || fabsf(game.actors[PLAYERS].death_time-.73f)>.002f ||
              fabsf(game.actors[PLAYERS].hit-.23f)>.002f || game.actors[PLAYERS].face!=15 ||
              game.actors[PLAYERS].voice!=7 ||
              game.actors[PLAYERS].voice_serial!=65535 ||

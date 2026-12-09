@@ -93,6 +93,7 @@ bool settings_save(const Settings *s) {
 void menu_open(Menu *u, UiPage page) {
   u->page = page;
   u->selected = page == UI_MISSIONS ? u->mission : page==UI_FACE?u->settings.face:0;
+  if(page==UI_SUCCESS)u->selected=u->mode==MODE_JOIN?0:1;
   u->editing = false;
   u->message[0] = 0;
 }
@@ -114,7 +115,7 @@ typedef struct {
 } Row;
 typedef struct {
   int scale, w, h, x, y;
-  Row rows[20];
+  Row rows[MAX_MISSIONS+20];
   int count;
 } Layout;
 static void row(Layout *l, int y, int width, const char *label) {
@@ -147,6 +148,11 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l, 231, 244, "LIZENZ");
     row(l, 266, 244, "SPIEL BEENDEN");
     break;
+  case UI_SUCCESS:
+    if(u->mode!=MODE_JOIN)row(l,164,556,"MISSION NEU STARTEN");
+    row(l,203,556,"WEITERSPIELEN");
+    row(l,242,556,"ZURUECK ZUM HAUPTMENUE");
+    break;
   case UI_CONNECTING:
     row(l, 275, 265, "ABBRECHEN / HAUPTMENUE");
     break;
@@ -162,8 +168,11 @@ static void layout(const Menu *u, const View *v, Layout *l) {
     row(l, 274, 265, "ZURUECK");
     break;
   case UI_MISSIONS:
-    for (int i = 0; i < MISSION_COUNT; i++)
-      row(l, 89 + i * 30, 265, missions[i].name);
+    for (int i = 0; i < MISSION_COUNT; i++) {
+      int first=(u->selected<MISSION_COUNT?u->selected:u->mission)/5*5;
+      row(l, i>=first && i<first+5?89+(i-first)*30:-10000, 265, missions[i].name);
+      if(i<first || i>=first+5)l->rows[i].h=0;
+    }
     row(l, 242, 265, "WEITER ZUR AUSRUESTUNG");
     row(l, 275, 265, "ZURUECK");
     break;
@@ -304,6 +313,7 @@ static UiAction back(Menu *u) {
     return UI_NONE;
   case UI_CONNECTING:
     return UI_END_SESSION;
+  case UI_SUCCESS:
   case UI_INGAME:
     menu_open(u, UI_CLOSED);
     return UI_RESUME;
@@ -364,6 +374,12 @@ static UiAction activate(Menu *u) {
     if (selected == 4)
       menu_open(u, UI_QUIT_CONFIRM);
     break;
+  case UI_SUCCESS:
+    if(u->mode!=MODE_JOIN && selected==0)return UI_RESTART;
+    if(selected==(u->mode==MODE_JOIN?0:1)){
+      menu_open(u,UI_CLOSED);return UI_RESUME;
+    }
+    return UI_END_SESSION;
   case UI_CONNECTING:
     return UI_END_SESSION;
   case UI_MULTI:
@@ -599,8 +615,8 @@ static void figure_preview(View *v,const Menu *u,int x0,int y0,int width,int hei
 }
 static void briefing_map(View *v,const View *source,int mission,int x0,int y0) {
   float x,z;Point goals[OBJECTIVES];mission_points(mission,&x,&z,goals);
-  Point path[6]={{x,z}};int count=1;
-  if(mission==3){path[count++]=(Point){1370,3450};path[count++]=(Point){1150,3210};}
+  Point path[36]={{x,z}};int count=1;
+  for(int i=0;i<missions[mission].waypoint_count;i++)path[count++]=missions[mission].waypoints[i];
   for(int k=0;k<OBJECTIVES;k++)path[count++]=goals[k];
   float xmin=x,xmax=x,zmin=z,zmax=z;
   for(int i=1;i<count;i++){xmin=fminf(xmin,path[i].x);xmax=fmaxf(xmax,path[i].x);zmin=fminf(zmin,path[i].z);zmax=fmaxf(zmax,path[i].z);}
@@ -654,6 +670,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
       : u->page == UI_SETTINGS   ? "EINSTELLUNGEN"
       : u->page == UI_LICENSE    ? "LIZENZ / QUELLEN UND VOLLSTAENDIGE TEXTE"
+      : u->page == UI_SUCCESS    ? "MISSION ERFUELLT"
       : u->page == UI_CONNECTING ? "VERBINDUNG WIRD AUFGEBAUT"
       : u->page == UI_INGAME     ? "EINSATZMENUE / SIMULATION LAEUFT WEITER"
       : u->page == UI_LEAVE      ? "EINSATZ WIRKLICH VERLASSEN?"
@@ -714,6 +731,10 @@ void menu_draw(View *view, const Menu *u, const char *status) {
     text_draw(v, l.x + 312, l.y + 250,
               u->active ? "DAS SPIEL LAEUFT WEITER" : "GILT FUER ALLE EINSATZE",
               muted, 1);
+  if(u->page==UI_SUCCESS){
+    text_draw(v,l.x+20,l.y+100,missions[game.mission].name,pale,2);
+    paragraph(v,l.x+20,l.y+130,"Wie soll es weitergehen?",86,muted);
+  }
   if (u->page == UI_CONNECTING) {
     paragraph(v, l.x + 20, l.y + 110, status, 88, pale);
     paragraph(v, l.x + 20, l.y + 150,
@@ -734,6 +755,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
         86, pale);
   for (int i = 0; i < l.count; i++) {
     const Row *r = &l.rows[i];
+    if(!r->h)continue;
     bool chosen = i == u->selected;
     fill(v, r->x, r->y, r->w, r->h, chosen ? 0xff3d5137 : 0xff25352b);
     if (chosen)

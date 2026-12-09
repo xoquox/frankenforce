@@ -8,19 +8,23 @@
     },
     {
       "path": "LICENSING.md",
-      "sha256": "cf8fb5c322d97f2b105d7ec3fa458aef9457489deb68c6e322b7facbd4301fb0"
+      "sha256": "e6fb10d19381d5c06943031c4cdc1a5366272b0c856762d3a284d6f0902e0fa2"
     },
     {
       "path": "NOTICE",
-      "sha256": "be59eb56e542d6d6d295b17eaa3d5edab38f39fb6eb6aa39d30b99bcead55d45"
+      "sha256": "ab7246ea285e5f3917f960e5e2d69a3332c372b9048d9357de0a681077c7dec1"
     },
     {
       "path": "THIRD_PARTY.md",
-      "sha256": "9ca0699a3435cd5a643bd7bdaf8faeea0a8b12cbdd8e43a9a0f1cb9044d2dd1f"
+      "sha256": "81aef0db36c302d8e225f665f7821fd4e271f65ead392e3e6fc0b27e6f08d506"
     },
     {
       "path": "README.md",
-      "sha256": "74491a4f0d89b1c0e746c088700b848123970cd9435326a182999d636de5c75b"
+      "sha256": "e63fac4b8c037ef7189e7376192e65fc22684d5c6616d505adfe587cb2d7cad0"
+    },
+    {
+      "path": "vendor/lua/COPYRIGHT",
+      "sha256": "c1cfb9b1dfefcd570ae07258045f0929ea4500bc9c215d69bcfabf9a665564da"
     },
     {
       "path": "AGENTS.md",
@@ -28,7 +32,7 @@
     },
     {
       "path": "Makefile",
-      "sha256": "d0415f6a2d075ff5b3a95072fe35c958eba67b2c311262f54acacd8a3df79e90"
+      "sha256": "b4119acc048bd289a7d94fc204f01c37678f1a81b40a7f41a29d8ebcd1a840a7"
     },
     {
       "path": "run.sh",
@@ -40,11 +44,15 @@
     },
     {
       "path": "PLATFORMS.md",
-      "sha256": "c02a06c1e09fd58dafb9c5a661d2273e7e0c37d9430519a90a59e2d4123a4c76"
+      "sha256": "453af4afbcca4b3b11f3d6e7b20f66e7416bcaf87390335b34b4909a2965d079"
     },
     {
       "path": ".gitignore",
-      "sha256": "f59785bdaf0f9597636249567607839a83c52a9a7ecd609e59a33f8d43c4e19c"
+      "sha256": "860ffa4491ef8d2d122f6f5e840cf58510e8cfd77ee834317608e61da006118f"
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "905b8f9b01d06cd57daa0c970b08fb6617d142e57c50ab57d9f22752af889505"
     },
     {
       "path": "data/README.md",
@@ -320,11 +328,11 @@
     },
     {
       "path": "src/game.h",
-      "sha256": "c474f687fddb724408150e32cfd6a962e746d2004eabad09c120633843e58df6"
+      "sha256": "c7148d7298fa883564a3767bda80d9c8f59bd5544bc60dc98c6ea54d5d20e8f7"
     },
     {
       "path": "src/licenses.c",
-      "sha256": "69df8410d740c2bfd643ea21eeec193d8b3759532bce702fccfcf6362f884955"
+      "sha256": "a70be0786f82934aa2850d47d7d4937e18a4254a3ec3ed192d433655d3e9a930"
     },
     {
       "path": "src/licenses.h",
@@ -332,15 +340,15 @@
     },
     {
       "path": "src/main.c",
-      "sha256": "9243bf0da3f70f9a97a3f2e1e0384dd37471985dfb801521ad3c4804fdf431ff"
+      "sha256": "378969fdbf9d23f95a28a7de91203b4799bc82f9281d2c5950014667add37b15"
     },
     {
       "path": "src/menu.c",
-      "sha256": "354e64e8132050c8c84a7eb1a12b41844d8f7c5aabde861ad07ca11c856193bb"
+      "sha256": "c98234c5787a0d6fbf724278d7591e836719831c2fb66a31dfad2f6afed33736"
     },
     {
       "path": "src/menu.h",
-      "sha256": "c0c0a19f4f51312f226a12cad2dfb8e258a71fd66c1c7791f4899d7323c585c9"
+      "sha256": "0ff3c7f0d44b3570a733c7f72ffc51aacee26b1b78e647b438858a1eaec9c0a4"
     },
     {
       "path": "src/midi_output.c",
@@ -351,8 +359,12 @@
       "sha256": "d5bc036681c745ff44494e6b2c7ae0d0b3b8b36a6f3d516c530eeb21208eafbc"
     },
     {
+      "path": "src/missions.c",
+      "sha256": "8b587f41457637adadcba942401d674c5761196c022e6dce044640bfa7ef5816"
+    },
+    {
       "path": "src/net.c",
-      "sha256": "92fd7153d79981d9f9b560518f6dafa214716546ddb3ce077b476e9092b7f9b8"
+      "sha256": "370571c24bf48b62403696ee787f1e4018fa8e446b66dd4c89022132637a4c19"
     },
     {
       "path": "src/platform.c",
@@ -364,7 +376,7 @@
     },
     {
       "path": "src/render.c",
-      "sha256": "eaa2c111b1c08f591394b5575de9bc4728e09189aae86991eb85ef3fed86252e"
+      "sha256": "a74cbe8f64fa0361488475e6700e1223dde6be4baca8b7f7d171b499eec316d8"
     },
     {
       "path": "src/types.h",
@@ -396,7 +408,207 @@
     },
     {
       "path": "src/world.c",
-      "sha256": "a1752de1eec370e8db77a727e8ef8bc74f2a6f7f11638d675310cf70b76bd312"
+      "sha256": "f4473a062ffce8372058887d283e2209b2457c14687a6091a45d7cea44567568"
+    },
+    {
+      "path": "editor/main.c",
+      "sha256": "b39e15c03de658310bcf7acf1a930dc6242c082f0bb7cabbea9c650465188b9b"
+    },
+    {
+      "path": "missions/README.md",
+      "sha256": "8c64e824c22bae9ece8836c15046d9202e8113b83ec3cb3b363d5ad62816792f"
+    },
+    {
+      "path": "missions/dorfpatrouille.lua",
+      "sha256": "b9ead607f2fd868541ae54576c6b1e240445a1a3bcc80f3730cafc4758726256"
+    },
+    {
+      "path": "missions/flussufer.lua",
+      "sha256": "edda548410b341c28d5e2ead1961e51fa0e362c87e3808b0ea92f4c17f2049c6"
+    },
+    {
+      "path": "missions/funkstille.lua",
+      "sha256": "8cf2e2cf8e9ab687bb840ee5d4f6547e29b9f2c8b063ce6919245aa8177105de"
+    },
+    {
+      "path": "missions/hoehenlinie.lua",
+      "sha256": "dd213aa162e4e96bd6324d26407d74135143827223b7059d9fdeeb6a54dc2eb0"
+    },
+    {
+      "path": "missions/index.txt",
+      "sha256": "098ba90996c86e4957ec88cf540a6d18f58a3d6c4f425b93bada78fa3cbba077"
+    },
+    {
+      "path": "vendor/lua/README.md",
+      "sha256": "1e92d4355e9ca2928137aa6ab8e04206317f130c23218d5848001b4c5ab7f831"
+    },
+    {
+      "path": "vendor/lua/lapi.c",
+      "sha256": "7de4e815bf408b8916a71f785aa3aaac047e16edac047cd263eeeeef3ae9d841"
+    },
+    {
+      "path": "vendor/lua/lapi.h",
+      "sha256": "bec7a4282df1dd51c772b6edfbb0e29e5e01632398ae31d0878789143dff28c3"
+    },
+    {
+      "path": "vendor/lua/lauxlib.c",
+      "sha256": "ecfcf916a21a7f7ea4f576afbe008f36ee6c230bcfc3b4dc17d906ef57d501b2"
+    },
+    {
+      "path": "vendor/lua/lauxlib.h",
+      "sha256": "67bb2e7a372e428571975e8ff6d087f022da76e531e3bccdb4336c3934a8c60c"
+    },
+    {
+      "path": "vendor/lua/lcode.c",
+      "sha256": "64d35eb1c7a5b02b2c0c8aeb9f15050e7a7056b37d15f7a8826fce2d96bb9131"
+    },
+    {
+      "path": "vendor/lua/lcode.h",
+      "sha256": "71169a0566560a2ec51917ed899ebca3393f2488eabe5293b6e1afd78802bc5e"
+    },
+    {
+      "path": "vendor/lua/ldebug.c",
+      "sha256": "98094b921dbae78c1ecd72943570fe96ae31a633e13f4005e5d81647a1427f82"
+    },
+    {
+      "path": "vendor/lua/ldebug.h",
+      "sha256": "531d63d4f3729e80e123707c2a97ba08ca735ba3569751846f67d1619d3fe301"
+    },
+    {
+      "path": "vendor/lua/ldo.c",
+      "sha256": "b58e271a20fcd38fa41557fa08fd7dcd96d56251fe7828a7d8380a8330ed357d"
+    },
+    {
+      "path": "vendor/lua/ldo.h",
+      "sha256": "562ab0da32295bd71e49fd91c06d762c6bb152e2399801197e014eb49697bcec"
+    },
+    {
+      "path": "vendor/lua/lfunc.c",
+      "sha256": "93270ee0b4b1aeb0950ccd9edb88e6be9e73ea029814625f04ad5f67c51aa709"
+    },
+    {
+      "path": "vendor/lua/lfunc.h",
+      "sha256": "80c05efca4c94750f2e8e815669b59ed75b84b19933d24285509dd58f2ac0d06"
+    },
+    {
+      "path": "vendor/lua/lgc.c",
+      "sha256": "cc54c5fe52fac83ef63c97a0b472de410b1f66d659e93c29408af30d979b5114"
+    },
+    {
+      "path": "vendor/lua/lgc.h",
+      "sha256": "70059721e5fee18bbc289cabace35dcbc8c72fa2147dad11cf0198a6ea9fbeaa"
+    },
+    {
+      "path": "vendor/lua/llex.c",
+      "sha256": "b947617e3adeb104ea90c28354d7ef80abfe6f577efa1972d56675fd80890077"
+    },
+    {
+      "path": "vendor/lua/llex.h",
+      "sha256": "73aee22a5c454465ac4e2970e4618ddbca9a47370173513f13022e94e5d38eeb"
+    },
+    {
+      "path": "vendor/lua/llimits.h",
+      "sha256": "22cf123c846abe6180a53cb14ee52cc92d10f594da1c91dbb0f12960d1f75c68"
+    },
+    {
+      "path": "vendor/lua/lmathlib.c",
+      "sha256": "8da5398f26e7108cd69042dd4d14960f4289f19e1d815de3049fd4bd7f92c16a"
+    },
+    {
+      "path": "vendor/lua/lmem.c",
+      "sha256": "13455f7b5fd1cebdc227a3e7a3b01d09fb02ef28e05d5ce5cd64729bfb8a3236"
+    },
+    {
+      "path": "vendor/lua/lmem.h",
+      "sha256": "11612383c7d6b26d7d38564445a5f5ed80e6f2344ebc7cc7cacce7e76766e8ba"
+    },
+    {
+      "path": "vendor/lua/lobject.c",
+      "sha256": "d408bfadb5c485c7b4c2d8d614166e370bb2fad41fc48ae061e423092559f445"
+    },
+    {
+      "path": "vendor/lua/lobject.h",
+      "sha256": "e051401d75cf5793a55eba62c768beec8a401bb0c671ca02bd4d412dd765eb0c"
+    },
+    {
+      "path": "vendor/lua/lopcodes.h",
+      "sha256": "75a5ed87b6caa25542cb90ff8f8000e551e94501fec75dbb716d3e3fac0aeb79"
+    },
+    {
+      "path": "vendor/lua/lparser.c",
+      "sha256": "e780d700762f304429be58a92cfd5e7c0d356aeb5ad8f1a9b91ead3e241dd342"
+    },
+    {
+      "path": "vendor/lua/lparser.h",
+      "sha256": "76e1c4e4b44bb1e14984cba9440238f997fc7334ff53d64ff700684cfb1c7017"
+    },
+    {
+      "path": "vendor/lua/lstate.c",
+      "sha256": "c62cbd5854360fdad909ff1bdf5910c3458bc78d12ab279cc0bc5076c5ecdf98"
+    },
+    {
+      "path": "vendor/lua/lstate.h",
+      "sha256": "cc4b7871c3d46958ee4d941510cbc570cb55c4937d3da77000a1c51ede8480a9"
+    },
+    {
+      "path": "vendor/lua/lstring.c",
+      "sha256": "f6d3c03f0083b0e642d93e6a82e11c0607bf414f85d9d3c33843ce5e11067fbb"
+    },
+    {
+      "path": "vendor/lua/lstring.h",
+      "sha256": "4feb6e39dc41d847173929885e1a895d380253b468ab2b093b05768555b1c1c8"
+    },
+    {
+      "path": "vendor/lua/ltable.c",
+      "sha256": "58154fb54cae5dc69c2c055c0466245911f52c830a5b2932b01a994b96d4401d"
+    },
+    {
+      "path": "vendor/lua/ltable.h",
+      "sha256": "5f7143074f521d808b1a7b7ea8113ea92fbe9a6685e25eb2226a54c9d97cc978"
+    },
+    {
+      "path": "vendor/lua/ltm.c",
+      "sha256": "697845eb37e6ba0c9e85f496562116696d4b73707889f869847fc80438509aba"
+    },
+    {
+      "path": "vendor/lua/ltm.h",
+      "sha256": "ef399ca5af756aec4cc701b52cac5afb1f0d265917c54a9817b2ee20df89f9d1"
+    },
+    {
+      "path": "vendor/lua/lua.h",
+      "sha256": "ecf14d8b6eb040d337ac52d4b8b39d84e3e0a95afd414206825fd07ad14220e7"
+    },
+    {
+      "path": "vendor/lua/luadebug.h",
+      "sha256": "c039bd07a93654ffe9ef0f59de46393e773a19b413efa4b7d6a225db2e8cf72a"
+    },
+    {
+      "path": "vendor/lua/lualib.h",
+      "sha256": "4dde9c616be6ce7de5e29ca108583cef963cf73020c0a3ab487ef7f2387b92d8"
+    },
+    {
+      "path": "vendor/lua/lundump.c",
+      "sha256": "7f37de96c114de2bd37de63340487926b2004b9667295f1dd2b865b78505c157"
+    },
+    {
+      "path": "vendor/lua/lundump.h",
+      "sha256": "5ab39d5cc7d768835cea8d1dc075be7a729e2de6bf6c2bd0b054928c9283e89f"
+    },
+    {
+      "path": "vendor/lua/lvm.c",
+      "sha256": "80f99c2c31963e175f7a83c36a4ca0ddb24c0fe871c8148dc3219ce1efe8c65e"
+    },
+    {
+      "path": "vendor/lua/lvm.h",
+      "sha256": "6aaeffc3d2e5e52ee2146a95278ec5a15cad147bde4f486291f648fac5896e21"
+    },
+    {
+      "path": "vendor/lua/lzio.c",
+      "sha256": "015c1f2b6f46a536f3b911e4ae1156e1f0fa21367a63d053675fed1551a8bf16"
+    },
+    {
+      "path": "vendor/lua/lzio.h",
+      "sha256": "be259449bd1fb99b1cb9b5dbfcc5a0f6afbf27e22836e76429f4aa8cd4c29e07"
     },
     {
       "path": "tools/benchmark.py",
@@ -404,7 +616,7 @@
     },
     {
       "path": "tests/arsenal_network.py",
-      "sha256": "60bb936873a916ebb4b0fab84afe3846ad25908118d1cfb9c6d63f529be378b2"
+      "sha256": "02095f559141c6ba2e66c2689b64fad405f0cde135d7afd7da604650d62a027c"
     },
     {
       "path": "tests/audio_integration.py",
@@ -427,8 +639,12 @@
       "sha256": "05e1b4898a49239ea324db40ea2e17cffec2d9189d572410b3727cf425f0c3bc"
     },
     {
+      "path": "tests/editor_ui.py",
+      "sha256": "ddf852193da9ce78877cb8fb42a2774d113707dac3465aa5864c075fa8c27982"
+    },
+    {
       "path": "tests/ferry_network.py",
-      "sha256": "c246be9ce02515c237836def72b7d8f71c5bd39d527db6cb80f746504564899a"
+      "sha256": "26d2e0299fa362aa0510ecf7af71b624bdcb8caf55128e8919c5bff37b162a65"
     },
     {
       "path": "tests/forest_test.py",
@@ -452,7 +668,19 @@
     },
     {
       "path": "tests/integration.py",
-      "sha256": "9db1e5d738c0f1cb80f08b26d72e92a1dd7840601325ab31835a6f7e5940b2e9"
+      "sha256": "e2e7611dad55637185e6ca02459dc4f027e232b77165dbb9d72c7b3f2091f967"
+    },
+    {
+      "path": "tests/mission_result.py",
+      "sha256": "21f4dcc66a0ea15d8b4dcf2ec20782e2020146a6bea7bdf768c3a6a184e0a06f"
+    },
+    {
+      "path": "tests/mission_result_test.c",
+      "sha256": "1b1c560eabe5492f89248f9fc3ffb26a85a54e07abb96974f3e8b144ffe4ac57"
+    },
+    {
+      "path": "tests/missions_test.c",
+      "sha256": "1e7bfe0c7e6d12a9ab7fcda845da0a59df61d6ac3a7501720845c945edaeea28"
     },
     {
       "path": "tests/osm_test.py",
@@ -480,7 +708,7 @@
     },
     {
       "path": "tests/swimming_network.py",
-      "sha256": "29aea0d4e322360690899a6bd55be8ac20bc1978e18caea55855425c30a75ab2"
+      "sha256": "a64aa8c7b1f982d8f8616f699531ebdb781aeecbf62293bfdd28251db2873ebf"
     },
     {
       "path": "tests/transit_test.py",
@@ -500,7 +728,7 @@
     },
     {
       "path": "scripts/build-linux-release.py",
-      "sha256": "efd87a2d043bb954d2d20f50a1a822c9fca071639c6945501a0473f6e7ed6f25"
+      "sha256": "81df7ac11b583ed9a8b27b3e82e4a90dc6cdf2ab730782c9af6c05bf364fabc9"
     },
     {
       "path": "scripts/build-sdl12.py",
@@ -508,7 +736,7 @@
     },
     {
       "path": "scripts/build-windows.py",
-      "sha256": "3c0911473247bab4660b8ab3ca55b1c5c9ed2853496258837eb1cee7cb169550"
+      "sha256": "74e0aaebd1f524de6f3f65d507b643b9d2a09b9c8d75573a994257b4500c55c4"
     },
     {
       "path": "scripts/linux_binary.py",
@@ -516,7 +744,7 @@
     },
     {
       "path": "scripts/package-game.py",
-      "sha256": "9f90cb17df9af4ced5229e397e36c0a7089956126d4c27bb72e464c323a6854a"
+      "sha256": "6b336a26bd43b1b1ade5d3e21a59c1111bf7dee74fe1f0558b13a491f67ac6a3"
     },
     {
       "path": "scripts/prepare-logo.py",
@@ -524,7 +752,7 @@
     },
     {
       "path": "scripts/prepare-source-release.py",
-      "sha256": "f4d2a5540695e610af4bead5da92aa87b1cd94c2afacdf1f9f79a940b9ca6a99"
+      "sha256": "a7602695797a3690c44fbc826f5ba807c29cbfdfd22c22423beee5991ede6b70"
     },
     {
       "path": "scripts/sdl12_patches.py",
@@ -643,6 +871,10 @@
       "sha256": "9cc5beec353af4694dead62698d90d32ca607861c43910dd54de42750ab308f5"
     },
     {
+      "path": "LICENSES/Lua-4.0.txt",
+      "sha256": "c1cfb9b1dfefcd570ae07258045f0929ea4500bc9c215d69bcfabf9a665564da"
+    },
+    {
       "path": "LICENSES/ODbL-1.0.txt",
       "sha256": "77d2692c3d64efdd4db18dce2407699baf62930e2b50d6e5ed90b48acf16b7c1"
     },
@@ -652,7 +884,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "b8656f3c2060eb525d4daae1e2486d2041c71525eb9240cbf8ad054c084a1369"
+      "sha256": "d882baa68392fa0555f7243679a4797b40662172e2c9957c94487abfb3f6c0f1"
     }
   ]
 }

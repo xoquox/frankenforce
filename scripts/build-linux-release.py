@@ -36,10 +36,11 @@ cd SDL-1.2.15
 CPPFLAGS=-I/tmp/ff-deps/include LDFLAGS=-L/tmp/ff-deps/lib CFLAGS='-O2 -march=x86-64 -mtune=generic' ./configure --prefix=/tmp/ff-sdl --enable-shared --disable-static --enable-audio --enable-alsa --enable-alsa-shared --disable-pulseaudio --disable-esd --disable-arts --disable-cdrom --disable-joystick --disable-video-opengl --disable-video-dga --disable-video-fbcon --disable-video-directfb --disable-video-svga --disable-video-aalib --enable-video-x11 --enable-x11-shared
 make -j2
 make install
-gcc -std=c99 -O2 -march=x86-64 -mtune=generic -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -DFF_X11 -DFF_ALSA_MIDI -I/tmp/ff-deps/include -I/tmp/ff-build/zlib-1.2.13 $(/tmp/ff-sdl/bin/sdl-config --cflags) /input/src/*.c -o /out/frankenforce -L/tmp/ff-sdl/lib -L/tmp/ff-deps/lib -Wl,-rpath,'$ORIGIN/lib' -lSDL /tmp/ff-build/zlib-1.2.13/libz.a -lX11 -lasound -lm -lrt -ldl -lpthread
+gcc -std=c99 -O2 -march=x86-64 -mtune=generic -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -DFF_X11 -DFF_ALSA_MIDI -I/tmp/ff-deps/include -I/tmp/ff-build/zlib-1.2.13 $(/tmp/ff-sdl/bin/sdl-config --cflags) /input/src/*.c /input/vendor/lua/*.c -o /out/frankenforce -L/tmp/ff-sdl/lib -L/tmp/ff-deps/lib -Wl,-rpath,'$ORIGIN/lib' -lSDL /tmp/ff-build/zlib-1.2.13/libz.a -lX11 -lasound -lm -lrt -ldl -lpthread
+gcc -std=c99 -O2 -march=x86-64 -mtune=generic -Wall -Wextra -pedantic -D_POSIX_C_SOURCE=200112L -DFF_X11 -DFF_ALSA_MIDI -I/tmp/ff-deps/include -I/tmp/ff-build/zlib-1.2.13 $(/tmp/ff-sdl/bin/sdl-config --cflags) /input/editor/main.c -I/input/src @EDITOR_SOURCES@ /input/vendor/lua/*.c -o /out/frankenforce-editor -L/tmp/ff-sdl/lib -L/tmp/ff-deps/lib -Wl,-rpath,'$ORIGIN/lib' -lSDL /tmp/ff-build/zlib-1.2.13/libz.a -lX11 -lasound -lm -lrt -ldl -lpthread
 cp -L /tmp/ff-sdl/lib/libSDL-1.2.so.0 /out/lib/libSDL-1.2.so.0
 cp -L /tmp/ff-deps/lib/libasound.so.2 /out/test-runtime/libasound.so.2
-strip /out/frankenforce /out/lib/libSDL-1.2.so.0
+strip /out/frankenforce /out/frankenforce-editor /out/lib/libSDL-1.2.so.0
 readelf -l /out/frankenforce
 readelf -d /out/frankenforce
 readelf --version-info /out/frankenforce /out/lib/libSDL-1.2.so.0
@@ -59,7 +60,13 @@ def build(offline):
     source=inputs/'src';source.mkdir(exist_ok=True)
     for path in (ROOT/'src').iterdir():
         if path.suffix in ('.c','.h'):shutil.copy2(path,source/path.name)
-    (inputs/'build.sh').write_text(COMMAND)
+    for cached in (inputs/'vendor/lua').glob('*'):
+        if cached.is_file():cached.chmod(cached.stat().st_mode | 0o200)
+    shutil.copytree(ROOT/'vendor/lua',inputs/'vendor/lua',dirs_exist_ok=True)
+    (inputs/'editor').mkdir(exist_ok=True)
+    shutil.copy2(ROOT/'editor/main.c',inputs/'editor/main.c')
+    common=' '.join('/input/src/'+p.name for p in sorted((ROOT/'src').glob('*.c')) if p.name!='main.c')
+    (inputs/'build.sh').write_text(COMMAND.replace('@EDITOR_SOURCES@',common))
     docker=['docker','run','--rm','--network','none','--user',f'{os.getuid()}:{os.getgid()}',
             '-v',f'{inputs.resolve()}:/input:ro','-v',f'{out.resolve()}:/out',IMAGE,'bash','/input/build.sh']
     with (out/'build.log').open('w') as log:subprocess.run(docker,stdout=log,stderr=subprocess.STDOUT,check=True)

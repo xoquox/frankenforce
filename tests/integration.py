@@ -5,7 +5,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
 def header(kind,player,seq,token,map_hash):
-    return b'FF10'+bytes([10,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
+    return b'FF11'+bytes([11,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 
 def receive(sock,kind,timeout=3):
     deadline=time.monotonic()+timeout
@@ -27,7 +27,7 @@ def run():
                     assert server.poll() is None,(tmp/'server.log').read_text()
                     assert time.monotonic()<deadline,'Server startup timeout'
                     time.sleep(.025)
-                map_hash=int(re.search(r'Karte ([0-9a-f]{8})',(tmp/'server.log').read_text())[1],16)
+                map_hash=int(re.search(r'Netzkarte ([0-9a-f]{8})',(tmp/'server.log').read_text())[1],16)
                 with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
                     probe.settimeout(3);probe.connect(('127.0.0.1',port))
                     probe.send(b'invalid')
@@ -35,7 +35,7 @@ def run():
                     assert struct.unpack_from('!I',reply,20)[0]==1,'Wrong-map handshake must be rejected'
                     hello=bytearray(header(1,255,2,123,map_hash));hello[7]=15<<4
                     probe.send(hello);reply=receive(probe,3)
-                    assert len(reply)==1444,'Snapshot must stay below MTU'
+                    assert len(reply)==1452,'Snapshot must stay below MTU'
                     assert reply[7]==1,'Host mission must be in snapshots'
                     player=reply[6];offset=24+player*44
                     assert (struct.unpack_from('!I',reply,offset+40)[0]>>20)&15==15,'Selected face must reach the server and snapshots'
