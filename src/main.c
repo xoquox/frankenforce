@@ -132,7 +132,7 @@ static int self_test(void) {
   actor_spawn(0);
   CHECK(game.mission == 2 && game.actors[0].ammo == 10 &&
         game.actors[0].hp == 125);
-  CHECK(fabsf(game.spawn_z - map.spawn_z) > 200);
+  CHECK(hypotf(game.spawn_x-map.spawn_x,game.spawn_z-map.spawn_z)>200);
   game.actors[0].hp = 0;
   game.actors[0].respawn = .01f;
   game_step(STEP);
@@ -685,7 +685,7 @@ static void mission_result(App*a){
     a->round=game.round;a->victory_seen=false;round_camera(a);
     if(a->menu.page==UI_SUCCESS){menu_open(&a->menu,UI_CLOSED);capture(a,true);}
   }
-  if(a->window && game.won && !a->victory_seen && !net_finished(a->net) && a->menu.page==UI_CLOSED){
+  if(a->window && (game.won || game.failed) && !a->victory_seen && !net_finished(a->net) && a->menu.page==UI_CLOSED){
     a->victory_seen=true;menu_open(&a->menu,UI_SUCCESS);capture(a,false);
     int id=net_id(a->net);game.actors[id>=0?id:0].input=(Input){0};
   }
@@ -734,7 +734,7 @@ static void action(App *a, UiAction command) {
     start_session(a);
     break;
   case UI_RESTART:
-    if(a->active && a->mode!=MODE_JOIN && game.won){
+    if(a->active && a->mode!=MODE_JOIN && (game.won || game.failed)){
       game_restart();round_camera(a);a->round=game.round;a->victory_seen=false;
       menu_open(&a->menu,UI_CLOSED);capture(a,true);
     }
@@ -1548,9 +1548,14 @@ int main(int argc, char **argv) {
       fprintf(
           f,
           ",\"session_active\":%s,\"menu_page\":%d,\"mission\":%d,\"weapon\":%"
-          "d,\"kit\":%d,\"ammo\":%d,\"hp\":%.2f,\"ui_test_stage\":%d}\n",
+          "d,\"kit\":%d,\"ammo\":%d,\"hp\":%.2f,\"ui_test_stage\":%d",
           app.active ? "true" : "false", app.menu.page, game.mission, a->weapon,
           a->kit, a->ammo, a->hp, test.stage);
+      fprintf(f,",\"goal_count\":%d,\"object_count\":%d,\"failed\":%d,\"goals\":[",game.goal_count,game.object_count,game.failed);
+      for(int k=0;k<game.goal_count;k++)fprintf(f,"%s%d",k?",":"",game.objectives[k].done);
+      fputs("],\"objects\":[",f);
+      for(int k=0;k<game.object_count;k++){ObjectState*o=&game.objects[k];fprintf(f,"%s{\"x\":%.3f,\"z\":%.3f,\"hp\":%.2f,\"state\":%d,\"uses\":%d}",k?",":"",o->x,o->z,o->hp,o->state,o->uses);}
+      fputs("]}\n",f);
       fclose(f);
     } else
       perror(report);

@@ -1,5 +1,7 @@
 mission("FUNKSTILLE", "Drei Funkstellen sichern und das Netz wiederherstellen.", "SEKTOR 01 / ORTSRAND", "data/sector-01.dcm.gz")
-start(map_spawn_x, map_spawn_z)
+start(map_spawn_x+500, map_spawn_z+400)
+waypoint(map_spawn_x+400,map_spawn_z+250)
+waypoint(map_spawn_x+250,map_spawn_z+100)
 goal(map_spawn_x + 0, map_spawn_z + -95, 0, "A: E HALTEN - SICHERN")
 goal(map_spawn_x + 220, map_spawn_z + -245, 0, "B: E HALTEN - SICHERN")
 goal(map_spawn_x + -190, map_spawn_z + -390, 0, "C: E HALTEN - SICHERN")
@@ -15,7 +17,7 @@ enemy(map_spawn_x + -173.0940338, map_spawn_z + -383.8203313, 3.14159265, 0, 0, 
 
 -- LOGIC
 function on_tick()
-  for i=1,3 do
+  for i=1,goal_count do
     if not done(i) then update_goal(i) end
   end
 end

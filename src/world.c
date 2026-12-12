@@ -80,7 +80,7 @@ static bool read_crc(gzFile f, void *p, unsigned n) {
   map.hash = (uint32_t)crc32(map.hash, p, n);
   return true;
 }
-static void face_normal(Face *f) {
+void world_face_normal(Face *f) {
   float ax = f->v[1].x - f->v[0].x, ay = f->v[1].y - f->v[0].y,
         az = f->v[1].z - f->v[0].z;
   float bx = f->v[2].x - f->v[0].x, by = f->v[2].y - f->v[0].y,
@@ -118,6 +118,7 @@ static bool build_indices(void) {
   }
   if (refs > 1000000)
     return false;
+  map.base_refs=map.ref_capacity=(uint32_t)refs;
   map.building_refs = allocate(refs * sizeof(BuildingRef));
   if (!map.building_refs)
     return false;
@@ -389,7 +390,7 @@ bool map_load(const char *path) {
             fabsf(v->u) > 20000 || fabsf(v->v) > 20000)
           ok = false;
       }
-      face_normal(face);
+      world_face_normal(face);
     }
   }
   if(ok && (!memcmp(h,"DCMAP013",8) || !memcmp(h,"DCMAP014",8) || !memcmp(h,"DCMAP015",8))) {
@@ -423,6 +424,7 @@ bool map_load(const char *path) {
     map_free();
     return false;
   }
+  map.scene_base=map.building_capacity=map.building_count;
   snprintf(map.path,sizeof map.path,"%s",path);
   printf("Karte: %dx%d, %u Objekte, %u Baeume, Karte %08x, Speicher %.2f "
          "MiB\n",
@@ -448,6 +450,7 @@ void map_free(void) {
       free(map.buildings[i].faces);
     }
   free(map.buildings);
+  free(map.scene_heads);
   free(map.building_heads);
   free(map.building_refs);
   free(map.block_max);
@@ -513,18 +516,18 @@ static bool face_above(const Face *f,float x,float z) {
 static float building_top(const Building *b,float x,float z) {
   if(BUILDING_STYLE(b)==FERRY)return map.ferry_route[4];
   float height=b->eaves+b->rise*fmaxf(0,1-fabsf(-x*b->uz+z*b->ux-b->middle)/b->half);
-  if((b->variant&SURVEYED_GEOMETRY) || BUILDING_STYLE(b)==BRIDGE) {
+  if((b->variant&SURVEYED_GEOMETRY) || (BUILDING_STYLE(b)==BRIDGE || BUILDING_STYLE(b)==MISSION_MESH)) {
     height=b->base;
     for(uint32_t j=0;j<b->face_count;j++) {
       const Face *f=&b->faces[j];
-      if(f->ny<=.00001f || (BUILDING_STYLE(b)!=BRIDGE && f->material!=1) || !face_above(f,x,z))continue;
+      if(f->ny<=.00001f || (BUILDING_STYLE(b)!=BRIDGE && BUILDING_STYLE(b)!=MISSION_MESH && f->material!=1) || !face_above(f,x,z))continue;
       height=fmaxf(height,(f->plane-f->nx*x-f->nz*z)/f->ny);
     }
   }
   return height;
 }
 static float building_bottom(const Building *b,float x,float z) {
-  if(BUILDING_STYLE(b)!=BRIDGE)return b->base;
+  if(BUILDING_STYLE(b)!=BRIDGE && BUILDING_STYLE(b)!=MISSION_MESH)return b->base;
   for(uint32_t j=0;j<b->face_count;j++) {
     const Face *f=&b->faces[j];
     if(f->ny<-.1f && face_above(f,x,z))return (f->plane-f->nx*x-f->nz*z)/f->ny;
@@ -638,21 +641,24 @@ float vegetation_visibility(float x,float y,float z,float tx,float ty,float tz) 
   }
   return value;
 }
-static bool can_place(float x,float z,float feet,float height) {
+bool building_blocks(const Building *b,float x,float z,float feet,float height) {
+  if(BUILDING_STYLE(b)==INTERIOR)return interior_wall(b,x,z,feet,height,.24f);
+  return !ground_surface(BUILDING_STYLE(b)) && in_footprint(b,x,z) &&
+    feet+height>building_bottom(b,x,z)+.02f && feet<building_top(b,x,z)-.05f && building_top(b,x,z)>feet+.45f;
+}
+bool actor_can_place(float x,float z,float feet,float height) {
   if(trunk_overlap(x,z,feet,height))return false;
   if(!(x>5 && z>5 && x<map.extent-5 && z<map.extent-5 && hypotf(x-2048,z-2048)<1995))return false;
   if(!map.building_heads)return !map.building_count?map.kind[cell_at(x,z)]!=5:true;
   int block=((int)z/32)*map.block_n+(int)x/32;
   for(int32_t ref=map.building_heads[block];ref>=0;ref=map.building_refs[ref].next) {
     const Building *b=&map.buildings[map.building_refs[ref].building];
-    if(BUILDING_STYLE(b)==INTERIOR){if(interior_wall(b,x,z,feet,height,.24f))return false;continue;}
-    if(!ground_surface(BUILDING_STYLE(b)) && in_footprint(b,x,z) &&
-       feet+height>building_bottom(b,x,z)+.02f && feet<building_top(b,x,z)-.05f && building_top(b,x,z)>feet+.45f)return false;
+    if(building_blocks(b,x,z,feet,height))return false;
   }
   return true;
 }
 static bool walkable(float x,float z) {
-  return map.kind[cell_at(x,z)]!=4 && can_place(x,z,ground_at(x,z),1.75f);
+  return map.kind[cell_at(x,z)]!=4 && actor_can_place(x,z,ground_at(x,z),1.75f);
 }
 int water_state_at(float x,float z,float feet) {
   if(map.kind[cell_at(x,z)]!=4 || feet>ground_at(x,z)+.6f || support_at(x,z,feet)>ground_at(x,z)+.005f)return WATER_DRY;
@@ -676,7 +682,7 @@ static float ceiling_at(float x,float z,float feet) {
         float bottom=(f->plane-f->nx*x-f->nz*z)/f->ny;if(bottom>feet+.1f)lowest=fminf(lowest,bottom);}
       continue;
     }
-    if(BUILDING_STYLE(b)!=BRIDGE || !in_footprint(b,x,z))continue;
+    if((BUILDING_STYLE(b)!=BRIDGE && BUILDING_STYLE(b)!=MISSION_MESH) || !in_footprint(b,x,z))continue;
     float bottom=building_bottom(b,x,z);if(bottom>feet+.1f)lowest=fminf(lowest,bottom);
   }
   return lowest;
@@ -722,8 +728,9 @@ void actor_spawn(int id) {
     a->goal_x=a->x;a->goal_z=a->z;
 
   }
-  free_spot(&a->x, &a->z);
-  a->y = ground_at(a->x, a->z) + 1.75f;
+  float elevation=id>=PLAYERS?missions[game.mission].enemies[id-PLAYERS].height:0;
+  if(elevation<=0)free_spot(&a->x, &a->z);
+  a->y = support_at(a->x,a->z,ground_at(a->x,a->z)+elevation)+1.75f;
   a->yaw = id<PLAYERS?PI:missions[game.mission].enemies[id-PLAYERS].yaw;
   if (id < PLAYERS) {
     // Start along the road rather than facing the nearest facade.
@@ -743,9 +750,9 @@ void actor_spawn(int id) {
     }
   }
 }
-void mission_points(int mission,float *x,float *z,Point goals[OBJECTIVES]) {
+void mission_points(int mission,float *x,float *z,Point goals[MAX_OBJECTIVES]) {
   const Mission *m=&missions[mission];*x=m->spawn_x;*z=m->spawn_z;free_spot(x,z);
-  for(int k=0;k<OBJECTIVES;k++){goals[k]=(Point){m->goals[k].x,m->goals[k].z};free_spot(&goals[k].x,&goals[k].z);}
+  for(int k=0;k<m->goal_count;k++){goals[k]=(Point){m->goals[k].x,m->goals[k].z};if(m->goals[k].kind<=GOAL_CLEAR || m->goals[k].kind==GOAL_RESCUE)free_spot(&goals[k].x,&goals[k].z);}
 }
 const char *mission_action(int mission,int goal) {
   return goal<0?"AUFTRAG ERFUELLT":missions[mission].goals[goal].label;
@@ -755,13 +762,16 @@ int mission_next(void){for(int k=0;k<OBJECTIVES;k++)if(!game.objectives[k].done)
 void game_init(void) { game_init_mission(0); }
 void game_init_mission(int mission) {
   if(!mission_count && !missions_load("missions/index.txt"))return;
+  mission_scene_clear();
   ferry_place(0);
   if (mission < 0 || mission >= MISSION_COUNT || (missions[mission].ferry_goal>=0 && (map.ferry_building<0 || (unsigned)map.ferry_building>=map.building_count || BUILDING_STYLE(&map.buildings[map.ferry_building])!=FERRY)))
     mission = 0;
   mission_restart(mission);
   memset(&game, 0, sizeof game);
   game.mission = mission;game.round=1;
-  Point goals[OBJECTIVES];mission_points(mission,&game.spawn_x,&game.spawn_z,goals);
+  game.goal_count=missions[mission].goal_count;game.object_count=missions[mission].object_count;
+  mission_scene_begin();
+  Point goals[MAX_OBJECTIVES];mission_points(mission,&game.spawn_x,&game.spawn_z,goals);
   for(int k=0;k<OBJECTIVES;k++)game.objectives[k]=(Objective){goals[k].x,goals[k].z,0,0};
   for (int i = PLAYERS; i < PLAYERS+missions[mission].enemy_count; i++)actor_spawn(i);
 
@@ -987,6 +997,7 @@ void combat_shoot(int id) {
 }
 static void explosion(Projectile *p) {
   uint32_t serial=++game.blast_serial;game.blasts[serial%SMOKES]=(Blast){p->x,p->y,p->z,0,serial,p->kind==W_SMOKE};
+  if(p->kind==W_FRAG)mission_object_blast(p->x,p->y,p->z,260);
   if(p->kind==W_FRAG)for(int i=0;i<ACTORS;i++) {
     Actor *a=&game.actors[i];if(!a->active || a->hp<=0 || (i<PLAYERS)==(p->owner<PLAYERS))continue;
     float d=hypotf(hypotf(a->x-p->x,a->z-p->z),actor_eye(a)-p->y);
@@ -1011,6 +1022,9 @@ void combat_advance(float dt) {
     if(length<.00001f)length=.00001f;
     float best=length,nx=0,ny=1,nz=0;Actor ray={.x=p->x,.y=p->y,.z=p->z};
     bool hit=ray_world(&ray,dx/length,dy/length,dz/length,&best,&nx,&ny,&nz);
+    float object_distance=best+.025f;
+    int object=mission_object_ray(p->x,p->y,p->z,dx/length,dy/length,dz/length,&object_distance);
+    if(object>=0 && object_distance<=best+.025f){best=fminf(best,object_distance);hit=true;}else object=-1;
     int target=-1,zone=0;
     if(!grenade)for(int j=0;j<ACTORS;j++) {
       Actor *a=&game.actors[j];if(j==p->owner || !a->active || a->hp<=0 || (j<PLAYERS)==(p->owner<PLAYERS))continue;
@@ -1025,7 +1039,7 @@ void combat_advance(float dt) {
     } else {
       if(target>=0 || hit) {
         if(target>=0){if(p->kind==W_HEAVY && zone!=HIT_HEAD){damage(target,p->owner,zone);if(game.actors[target].hp>0)damage(target,p->owner,zone);}else damage(target,p->owner,zone);}
-        else bullet_impact(p->x,p->y,p->z,nx,ny,nz);
+        else {if(object>=0)mission_object_damage(object,weapons[p->kind].damage*(p->kind==W_HEAVY?2:1));bullet_impact(p->x,p->y,p->z,nx,ny,nz);}
         p->active=0;if(trace->serial==p->serial)trace->duration=fmaxf(.001f,p->age-dt+dt*ratio);
       }
       if(p->travel>=weapons[p->kind].range || p->age>5)p->active=0;
@@ -1048,9 +1062,9 @@ static void movement(Actor *a, float dt) {
   float dx=(sinf(a->yaw)*f-cosf(a->yaw)*s)*speed*dt,dz=(cosf(a->yaw)*f+sinf(a->yaw)*s)*speed*dt;
   float old=support_at(a->x,a->z,feet),nx=a->x+dx,nz=a->z+dz;
   bool npc=a>=game.actors+PLAYERS;
-  if(can_place(nx,a->z,feet,body_height) && can_place(nx+copysignf(.4f,dx),a->z,feet,body_height) &&
+  if(actor_can_place(nx,a->z,feet,body_height) && actor_can_place(nx+copysignf(.4f,dx),a->z,feet,body_height) &&
      support_at(nx,a->z,feet)-old<.9f && (!npc || map.kind[cell_at(nx,a->z)]!=4))a->x=nx;
-  if(can_place(a->x,nz,feet,body_height) && can_place(a->x,nz+copysignf(.4f,dz),feet,body_height) &&
+  if(actor_can_place(a->x,nz,feet,body_height) && actor_can_place(a->x,nz+copysignf(.4f,dz),feet,body_height) &&
      support_at(a->x,nz,feet)-old<.9f && (!npc || map.kind[cell_at(a->x,nz)]!=4))a->z=nz;
   a->speed=hypotf(a->x-start_x,a->z-start_z)/dt;
   a->water_state=npc?WATER_DRY:water_state_at(a->x,a->z,feet);
@@ -1156,8 +1170,10 @@ static void enemy_step(Actor *a,int i,float dt) {
     if (a->patrol_wait<=0 || dist<1.2f) {
       const MissionEnemy *post=&missions[game.mission].enemies[i-PLAYERS];
       float angle=a->patrol_point++*2.4f+i*1.7f;
-      a->goal_x=post->x+sinf(angle)*10;a->goal_z=post->z+cosf(angle)*10;
-      free_spot(&a->goal_x,&a->goal_z);a->patrol_wait=10;
+      float radius=post->height>0?1:10;
+      a->goal_x=post->x+sinf(angle)*radius;a->goal_z=post->z+cosf(angle)*radius;
+      if(post->height<=0)free_spot(&a->goal_x,&a->goal_z);
+      a->patrol_wait=10;
     }
     turn_towards(a,a->goal_x,a->goal_z,dt,1.3f);a->pitch=0;
     if (fabsf(remainderf(atan2f(a->goal_x-a->x,a->goal_z-a->z)-a->yaw,2*PI))<.7f)
@@ -1249,7 +1265,7 @@ void game_step(float dt) {
     } else {
       int desired=(a->input.buttons&PRONE)?LIE:(a->input.buttons&CROUCH)?KNEEL:STAND;
       int previous=a->stance;a->stance=desired;
-      if(!can_place(a->x,a->z,a->y-1.75f,actor_height(a)))a->stance=previous;
+      if(!actor_can_place(a->x,a->z,a->y-1.75f,actor_height(a)))a->stance=previous;
       a->yaw = a->input.yaw;
       a->pitch = a->input.pitch;
       a->aiming = (a->input.buttons & FIRE) || a->cooldown > 0;
@@ -1276,5 +1292,44 @@ void game_step(float dt) {
   }
   combat_advance(dt);
   game_animate(dt);
+  mission_scene_step(dt);
   mission_tick(dt);
+}
+
+bool world_scene_reserve(unsigned count){
+  if(count>SCENE_PARTS || map.scene_base+count>MAX_BUILDINGS || !map.building_heads)return false;
+  if(!map.scene_heads){
+    map.scene_base=map.building_count;
+    size_t bytes=(size_t)map.block_n*map.block_n*sizeof(int32_t);
+    map.scene_heads=malloc(bytes);if(!map.scene_heads)return false;
+    memcpy(map.scene_heads,map.building_heads,bytes);map.memory_bytes+=bytes;
+  }
+  if(map.building_capacity<map.scene_base+count){
+    unsigned capacity=map.scene_base+count;
+    Building*p=realloc(map.buildings,(size_t)capacity*sizeof *p);if(!p)return false;
+    map.memory_bytes+=(capacity-map.building_capacity)*sizeof *p;
+    map.buildings=p;map.building_capacity=capacity;
+  }
+  if(map.ref_capacity<map.base_refs+SCENE_REFS){
+    unsigned capacity=map.base_refs+SCENE_REFS;
+    BuildingRef*p=realloc(map.building_refs,(size_t)capacity*sizeof *p);if(!p)return false;
+    map.memory_bytes+=(capacity-map.ref_capacity)*sizeof *p;
+    map.building_refs=p;map.ref_capacity=capacity;
+  }
+  return true;
+}
+bool world_scene_reindex(void){
+  if(!map.scene_heads)return true;
+  memcpy(map.building_heads,map.scene_heads,(size_t)map.block_n*map.block_n*sizeof(int32_t));
+  unsigned ref=map.base_refs;
+  for(unsigned i=map.scene_base;i<map.building_count;i++){
+    const Building*b=&map.buildings[i];if(b->point_count<3)continue;
+    int x0=(int)clampf(b->xmin/32,0,map.block_n-1),x1=(int)clampf(b->xmax/32,0,map.block_n-1);
+    int z0=(int)clampf(b->zmin/32,0,map.block_n-1),z1=(int)clampf(b->zmax/32,0,map.block_n-1);
+    for(int z=z0;z<=z1;z++)for(int x=x0;x<=x1;x++){
+      if(ref>=map.ref_capacity)return false;
+      int cell=z*map.block_n+x;map.building_refs[ref]=(BuildingRef){i,map.building_heads[cell]};map.building_heads[cell]=(int32_t)ref++;
+    }
+  }
+  return true;
 }

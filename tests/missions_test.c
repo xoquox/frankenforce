@@ -5,7 +5,7 @@
 #define CHECK(x) do { if(!(x)){fprintf(stderr,"MISSION FAIL %d: %s\n",__LINE__,#x);return 1;} }while(0)
 static void write_script(const char *s){FILE*f=fopen("/tmp/frankenforce-script-test.lua","wb");if(!f)exit(1);fputs(s,f);fclose(f);}
 int main(void){
-  CHECK(map_load("data/sector-01.dcm.gz"));CHECK(missions_load("missions/index.txt"));CHECK(mission_count==4);
+  CHECK(map_load("data/sector-01.dcm.gz"));CHECK(missions_load("missions/index.txt"));CHECK(mission_count==6);
   CHECK(missions[0].enemy_count==9 && missions[3].enemy_count==BOTS);
   CHECK(missions[3].ferry_goal==1 && missions[3].waypoint_count==2);
   uint32_t hash=missions_hash();CHECK(hash!=0);
@@ -28,7 +28,7 @@ int main(void){
   game.actors[0].x=game.objectives[2].x;game.actors[0].z=game.objectives[2].z;game.ferry_position=1;mission_tick(STEP);CHECK(!game.objectives[2].done);
   game.ferry_passengers=1;mission_tick(STEP);CHECK(game.won);
   m=missions[3];m.spawn_x+=4;CHECK(mission_save("/tmp/frankenforce-script-copy.lua",&m));Mission copy;CHECK(mission_read("/tmp/frankenforce-script-copy.lua",&copy));CHECK(copy.ferry_goal==1 && copy.enemy_count==BOTS && copy.spawn_x==m.spawn_x);
-  FILE*f=fopen("/tmp/frankenforce-script-copy.lua","rb");CHECK(f);char buffer[65537];size_t n=fread(buffer,1,sizeof buffer-1,f);fclose(f);buffer[n]=0;CHECK(strstr(buffer,"if done(2) and arrived() then complete(3) end"));
+  FILE*f=fopen("/tmp/frankenforce-script-copy.lua","rb");CHECK(f);char buffer[65537];size_t n=fread(buffer,1,sizeof buffer-1,f);fclose(f);buffer[n]=0;CHECK(strstr(buffer,"update_goal(i)"));
   f=fopen("/tmp/frankenforce-script-copy.lua","wb");CHECK(f);
   for(size_t i=0;i<n;i++){if(buffer[i]=='\n')fputc('\r',f);fputc(buffer[i],f);}CHECK(fclose(f)==0);
   CHECK(mission_save("/tmp/frankenforce-script-crlf.lua",&copy));CHECK(mission_read("/tmp/frankenforce-script-crlf.lua",&m));

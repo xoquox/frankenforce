@@ -761,7 +761,7 @@ static void triangle(View *v, ScreenVertex a, ScreenVertex b, ScreenVertex c,
   uint32_t flat =
       (face->material == 1 || face->material == 3) ? building->color | 0xff000000u : 0xffc5c6ad;
   if (face->material == 2 || face->material == 4 || face->material == 5) flat = gable;
-  if (profile == VEHICLE || profile==BRIDGE || profile==FERRY || profile==RAIL || (profile==INTERIOR && (face->material&0x01000000u))) flat = 0xff000000u | (face->material & 0xffffffu);
+  if (profile == MISSION_MESH || profile == VEHICLE || profile==BRIDGE || profile==FERRY || profile==RAIL || (profile==INTERIOR && (face->material&0x01000000u))) flat = 0xff000000u | (face->material & 0xffffffu);
   for (int y = top; y < bottom; y++) {
     float py = y + .5f, t = (py - a.y) * long_dy;
     ScreenVertex left = {a.x + (c.x - a.x) * t, py, a.iz + (c.iz - a.iz) * t,
@@ -898,6 +898,7 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
         hor = v->h * .5f + tanf(pitch) * focal;
   static BuildingOrder order[MAX_BUILDINGS];
   static uint32_t candidates[MAX_BUILDINGS],candidate_count,cached_hash;
+  unsigned static_count=map.scene_heads?map.scene_base:map.building_count;
   static bool cached_enabled;
   static const Building *cached_map;
   static int cell_x=-999,cell_z=-999,cached_heading;
@@ -909,7 +910,7 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
      bx!=cell_x || bz!=cell_z || heading!=cached_heading || cached_distance!=v->draw_distance || cached_fov!=field)) {
     candidate_count=0;float x=bx*32+16,z=bz*32+16,angle=(heading+.5f)*PI/16;
     float sy=sinf(angle),cy=cosf(angle),half=atanf(cone)+PI/32,cs=cosf(half),sn=sinf(half);
-    for(uint32_t i=0;i<map.building_count;i++) {
+    for(uint32_t i=0;i<static_count;i++) {
       const Building *b=&map.buildings[i];float radius=v->draw_distance*field+b->radius*(1+field)+24;
       float dx=b->cx-x,dz=b->cz-z,forward=dx*sy+dz*cy,right=-dx*cy+dz*sy;
       /* Cell offset is at most 23 m; the cone includes the entire heading bin. */
@@ -921,9 +922,10 @@ static void buildings(View *v, const Actor *cam, float yaw, float pitch) {
   }
   cached_enabled=cache;
   size_t count_order = 0;
-  for (uint32_t candidate = 0; candidate<(cache?candidate_count:map.building_count); candidate++) {
-    uint32_t i=cache?candidates[candidate]:candidate;
+  for (uint32_t candidate = 0; candidate<(cache?candidate_count+map.building_count-static_count:map.building_count); candidate++) {
+    uint32_t i=cache?(candidate<candidate_count?candidates[candidate]:static_count+candidate-candidate_count):candidate;
     const Building *b = &map.buildings[i];
+    if(b->point_count<3 || !b->face_count)continue;
     float dx = b->cx - cam->x, dz = b->cz - cam->z;
     float forward = dx * sy + dz * cy, right = -dx * cy + dz * sy;
     if (BUILDING_STYLE(b) == VEHICLE && forward-b->radius > 600*v->zoom) continue;
@@ -1031,6 +1033,39 @@ static void fallen_body(View *v,const Actor *body,const Actor *cam,float yaw,flo
   }
 }
 /* Small oriented chips on the hit surface, sharing the world's depth buffer. */
+static void civilian_limb(uint32_t*p,int x,int y,int tx,int ty,int radius,uint32_t color){
+  int steps=abs(tx-x)>abs(ty-y)?abs(tx-x):abs(ty-y);
+  for(int i=0;i<=steps;i++){int cx=x+(steps?(tx-x)*i/steps:0),cy=y+(steps?(ty-y)*i/steps:0);
+    for(int yy=cy-radius;yy<=cy+radius;yy++)for(int xx=cx-radius;xx<=cx+radius;xx++)if(xx>=0 && xx<48 && yy>=0 && yy<80 && (xx-cx)*(xx-cx)+(yy-cy)*(yy-cy)<=radius*radius)p[yy*48+xx]=color;
+  }
+}
+static void hostages(View*v,const Actor*cam,float yaw,float pitch){
+  static uint32_t images[8][10][48*80];static bool ready;
+  if(!ready){
+    ready=true;
+    for(int d=0;d<8;d++)for(int f=0;f<10;f++){
+      uint32_t*p=images[d][f];float phase=f>0 && f<9?2*PI*(f-1)/8:0,side=fabsf(sinf(d*PI/4));
+      int width=(int)(9-4*side),step=f?(int)(sinf(phase)*5):0;
+      uint32_t shirt=d<4?0xff7d8c99:0xff6d7d88,skin=0xffc19b78,pants=0xff615b4b;
+      civilian_limb(p,24-width/2,43,21-step,66,4,pants);civilian_limb(p,24+width/2,43,27+step,66,4,pants);
+      civilian_limb(p,21-step,66,18-step,69,3,0xff35382f);civilian_limb(p,27+step,66,30+step,69,3,0xff35382f);
+      for(int y=19;y<44;y++)for(int x=24-width;x<=24+width;x++)p[y*48+x]=shirt;
+      civilian_limb(p,24-width,23,24-width-2-step,43,3,shirt);civilian_limb(p,24+width,23,24+width+2+step,43,3,shirt);
+      if(!f){civilian_limb(p,24-width,41,23,38,2,skin);civilian_limb(p,24+width,41,25,38,2,skin);civilian_limb(p,22,38,26,38,1,0xff8a7047);}
+      else {civilian_limb(p,24-width-2-step,43,24-width-2-step,46,2,skin);civilian_limb(p,24+width+2+step,43,24+width+2+step,46,2,skin);}
+      civilian_limb(p,24,16,24,20,3,skin);
+      for(int y=4;y<18;y++)for(int x=18;x<31;x++)if((x-24)*(x-24)*2+(y-11)*(y-11)<55)p[y*48+x]=y<7 || (d>=3&&d<=5)?0xff4a4034:skin;
+      if(d<3 || d>5){p[10*48+21]=0xff494436;p[10*48+27]=0xff494436;}
+    }
+  }
+  for(int i=0;i<game.object_count;i++)if(missions[game.mission].objects[i].kind==OBJ_HOSTAGE){
+    ObjectState*s=&game.objects[i];Actor person={.x=s->x,.z=s->z,.y=s->y+1.75f,.yaw=s->yaw,.hp=s->hp,.face=i%FACE_COUNT};
+    if(s->hp<=0){person.death_time=1.1f;fallen_body(v,&person,cam,yaw,pitch);continue;}
+    unsigned dir=actor_view_direction(&person,cam->x,cam->z),frame=s->state==HOSTAGE_BOUND?0:9;
+    if(s->state==HOSTAGE_FOLLOW && s->follow>=0 && s->follow<PLAYERS && hypotf(game.actors[s->follow].x-s->x,game.actors[s->follow].z-s->z)>2.05f)frame=1+(unsigned)(s->stride*8)%8;
+    sprite(v,images[dir][frame],48,80,NULL,s->x,s->y-.2f,s->z,1.08f,2.05f,cam,yaw,pitch,NULL,NULL,0,-1,0);
+  }
+}
 static void impact_marks(View *v,const Actor *cam,float yaw,float pitch) {
   float sy=sinf(yaw),cy=cosf(yaw),hor=v->h*.5f+tanf(pitch)*v->focal;
   Building stamp={.variant=VEHICLE<<16};Face paint={.shade=1};
@@ -1140,6 +1175,12 @@ static void tactical_map(View *v, const Actor *a, bool full) {
     }
     if(m->waypoint_count)line(v,sx,sz,x0+(int)(m->goals[0].x/map.extent*size),y0+(int)(m->goals[0].z/map.extent*size),0xff819777);
   }
+  for(int i=0;i<game.object_count;i++){
+    int kind=missions[game.mission].objects[i].kind;ObjectState*o=&game.objects[i];
+    if(kind!=OBJ_HOSTAGE && kind!=OBJ_TOWER && kind!=OBJ_TRUCK && kind!=OBJ_PICKUP)continue;
+    int x=x0+(int)(o->x/map.extent*size),z=y0+(int)(o->z/map.extent*size);disc(v,x,z,2,o->hp>0?0xff9ecbda:0xff666b61);
+    if(full){char label[12];snprintf(label,sizeof label,"%c%d",kind==OBJ_HOSTAGE?'G':kind==OBJ_TOWER?'T':'F',i+1);text_draw(v,x+4,z+3,label,0xffa4c5cf,1);}
+  }
   int next=mission_next();
   if(next>=0) {
     int sx=x0+(int)(a->x/map.extent*size),sz=y0+(int)(a->z/map.extent*size);
@@ -1231,12 +1272,24 @@ static void combat_hud(View *v, const Actor *a, float yaw) {
   rect(v,157,25,4,6,a->ammo>0&&a->reload<=0?gold:dim);
   text_draw(v,169,25,a->reload>0?"LADEN":a->weapon==W_KNIFE?"MESSER":a->weapon>=W_FRAG?"WURF":a->weapon==W_RIFLE || a->weapon==W_SMG?"AUTO":"EINZEL",dim,1);
   int right=v->w-176;
-  snprintf(s,sizeof s,game.mission==3?"FLUSSUFER %d/%d  %02d:%02d":"FUNKNETZ %d/%d  %02d:%02d",done,OBJECTIVES,
+  snprintf(s,sizeof s,"ZIELE %d/%d  %02d:%02d",done,OBJECTIVES,
            (int)game.time/60,(int)game.time%60);
   text_draw(v,right,11,s,pale,1);
   nearest=mission_next();if(nearest>=0)distance=hypotf(a->x-game.objectives[nearest].x,a->z-game.objectives[nearest].z);
   if(nearest>=0)snprintf(s,sizeof s,"WEGPUNKT %c / %04d M",'A'+nearest,(int)distance);
-  else snprintf(s,sizeof s,game.mission==3?"FLUSSUFER GESICHERT":"ALLE FUNKPUNKTE AKTIV");
+  else snprintf(s,sizeof s,game.goal_count?"ALLE ZIELE ERFUELLT":"FREIER EINSATZ");
+  if(nearest>=0){
+    const MissionGoal*g=&missions[game.mission].goals[nearest];
+    if(g->kind==GOAL_ELIMINATE){int alive=0;for(int i=PLAYERS;i<ACTORS;i++)alive+=game.actors[i].active && game.actors[i].hp>0;snprintf(s,sizeof s,"GEGNER UEBRIG: %d",alive);}
+    if(g->kind==GOAL_RESCUE || g->kind==GOAL_DESTROY){
+      int total=0,complete=0;
+      for(int i=0;i<game.object_count;i++){int kind=missions[game.mission].objects[i].kind;
+        bool match=g->kind==GOAL_RESCUE?kind==OBJ_HOSTAGE:(g->target?i==g->target-1:(kind==OBJ_TRUCK || kind==OBJ_PICKUP));
+        if(match && (!g->target || i==g->target-1)){total++;complete+=g->kind==GOAL_RESCUE?game.objects[i].state==HOSTAGE_SAFE:game.objects[i].hp<=0;}
+      }
+      snprintf(s,sizeof s,g->kind==GOAL_RESCUE?"GEISELN GERETTET %d/%d":"FAHRZEUGE %d/%d",complete,total);
+    }
+  }
   text_draw(v,right,25,s,gold,1);
   if(v->zoom==1)gps(v,a);
   float heading=fmodf(180-yaw*180/PI+360,360);
@@ -1399,16 +1452,19 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
              b->speed>.15f?(int)roundf(-.014f*cosf(b->stride*4*PI)*112/2.08f):0,b->face,
            b->water_state==WATER_SWIM?(int)roundf(-.65f*sinf(dir*PI/4)*112/2.08f):0);
   }
+  hostages(v,&cam,yaw,pitch);
   uint32_t flag[16 * 48];
   for (int k = 0; k < OBJECTIVES; k++) {
     Objective *o = &game.objectives[k];
+    int kind=missions[game.mission].goals[k].kind;
+    if(kind==GOAL_ELIMINATE)continue;
     for (int y = 0; y < 48; y++)
       for (int x = 0; x < 16; x++)
         flag[y * 16 + x] = (x == 2 || x == 3) ? 0xffb6bbae
                            : (y > 2 && y < 19 && x > 3)
                                ? (o->done ? 0xff55b694 : 0xffe5b653)
                                : 0;
-    sprite(v, flag, 16, 48, NULL, o->x, ground_at(o->x, o->z), o->z, 1.8f, 5.4f,
+    if(kind==GOAL_CAPTURE)sprite(v, flag, 16, 48, NULL, o->x, ground_at(o->x, o->z), o->z, 1.8f, 5.4f,
            &cam, yaw, pitch,NULL,NULL,0,-1,0);
     float dx = o->x - cam.x, dz = o->z - cam.z,
           d = dx * sinf(yaw) + dz * cosf(yaw);
@@ -1490,6 +1546,8 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   (void)fps;
   for(int k=0;k<OBJECTIVES;k++) {
     Objective *o=&game.objectives[k];
+    int kind=missions[game.mission].goals[k].kind;
+    if(kind!=GOAL_CAPTURE && kind!=GOAL_CLEAR && kind!=GOAL_TOWER)continue;
     if (!o->done && hypotf(a->x - o->x, a->z - o->z) < 12) {
       text_draw(v, cx - 96, cy + 35, mission_action(game.mission,k), gold,
                 1);
@@ -1508,10 +1566,10 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
   if (help) {
     int x = v->w / 2 - 145, y = v->h / 2 - 68;
     rect(v, x - 8, y - 8, 306, 145, 0xff1b281d);
-    text_draw(v, x, y, game.mission==3?"AUFTRAG: FLUSSUFER SICHERN":"AUFTRAG: DREI FUNKPUNKTE AKTIVIEREN", gold, 1);
+    text_draw(v, x, y, missions[game.mission].name, gold, 1);
     text_draw(v, x, y + 17,
               "WASD / MAUS ODER PFEILE\nSHIFT RENNEN / LEER SPRINGEN\nC KNIEN / X LIEGEN: UMSCHALTEN\nLMB "
-              "SCHIESSEN / R NACHLADEN\n1-4 WAFFEN / RAD WECHSEL\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE FUNK/FAEHRE / "
+              "SCHIESSEN / R NACHLADEN\n1-4 WAFFEN / RAD WECHSEL\nRMB/Z ZIELFERNROHR; RAD ZOOM\nE INTERAGIEREN / "
               "ESC MENUE\nF5 AUFLOESUNG / F11 "
               "VOLLBILD\nM KARTE / F1 HILFE AUS",
               pale, 1);
@@ -1531,6 +1589,13 @@ void render(View *v, int player, float yaw, float pitch, bool tactical,
     snprintf(s, sizeof s, "VERWUNDET / RESPAWN %d", (int)ceilf(a->respawn));
     text_draw(v, cx - 78, cy - 20, s, gold, 1);
   }
+  int nearby=mission_object_at(a->x,a->z,3);
+  if(nearby>=0 && game.objects[nearby].hp>0){
+    int kind=missions[game.mission].objects[nearby].kind;
+    if(kind==OBJ_HOSTAGE && game.objects[nearby].state==HOSTAGE_BOUND)text_draw(v,cx-72,cy+60,"E: GEISEL BEFREIEN",gold,1);
+    if(kind==OBJ_AMMO){char hint[80];snprintf(hint,sizeof hint,"E: MUNITION / %d VORRAETE",game.objects[nearby].uses);text_draw(v,cx-86,cy+60,hint,gold,1);}
+  }
+  if(game.failed)text_draw(v,cx-90,44,"MISSION GESCHEITERT",0xffdf8d73,1);
   if (game.won)
     text_draw(v, cx - 90, 44, "MISSION ERFUELLT", gold, 1);
 

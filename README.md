@@ -54,23 +54,27 @@ Grafik- und Mausoptionen liegen unter `$XDG_CONFIG_HOME/frankenforce/settings.cf
 ## Missionseditor
 
 `./frankenforce-editor` öffnet die Kartenansicht mit Mausplatzierung für
-Spielerstart, Gegner, Wegpunkte und Ziele. Das Menü bietet Speichern,
+Spielerstart, Gegner, Wegpunkte, Ziele und temporäre Missionsobjekte. Das Menü bietet Speichern,
 Rückgängig, neue Missionen und die Übernahme in die Spielauswahl.
 Missionen werden vollständig als Lua-4.0-Skripte in `missions/` gespeichert.
 [Bedienung und Skriptfunktionen](missions/README.md).
 
 ## Missionen und Ausrüstung
 
-Alle vier Missionen verwenden dieselbe vorbereitete Karte **Sektor 01** mit verschiedenen Start-/Zielpunkten:
+Die sechs Missionen verwenden dieselbe vorbereitete Karte **Sektor 01** mit verschiedenen Start-/Zielpunkten:
+
+Die Startpunkte liegen außerhalb der bewachten Einsatzorte. Anmarschrouten sind in der Missionskarte eingezeichnet. Bei der Geiselbefreiung liegt der Sammelpunkt am Ausgangspunkt; die Befreiten müssen dorthin zurückbegleitet werden. Der Konvoi fährt über die Zufahrtsstraße bis in den Ortskern. Erreicht eines seiner Fahrzeuge das Fluchtziel, scheitert der Auftrag.
 
 | Mission | Einsatz |
 |---|---|
 | Funkstille | Funknetz am Ortsrand wiederherstellen |
-| Dorfpatrouille | Kontrollpunkte im Ortskern sichern |
-| Höhenlinie | Beobachtungsposten in den nördlichen Hügeln sichern |
+| Dorfpatrouille | Drei Geiseln befreien und zum Sammelpunkt eskortieren |
+| Höhenlinie | Wachen ausschalten und einen dreistöckigen Wachturm erobern |
 | Flussufer | Vom südlichen Dorf die Vorposten passieren, Fähre sichern und ans andere Ufer übersetzen |
+| Feldstellungen | Alle Gegner in den Feldstellungen ausschalten |
+| Straßensperre | Einen Militärkonvoi abfangen und seine drei Fahrzeuge zerstören |
 
-Die drei Sicherungseinsätze besitzen je drei Funkpunkte und neun Gegner. **Flussufer** besitzt 15 Gegner: sechs an drei Vorposten, sechs an der südlichen Fährseite und drei am anderen Ufer. Vorposten lassen sich umgehen oder bekämpfen. Wegpunkt A wird beim Erreichen bestätigt; für B müssen die sechs Fährwachen besiegt und danach E fünf Sekunden gehalten werden. Anschließend die Fähre mit E starten; die Ankunft am gegenüberliegenden Ufer erfüllt C. Die Missionsauswahl zeigt Route, Wegpunkte und Aktionen auf der Karte. **M** zeigt im Einsatz die Verbindung zum nächsten aktiven Wegpunkt und die weitere Zielreihenfolge.
+**Funkstille** besitzt drei Flaggenziele. **Dorfpatrouille** hat ein Rettungsziel, **Höhenlinie** ein Turmziel. Anzahl und Art aller Ziele sind im Editor einstellbar. **Flussufer** besitzt 15 Gegner: sechs an drei Vorposten, sechs an der südlichen Fährseite und drei am anderen Ufer. Vorposten lassen sich umgehen oder bekämpfen. Wegpunkt A wird beim Erreichen bestätigt; für B müssen die sechs Fährwachen besiegt und danach E fünf Sekunden gehalten werden. Anschließend die Fähre mit E starten; die Ankunft am gegenüberliegenden Ufer erfüllt C. Die Missionsauswahl zeigt Route, Wegpunkte und Aktionen auf der Karte. **M** zeigt im Einsatz die Verbindung zum nächsten aktiven Wegpunkt und die weitere Zielreihenfolge.
 
 | Primärwaffe | Magazin | Schaden | Schussabstand | Reichweite |
 |---|---:|---:|---:|---:|
@@ -82,7 +86,7 @@ Feldausrüstung bietet normales Tempo und 100 Lebenspunkte. Die Schutzweste erh�
 
 ## Spielen
 
-In den Sicherungseinsätzen drei Funkpunkte A, B und C aktivieren. Innerhalb von 12 m **E fünf Sekunden halten**. Neun einfache Gegner bewachen die Punkte. Alle Spieler arbeiten zusammen; Funkpunkte und Gegner sind gemeinsam. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen überträgt vorhandene Reserve ins Magazin; bei leerer Reserve bleibt es leer. Es gibt keinen Friendly Fire. Nach Erfüllung aller Ziele öffnet sich die Auswahl „Mission neu starten“, „Weiterspielen“ und „Zurück zum Hauptmenü“. Weiterspielen lässt den Einsatz geöffnet. Im LAN startet der Host die Mission gemeinsam für die verbundenen Spieler neu; Gäste wählen zwischen Weiterspielen und Hauptmenü. Die Simulation läuft hinter der Auswahl weiter. Neustart des Hosts/Servers setzt die Mission zurück.
+Flaggen und Posten werden innerhalb ihres Zielradius mit **E fünf Sekunden halten** gesichert. Geiseln werden mit E befreit und zum Sammelpunkt begleitet. Wachtürme werden auf der oberen Plattform erobert. Fahrzeuge nehmen Schuss- und Granatenschaden. Alle Spieler arbeiten gemeinsam an den Missionszielen. Spieler erhalten nach fünf Sekunden einen Respawn. Gegner reagieren sichtbar auf Treffer, fallen beim Tod um und bleiben bis zum Missionsende liegen. Gegner erscheinen nicht erneut. Nachladen überträgt vorhandene Reserve ins Magazin; bei leerer Reserve bleibt es leer. Zwischen Spielern gibt es kein Friendly Fire. Nach Erfüllung aller Ziele öffnet sich die Auswahl „Mission neu starten“, „Weiterspielen“ und „Zurück zum Hauptmenü“. Weiterspielen lässt den Einsatz geöffnet. Im LAN startet der Host die Mission gemeinsam für die verbundenen Spieler neu; Gäste wählen zwischen Weiterspielen und Hauptmenü. Die Simulation läuft hinter der Auswahl weiter. Neustart des Hosts/Servers setzt die Mission zurück.
 
 | Taste | Aktion |
 |---|---|
@@ -223,9 +227,9 @@ Entfernung und Sichtdeckung dämpfen sie. Der Regler **Stimmen** kann sie stumms
 ./run.sh --server
 ```
 
-Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer verwenden **Netzwerkprotokoll FF11**, dieselbe **DCMAP015-Karte** und dieselben Missionsskripte. Der Verbindungsaufbau prüft Karte und Missionskatalog über ihre Prüfsummen. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
+Standard: **UDP 26770**, mit `--port` konfigurierbar. Die Firewall des Hosts muss diesen Port erlauben; das Spiel verändert sie nicht. Alle Teilnehmer verwenden **Netzwerkprotokoll FF12**, dieselbe **DCMAP015-Karte** und dieselben Missionsskripte. Der Verbindungsaufbau prüft Karte und Missionskatalog über ihre Prüfsummen. Unterstützt werden ein Host plus 15 Clients beziehungsweise 15 Spieler am eigenständigen Server.
 
-Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; Figurensnapshots benötigen 1.452 Byte, Einschlagspuren höchstens 1.304 Byte und getrennte Leuchtspurpakete höchstens 920 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
+Die Simulation läuft mit 60 Hz, Figurenzustände werden mit 20 Hz und Client-Eingaben mit höchstens 30 Hz übertragen. Einschlagspuren laufen in getrennten Datagrammen bei Änderungen und einmal pro Sekunde zur erneuten Synchronisierung; Figurensnapshots benötigen 1.408 Byte, bis zu 16 Ziele werden in einem zusätzlichen Paket mit maximal 284 Byte übertragen. Missionsobjekte laufen in Gruppen von 16 mit maximal 544 Byte je Paket; Einschlagspuren höchstens 1.304 Byte und getrennte Leuchtspurpakete höchstens 920 Byte. Der Server entscheidet über Bewegung, Kollision, Treffer, Gegner und Missionsfortschritt. Inaktive Eingaben halten nach 0,3 s an; Verbindungen laufen nach 12 s aus, Clients versuchen erneut zu verbinden. Dies ist ein LAN-Prototyp mit geglätteter Kamera, ohne Client-Vorhersage, Lag-Kompensation, Serverliste, NAT-Vermittlung oder Verschlüsselung.
 
 ## Darstellung und Speicher
 

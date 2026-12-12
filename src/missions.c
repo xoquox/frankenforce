@@ -12,7 +12,6 @@ Mission missions[MAX_MISSIONS];
 int mission_count;
 static lua_State *states[MAX_MISSIONS];
 static Mission *reading;
-static int goal_count;
 static char last_error[256];
 static float tick_dt;
 static int executing;
@@ -44,15 +43,28 @@ static int enemy(lua_State *L){
   if(reading->enemy_count==BOTS)lua_error(L,"enemy limit");
   MissionEnemy *e=&reading->enemies[reading->enemy_count++];
   e->x=number(L,1);e->z=number(L,2);e->yaw=number(L,3);
-  e->weapon=integer(L,4,0,PRIMARY_COUNT-1);e->kit=integer(L,5,0,KIT_COUNT-1);e->face=integer(L,6,0,FACE_COUNT-1);return 0;
+  e->weapon=integer(L,4,0,PRIMARY_COUNT-1);e->kit=integer(L,5,0,KIT_COUNT-1);e->face=integer(L,6,0,FACE_COUNT-1);e->height=lua_isnull(L,7)?0:number(L,7);return 0;
 }
 static int goal(lua_State *L){
-  if(goal_count==OBJECTIVES)lua_error(L,"objective limit");
-  MissionGoal *g=&reading->goals[goal_count++];g->x=number(L,1);g->z=number(L,2);g->kind=integer(L,3,0,3);
-  string(L,4,g->label,sizeof g->label);return 0;
+  if(reading->goal_count==MAX_OBJECTIVES)lua_error(L,"objective limit");
+  MissionGoal *g=&reading->goals[reading->goal_count++];g->x=number(L,1);g->z=number(L,2);g->kind=integer(L,3,0,GOAL_TYPES-1);
+  string(L,4,g->label,sizeof g->label);g->target=lua_isnull(L,5)?0:integer(L,5,0,MISSION_OBJECTS);
+  g->radius=lua_isnull(L,6)?0:number(L,6);if(g->radius<0 || g->radius>200)lua_error(L,"invalid goal radius");return 0;
+}
+static int object(lua_State *L){
+  if(reading->object_count==MISSION_OBJECTS)lua_error(L,"object limit");
+  MissionObject*d=&reading->objects[reading->object_count++];d->kind=integer(L,1,0,OBJECT_TYPES-1);
+  d->x=number(L,2);d->z=number(L,3);d->yaw=number(L,4);d->speed=lua_isnull(L,5)?0:number(L,5);
+  if(d->speed<0 || d->speed>20)lua_error(L,"invalid vehicle speed");
+  return 0;
+}
+static int object_route(lua_State *L){
+  int i=integer(L,1,1,reading->object_count)-1;MissionObject*d=&reading->objects[i];
+  if(d->route_count==OBJECT_ROUTES)lua_error(L,"vehicle route limit");
+  d->route[d->route_count++]=(Point){number(L,2),number(L,3)};return 0;
 }
 static int waypoint(lua_State *L){if(reading->waypoint_count==32)lua_error(L,"waypoint limit");reading->waypoints[reading->waypoint_count++]=(Point){number(L,1),number(L,2)};return 0;}
-static int ferry_lock(lua_State *L){reading->ferry_goal=integer(L,1,1,OBJECTIVES)-1;return 0;}
+static int ferry_lock(lua_State *L){reading->ferry_goal=integer(L,1,1,MAX_OBJECTIVES)-1;return 0;}
 static int done(lua_State *L){runtime(L);int k=integer(L,1,1,OBJECTIVES)-1;if(game.objectives[k].done)lua_pushnumber(L,1);else lua_pushnil(L);return 1;}
 static int complete(lua_State *L){runtime(L);game.objectives[integer(L,1,1,OBJECTIVES)-1].done=1;return 0;}
 static int near(lua_State *L){runtime(L);int k=integer(L,1,1,OBJECTIVES)-1;float r=number(L,2);int yes=0;
@@ -65,43 +77,32 @@ static int secure(lua_State *L){runtime(L);int k=integer(L,1,1,OBJECTIVES)-1;Obj
   o->progress=using?o->progress+tick_dt:fmaxf(0,o->progress-tick_dt*.3f);if(o->progress>=5)o->done=1;return 0;
 }
 static int arrived(lua_State *L){runtime(L);int yes=0;for(int i=0;i<PLAYERS;i++){Actor*a=&game.actors[i];Objective*o=&game.objectives[2];if(a->active && a->hp>0 && game.ferry_position>.98f && (game.ferry_passengers&(1u<<i)) && hypotf(a->x-o->x,a->z-o->z)<14)yes=1;}if(yes)lua_pushnumber(L,1);else lua_pushnil(L);return 1;}
-static int update_goal(lua_State *L){
-  runtime(L);int k=integer(L,1,1,OBJECTIVES)-1;Objective*o=&game.objectives[k];
-  const MissionGoal*g=&missions[game.mission].goals[k];
-  if(o->done)return 0;
-  if(g->kind==0)return secure(L);
-  if(g->kind==2){
-    if(k && !game.objectives[k-1].done)return 0;
-    for(int i=PLAYERS;i<ACTORS;i++){Actor*a=&game.actors[i];if(a->active && a->hp>0 && hypotf(a->x-o->x,a->z-o->z)<65)return 0;}
-    return secure(L);
-  }
-  for(int i=0;i<PLAYERS;i++){
-    Actor*a=&game.actors[i];if(!a->active || a->hp<=0)continue;
-    if(g->kind==1 && hypotf(a->x-o->x,a->z-o->z)<32)o->done=1;
-    if(g->kind==3 && (!k || game.objectives[k-1].done) && game.ferry_position>.98f && (game.ferry_passengers&(1u<<i)) && hypotf(a->x-o->x,a->z-o->z)<14)o->done=1;
-  }
-  return 0;
-}
+static int update_goal(lua_State *L){runtime(L);mission_goal_update(integer(L,1,1,game.goal_count)-1,tick_dt);return 0;}
+static int object_hp(lua_State *L){runtime(L);lua_pushnumber(L,game.objects[integer(L,1,1,game.object_count)-1].hp);return 1;}
+static int object_state(lua_State *L){runtime(L);lua_pushnumber(L,game.objects[integer(L,1,1,game.object_count)-1].state);return 1;}
+static int fail_mission(lua_State *L){runtime(L);game.failed=lua_isnull(L,1)?1:integer(L,1,1,3);return 0;}
 static void global(lua_State *L,const char *name,float value){lua_pushnumber(L,value);lua_setglobal(L,name);}
 static lua_State *load(const char *path,Mission *out){
   char native[256],buffer[65537];ff_native_path(native,sizeof native,path);FILE*f=fopen(native,"rb");if(!f)return NULL;
   size_t n=fread(buffer,1,sizeof buffer,f);int bad=ferror(f);fclose(f);if(bad || n==sizeof buffer || !n || (unsigned char)buffer[0]==27)return NULL;
   memset(out,0,sizeof *out);out->ferry_goal=-1;snprintf(out->path,sizeof out->path,"%s",path);
   out->hash=(uint32_t)crc32(0,(const unsigned char*)buffer,(uInt)n);
-  lua_State *L=lua_open(256);if(!L)return NULL;L->ff_budget=200000;reading=out;goal_count=0;last_error[0]=0;
+  lua_State *L=lua_open(256);if(!L)return NULL;L->ff_budget=200000;reading=out;last_error[0]=0;
   lua_mathlibopen(L);
   lua_register(L,LUA_ERRORMESSAGE,error_message);
-  lua_register(L,"mission",meta);lua_register(L,"start",start);lua_register(L,"enemy",enemy);lua_register(L,"goal",goal);lua_register(L,"waypoint",waypoint);lua_register(L,"ferry_lock",ferry_lock);
-  lua_register(L,"update_goal",update_goal);lua_register(L,"done",done);lua_register(L,"complete",complete);lua_register(L,"near",near);lua_register(L,"alive",alive);lua_register(L,"secure",secure);lua_register(L,"arrived",arrived);
+  lua_register(L,"mission",meta);lua_register(L,"start",start);lua_register(L,"enemy",enemy);lua_register(L,"goal",goal);lua_register(L,"waypoint",waypoint);lua_register(L,"ferry_lock",ferry_lock);lua_register(L,"object",object);lua_register(L,"object_route",object_route);
+  lua_register(L,"object_hp",object_hp);lua_register(L,"object_state",object_state);lua_register(L,"fail",fail_mission);lua_register(L,"update_goal",update_goal);lua_register(L,"done",done);lua_register(L,"complete",complete);lua_register(L,"near",near);lua_register(L,"alive",alive);lua_register(L,"secure",secure);lua_register(L,"arrived",arrived);
   global(L,"map_spawn_x",map.spawn_x);global(L,"map_spawn_z",map.spawn_z);
   for(int i=0;i<4;i++){char key[24];snprintf(key,sizeof key,"ferry_%d",i+1);global(L,key,map.ferry_route[i]);}
   int status=lua_dobuffer(L,buffer,n,path);
   lua_getglobal(L,"on_tick");int has_tick=lua_isfunction(L,-1);lua_pop(L,1);
-  if(status || !has_tick || goal_count!=OBJECTIVES || !out->name[0] || !out->map_path[0]){
+  if(status || !has_tick || out->ferry_goal>=out->goal_count || !out->name[0] || !out->map_path[0]){
     fprintf(stderr,"Mission %s: %s\n",path,last_error[0]?last_error:"invalid mission");lua_close(L);return NULL;
   }
   /* Declarations are closed before runtime callbacks can mutate their storage. */
-  const char *decl[]={"mission","start","enemy","goal","waypoint","ferry_lock"};for(unsigned i=0;i<sizeof decl/sizeof *decl;i++){lua_pushnil(L);lua_setglobal(L,decl[i]);}
+  const char *decl[]={"mission","start","enemy","goal","waypoint","ferry_lock","object","object_route"};for(unsigned i=0;i<sizeof decl/sizeof *decl;i++){lua_pushnil(L);lua_setglobal(L,decl[i]);}
+  global(L,"goal_count",(float)out->goal_count);
+  for(int i=0;i<out->goal_count;i++)if(out->goals[i].target>out->object_count){lua_close(L);return NULL;}
   return L;
 }
 bool mission_read(const char *path,Mission *out){lua_State*L=load(path,out);if(!L)return false;lua_close(L);return true;}
@@ -125,11 +126,11 @@ failure:
 }
 uint32_t missions_hash(void){uint32_t hash=0;for(int i=0;i<mission_count;i++)hash=hash*16777619u^missions[i].hash;return hash;}
 void mission_tick(float dt){
-  if(game.mission<0 || game.mission>=mission_count)return;
+  if(game.mission<0 || game.mission>=mission_count || game.goal_count!=missions[game.mission].goal_count)return;
   lua_State*L=states[game.mission];if(!L)return;tick_dt=dt;L->ff_budget=20000;
   global(L,"time",game.time);global(L,"dt",dt);lua_getglobal(L,"on_tick");
   if(lua_isfunction(L,-1)){executing=1;if(lua_call(L,0,0)){fprintf(stderr,"Mission: %s\n",last_error);lua_pushnil(L);lua_setglobal(L,"on_tick");}executing=0;}else lua_pop(L,1);
-  game.won=1;for(int k=0;k<OBJECTIVES;k++)if(!game.objectives[k].done)game.won=0;
+  game.won=game.goal_count>0 && !game.failed;for(int k=0;k<OBJECTIVES;k++)if(!game.objectives[k].done)game.won=0;
 }
 static void quote(FILE*f,const char*s){fputc('"',f);for(;*s;s++){if(*s=='"' || *s=='\\')fputc('\\',f);if(*s=='\n')fputs("\\n",f);else if(*s=='\r')fputs("\\r",f);else fputc(*s,f);}fputc('"',f);}
 void mission_restart(int index){
@@ -150,9 +151,13 @@ bool mission_save(const char *path,const Mission*m){
   fprintf(f,"start(%.9g, %.9g)\n",m->spawn_x,m->spawn_z);
   if(m->ferry_goal>=0)fprintf(f,"ferry_lock(%d)\n",m->ferry_goal+1);
   for(int i=0;i<m->waypoint_count;i++)fprintf(f,"waypoint(%.9g, %.9g)\n",m->waypoints[i].x,m->waypoints[i].z);
-  for(int i=0;i<OBJECTIVES;i++){const MissionGoal*g=&m->goals[i];fprintf(f,"goal(%.9g, %.9g, %d, ",g->x,g->z,g->kind);quote(f,g->label);fputs(")\n",f);}
-  for(int i=0;i<m->enemy_count;i++){const MissionEnemy*e=&m->enemies[i];fprintf(f,"enemy(%.9g, %.9g, %.9g, %d, %d, %d)\n",e->x,e->z,e->yaw,e->weapon,e->kit,e->face);}
-  fputs("\n-- LOGIC\n",f);if(logic)fputs(logic,f);else fputs("function on_tick()\n  for i=1,3 do\n    if not done(i) then update_goal(i) end\n  end\nend\n",f);
+  for(int i=0;i<m->goal_count;i++){const MissionGoal*g=&m->goals[i];fprintf(f,"goal(%.9g, %.9g, %d, ",g->x,g->z,g->kind);quote(f,g->label);fprintf(f,", %d, %.9g)\n",g->target,g->radius);}
+  for(int i=0;i<m->enemy_count;i++){const MissionEnemy*e=&m->enemies[i];fprintf(f,"enemy(%.9g, %.9g, %.9g, %d, %d, %d, %.9g)\n",e->x,e->z,e->yaw,e->weapon,e->kit,e->face,e->height);}
+  for(int i=0;i<m->object_count;i++){
+    const MissionObject*d=&m->objects[i];fprintf(f,"object(%d, %.9g, %.9g, %.9g, %.9g)\n",d->kind,d->x,d->z,d->yaw,d->speed);
+    for(int j=0;j<d->route_count;j++)fprintf(f,"object_route(%d, %.9g, %.9g)\n",i+1,d->route[j].x,d->route[j].z);
+  }
+  fputs("\n-- LOGIC\n",f);if(logic)fputs(logic,f);else fputs("function on_tick()\n  for i=1,goal_count do\n    if not done(i) then update_goal(i) end\n  end\nend\n",f);
   int bad=ferror(f);if(fclose(f))bad=1;if(bad){remove(tmp);return false;}
   /* Validate the complete replacement before touching the destination. */
   Mission check;if(!mission_read(tmp,&check)){remove(tmp);return false;}

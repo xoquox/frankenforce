@@ -27,10 +27,10 @@ endif
 endif
 endif
 LUA_SOURCES = $(wildcard vendor/lua/*.c)
-MISSION_SOURCES = src/missions.c $(LUA_SOURCES)
+MISSION_SOURCES = src/missions.c src/mission_scene.c $(LUA_SOURCES)
 SOURCES = $(MISSION_SOURCES) src/main.c src/world.c src/net.c src/render.c src/menu.c src/licenses.c src/platform.c src/udp.c src/video.c src/visuals.c src/audio.c src/midi_output.c
 HEADERS = $(wildcard vendor/lua/*.h) src/game.h src/menu.h src/licenses.h src/platform.h src/udp.h src/video.h src/types.h src/visuals.h src/audio.h src/midi_output.h
-.PHONY: all clean test test-mission-result test-missions test-editor test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
+.PHONY: all clean test test-mission-routes test-mission-expansion test-mission-result test-missions test-editor test-platform test-audio test-combat test-render-cache benchmark-renderer legacy
 TARGET ?= frankenforce
 ifeq ($(OS),Windows_NT)
 TARGET = frankenforce.exe
@@ -44,7 +44,7 @@ $(TARGET): $(SOURCES) $(HEADERS) Makefile
 legacy:
 	$(MAKE) clean
 	$(MAKE) CFLAGS='-Os -std=c99 -Wall -Wextra -fomit-frame-pointer'
-test: $(TARGET) test-mission-result test-missions test-editor test-audio test-combat test-render-cache
+test: $(TARGET) test-mission-expansion test-mission-result test-missions test-editor test-audio test-combat test-render-cache
 	SDL_AUDIODRIVER=dummy FRANKENFORCE_MIDI_DEVICE=none ./$(TARGET) --self-test
 	python3 tests/geometry_test.py
 	python3 tests/village_test.py
@@ -91,3 +91,19 @@ build/mission-result-test: tests/mission_result_test.c $(SOURCES) $(HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mission_result_test.c $(filter-out src/main.c,$(SOURCES)) -Isrc -o build/mission-result-test $(LDFLAGS) $(LDLIBS)
 test-mission-result: build/mission-result-test
 	python3 tests/mission_result.py
+
+build/mission-expansion-test: tests/mission_expansion_test.c $(MISSION_SOURCES) src/world.c $(HEADERS)
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mission_expansion_test.c src/world.c $(MISSION_SOURCES) src/platform.c src/video.c -Isrc -o $@ $(LDFLAGS) $(LDLIBS)
+test-mission-expansion: build/mission-expansion-test
+	python3 tests/mission_expansion.py
+
+build/mission-routes-test: tests/mission_routes_test.c $(MISSION_SOURCES) src/world.c $(HEADERS)
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mission_routes_test.c src/world.c $(MISSION_SOURCES) src/platform.c src/video.c -Isrc -o $@ $(LDFLAGS) $(LDLIBS)
+test-mission-routes: build/mission-routes-test
+	./build/mission-routes-test
+
+build/mission-scene-capture: tests/mission_scene_capture.c $(MISSION_SOURCES) src/world.c src/render.c $(HEADERS)
+	mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/mission_scene_capture.c src/world.c $(MISSION_SOURCES) src/render.c src/visuals.c src/platform.c src/video.c -Isrc -o $@ $(LDFLAGS) $(LDLIBS)

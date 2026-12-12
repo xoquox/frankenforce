@@ -468,6 +468,9 @@ UiAction menu_event(Menu *u, const FFEvent *e, const View *v, int mx, int my) {
     return UI_NONE;
   Layout l;
   layout(u, v, &l);
+  if(e->type==FF_MOUSEWHEEL && u->page==UI_MISSIONS && MISSION_COUNT){
+    int delta=e->data.wheel.y>0?-1:1;u->mission=(u->mission+delta+MISSION_COUNT)%MISSION_COUNT;u->selected=u->mission;return UI_NONE;
+  }
   if (e->type == FF_TEXTINPUT && u->editing) {
     char *text = u->selected == 0 ? u->address : u->port;
     size_t capacity = u->selected == 0 ? sizeof u->address : sizeof u->port;
@@ -614,10 +617,10 @@ static void figure_preview(View *v,const Menu *u,int x0,int y0,int width,int hei
   }
 }
 static void briefing_map(View *v,const View *source,int mission,int x0,int y0) {
-  float x,z;Point goals[OBJECTIVES];mission_points(mission,&x,&z,goals);
-  Point path[36]={{x,z}};int count=1;
+  float x,z;Point goals[MAX_OBJECTIVES];mission_points(mission,&x,&z,goals);
+  Point path[1+32+MAX_OBJECTIVES]={{x,z}};int count=1;
   for(int i=0;i<missions[mission].waypoint_count;i++)path[count++]=missions[mission].waypoints[i];
-  for(int k=0;k<OBJECTIVES;k++)path[count++]=goals[k];
+  for(int k=0;k<missions[mission].goal_count;k++)path[count++]=goals[k];
   float xmin=x,xmax=x,zmin=z,zmax=z;
   for(int i=1;i<count;i++){xmin=fminf(xmin,path[i].x);xmax=fmaxf(xmax,path[i].x);zmin=fminf(zmin,path[i].z);zmax=fmaxf(zmax,path[i].z);}
   float scale=fmaxf((xmax-xmin+240)/256,(zmax-zmin+240)/104),cx=(xmin+xmax)*.5f,cz=(zmin+zmax)*.5f;
@@ -632,7 +635,7 @@ static void briefing_map(View *v,const View *source,int mission,int x0,int y0) {
     if(i){int dx=px-previous_x,dy=py-previous_y,steps=abs(dx)>abs(dy)?abs(dx):abs(dy);for(int k=0;k<=steps;k++)fill(v,previous_x+(steps?dx*k/steps:0),previous_y+(steps?dy*k/steps:0),1,1,0xffe6ce8c);}
     fill(v,px-2,py-2,5,5,i?0xffe6ce8c:0xffd5ecce);
     if(i==0)text_draw(v,px+5,py-4,"START",0xffe0e9ce,1);
-    else if(i>=count-OBJECTIVES){char label[2]={(char)('A'+i-(count-OBJECTIVES)),0};text_draw(v,px+5,(int)clampf(py+(i==count-1?-12:i==count-2?5:-4),y0,y0+95),label,0xffefe3b5,1);}
+    else if(i>=count-missions[mission].goal_count){char label[2]={(char)('A'+i-(count-missions[mission].goal_count)),0};text_draw(v,px+5,(int)clampf(py+(i==count-1?-12:i==count-2?5:-4),y0,y0+95),label,0xffefe3b5,1);}
     previous_x=px;previous_y=py;
   }
 }
@@ -670,7 +673,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       : u->page == UI_AUDIO      ? "TON UND MIDI-MUSIK"
       : u->page == UI_SETTINGS   ? "EINSTELLUNGEN"
       : u->page == UI_LICENSE    ? "LIZENZ / QUELLEN UND VOLLSTAENDIGE TEXTE"
-      : u->page == UI_SUCCESS    ? "MISSION ERFUELLT"
+      : u->page == UI_SUCCESS    ? (game.failed?"MISSION GESCHEITERT":"MISSION ERFUELLT")
       : u->page == UI_CONNECTING ? "VERBINDUNG WIRD AUFGEBAUT"
       : u->page == UI_INGAME     ? "EINSATZMENUE / SIMULATION LAEUFT WEITER"
       : u->page == UI_LEAVE      ? "EINSATZ WIRKLICH VERLASSEN?"
@@ -699,11 +702,12 @@ void menu_draw(View *view, const Menu *u, const char *status) {
       paragraph(v, l.x + 316, l.y + 280, status, 42, muted);
   }
   if (u->page == UI_MISSIONS) {
+    text_draw(v,l.x+20,l.y+77,"MAUSRAD / PFEILE: MISSION WAEHLEN",muted,1);
     text_draw(v, l.x + 312, l.y + 98, missions[u->mission].route, gold, 1);
     paragraph(v, l.x + 312, l.y + 122, missions[u->mission].description, 42,
               pale);
     briefing_map(v,view,u->mission,l.x+312,l.y+168);
-    for(int k=0;k<OBJECTIVES;k++)text_draw(v,l.x+312,l.y+280+k*10,mission_action(u->mission,k),muted,1);
+    for(int k=0;k<missions[u->mission].goal_count && k<3;k++)text_draw(v,l.x+312,l.y+280+k*10,mission_action(u->mission,k),muted,1);
   }
   if (u->page == UI_LOADOUT) {
     char stats[100];Actor equipment={.weapon=u->weapon,.kit=u->kit,.secondary=u->secondary,.utility=u->utility};inventory_init(&equipment);
@@ -733,7 +737,7 @@ void menu_draw(View *view, const Menu *u, const char *status) {
               muted, 1);
   if(u->page==UI_SUCCESS){
     text_draw(v,l.x+20,l.y+100,missions[game.mission].name,pale,2);
-    paragraph(v,l.x+20,l.y+130,"Wie soll es weitergehen?",86,muted);
+    paragraph(v,l.x+20,l.y+130,game.failed==1?"Eine Geisel wurde getoetet.":game.failed==2?"Der Konvoi hat das Einsatzgebiet verlassen.":"Wie soll es weitergehen?",86,muted);
   }
   if (u->page == UI_CONNECTING) {
     paragraph(v, l.x + 20, l.y + 110, status, 88, pale);

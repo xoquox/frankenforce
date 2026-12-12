@@ -2,3 +2,5 @@ missions/funkstille.lua
 missions/dorfpatrouille.lua
 missions/hoehenlinie.lua
 missions/flussufer.lua
+missions/feldstellungen.lua
+missions/strassensperre.lua

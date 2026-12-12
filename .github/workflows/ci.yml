@@ -14,7 +14,9 @@ jobs:
       - name: Build native SDL 1.2
         run: python3 scripts/build-sdl12.py
       - name: Build CPU renderer and test SDL 1.2 integration
-        run: make all build/mission-result-test test-platform test-audio test-combat SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+        run: make all build/mission-expansion-test build/mission-result-test test-platform test-audio test-combat SDL_CONFIG="$PWD/build/sdl12/bin/sdl-config" SDL_LIBS="$(build/sdl12/bin/sdl-config --static-libs)"
+      - name: Variable goals, mission objects, convoy and three-floor tower
+        run: python3 tests/mission_expansion.py
       - name: Completion choices and shared mission restart
         run: python3 tests/mission_result.py --synthetic
       - name: Mission editor mouse placement, save and game loading
@@ -34,6 +36,7 @@ jobs:
           python3 tests/osm_test.py
       - name: Synthetic water and ferry multiplayer checks
         run: |
+          python3 tests/mission_scene_network.py
           python3 tests/arsenal_network.py
           python3 tests/swimming_network.py
           python3 tests/ferry_network.py

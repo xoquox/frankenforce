@@ -9,13 +9,18 @@
 #define PLAYERS 16
 #define BOTS 15
 #define ACTORS (PLAYERS + BOTS)
-#define OBJECTIVES 3
+#define MAX_OBJECTIVES 16
+#define OBJECTIVES game.goal_count
+#define MISSION_OBJECTS 48
+#define OBJECT_ROUTES 16
+#define SCENE_PARTS 4096
+#define SCENE_REFS 20000
 #define PORT 26770
-#define PROTOCOL 11
+#define PROTOCOL 12
 #define FACE_COUNT 16
 #define IMPACTS 64
 #define TRACERS 32
-#define MAX_BUILDINGS 20000
+#define MAX_BUILDINGS 24000
 #define MAX_MISSIONS 32
 #define MISSION_COUNT mission_count
 #define PRIMARY_COUNT 4
@@ -42,7 +47,7 @@ typedef struct {
   float nx, ny, nz, plane, shade;
 } Face;
 /* Semantic profiles stored in the upper 16 bits of the map variant. */
-enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE, FERRY, INTERIOR, RAIL };
+enum { HOUSE, BARN, GARAGE, CHURCH, WALL, ASPHALT, GRAVEL, PAVING, TIMBER, TOWER, PROP, VEHICLE, BRIDGE, FERRY, INTERIOR, RAIL, MISSION_MESH };
 #define SURVEYED_GEOMETRY 0x8000u
 #define BUILDING_STYLE(b) ((b)->variant >> 16)
 static inline bool ground_surface(unsigned style) {
@@ -88,6 +93,8 @@ typedef struct {
   TerrainMip mips[8];
   float ferry_route[7];
   int ferry_building;
+  uint32_t scene_base, base_refs, building_capacity, ref_capacity;
+  int32_t *scene_heads;
   size_t memory_bytes;
 } Map;
 static inline uint32_t color32(uint16_t c) {
@@ -95,17 +102,43 @@ static inline uint32_t color32(uint16_t c) {
   return 0xff000000u | ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) |
          (b << 3 | b >> 2);
 }
-typedef struct { float x,z,yaw; int weapon,kit,face; } MissionEnemy;
-typedef struct { float x,z; int kind; char label[80]; } MissionGoal;
+enum { GOAL_CAPTURE,GOAL_REACH,GOAL_CLEAR,GOAL_FERRY,GOAL_RESCUE,GOAL_TOWER,GOAL_ELIMINATE,GOAL_DESTROY,GOAL_TYPES };
+enum { OBJ_TOWER,OBJ_TRUCK,OBJ_PICKUP,OBJ_AMMO,OBJ_BARRIER,OBJ_SANDBAGS,OBJ_WIRE,OBJ_HOSTAGE,OBJ_CRATE,OBJ_TANKTRAP,OBJECT_TYPES };
+enum { HOSTAGE_BOUND,HOSTAGE_FOLLOW,HOSTAGE_SAFE,OBJECT_ESCAPED=4 };
+typedef struct { float x,z,yaw; int weapon,kit,face; float height; } MissionEnemy;
+typedef struct { float x,z; int kind; char label[80]; int target; float radius; } MissionGoal;
+typedef struct {
+  float x,z,yaw,speed;int kind,route_count;
+  Point route[OBJECT_ROUTES];
+} MissionObject;
+typedef struct { float x,y,z,yaw,hp,stride; int state,route,follow,uses; } ObjectState;
 typedef struct {
   char name[64], description[256], route[96], map_path[192], path[192];
   float spawn_x,spawn_z;
-  MissionGoal goals[OBJECTIVES];
+  MissionGoal goals[MAX_OBJECTIVES];
   MissionEnemy enemies[BOTS];
+  MissionObject objects[MISSION_OBJECTS];
   Point waypoints[32];
-  int enemy_count,waypoint_count,ferry_goal;
+  int goal_count,enemy_count,waypoint_count,object_count,ferry_goal;
   uint32_t hash;
 } Mission;
+const char *mission_goal_type(int kind);
+const char *mission_object_type(int kind);
+void mission_scene_begin(void);
+void mission_scene_prepare(const Mission *mission);
+void mission_scene_clear(void);
+void mission_scene_sync(void);
+void mission_scene_step(float dt);
+bool mission_goal_update(int goal,float dt);
+int mission_object_at(float x,float z,float radius);
+int mission_object_ray(float x,float y,float z,float dx,float dy,float dz,float *distance);
+void mission_object_damage(int object,float damage);
+void mission_object_blast(float x,float y,float z,float damage);
+void world_face_normal(Face *face);
+bool world_scene_reserve(unsigned count);
+bool world_scene_reindex(void);
+bool actor_can_place(float x,float z,float feet,float height);
+bool building_blocks(const Building *b,float x,float z,float feet,float height);
 extern int mission_count;
 bool missions_load(const char *index_path);
 bool mission_read(const char *path,Mission *out);
@@ -126,7 +159,7 @@ typedef struct {
 extern Mission missions[MAX_MISSIONS];
 extern const Weapon weapons[WEAPON_COUNT];
 extern const Kit kits[KIT_COUNT];
-void mission_points(int mission,float *x,float *z,Point goals[OBJECTIVES]);
+void mission_points(int mission,float *x,float *z,Point goals[MAX_OBJECTIVES]);
 const char *mission_action(int mission,int goal);
 int mission_next(void);
 typedef struct {
@@ -184,7 +217,9 @@ typedef struct {
   Blast blasts[SMOKES];
   uint32_t blast_serial;
   uint32_t ferry_passengers;
-  Objective objectives[OBJECTIVES];
+  Objective objectives[MAX_OBJECTIVES];
+  ObjectState objects[MISSION_OBJECTS];
+  int goal_count,object_count,failed;
   float ferry_position, ferry_target;
   float time;
   uint32_t tick, round, round_tick;

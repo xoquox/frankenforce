@@ -30,7 +30,7 @@ end
 
 -- LOGIC
 function on_tick()
-  if near(1,32) then complete(1) end
-  if done(1) and alive(7,12)==0 then secure(2) end
-  if done(2) and arrived() then complete(3) end
+  for i=1,goal_count do
+    if not done(i) then update_goal(i) end
+  end
 end
