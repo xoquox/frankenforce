@@ -628,7 +628,7 @@
     },
     {
       "path": "tests/arsenal_network.py",
-      "sha256": "02095f559141c6ba2e66c2689b64fad405f0cde135d7afd7da604650d62a027c"
+      "sha256": "e83c3095f138344cae300768ad794d8c7ec8173e47aa1c251ab5f5b54478c6d8"
     },
     {
       "path": "tests/audio_integration.py",
@@ -656,7 +656,7 @@
     },
     {
       "path": "tests/ferry_network.py",
-      "sha256": "26d2e0299fa362aa0510ecf7af71b624bdcb8caf55128e8919c5bff37b162a65"
+      "sha256": "1d0e8b9375b81552ee9da16bec40fd16da44e37b178d8d40ae8627be4d24bdca"
     },
     {
       "path": "tests/forest_test.py",
@@ -680,7 +680,7 @@
     },
     {
       "path": "tests/integration.py",
-      "sha256": "31118aaa58d69dfc538d06675e71fc13c507313e1fbfdcc231734f6abcdbd7bc"
+      "sha256": "81abf41c0b2a7f1b94d123ffa69b45a5896656c9fe0809d70ff2c36f3711a8da"
     },
     {
       "path": "tests/mission_expansion.py",
@@ -740,7 +740,7 @@
     },
     {
       "path": "tests/swimming_network.py",
-      "sha256": "a64aa8c7b1f982d8f8616f699531ebdb781aeecbf62293bfdd28251db2873ebf"
+      "sha256": "3c575a8cc1a30bb3d15c4c6798370f046bc7fd718e448778db53852117ddd52d"
     },
     {
       "path": "tests/transit_test.py",

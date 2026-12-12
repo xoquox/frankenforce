@@ -1,12 +1,13 @@
 """Real UDP water entry, replicated swim phase and authoritative weapon lock."""
 import gzip,json,os,re,socket,struct,subprocess,tempfile,time
 from pathlib import Path
-from integration import header,receive
+from integration import header,receive,mission_fixture
 ROOT=Path(__file__).resolve().parents[1]
 
 def run():
     with tempfile.TemporaryDirectory(prefix='frankenforce-swim-net-') as name:
         folder=Path(name);terrain=folder/'pond.gz';n=2048
+        mission_fixture(folder,'pond.gz')
         kind=bytearray(n*n)
         for z in range(1027,1040):kind[z*n+1015:z*n+1035]=bytes([4])*20
         with gzip.open(terrain,'wb') as f:
@@ -16,7 +17,7 @@ def run():
             probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
         env=dict(os.environ,FRANKENFORCE_CONFIG=str(folder/'settings.cfg'))
         with (folder/'server.log').open('w') as log:
-            server=subprocess.Popen([str(ROOT/'frankenforce'),'--server','--map',str(terrain),'--port',str(port),'--seconds','12'],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+            server=subprocess.Popen([str(ROOT/'frankenforce'),'--server','--map',str(terrain),'--port',str(port),'--seconds','12'],cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT)
             try:
                 deadline=time.monotonic()+6
                 while 'SERVER READY' not in (folder/'server.log').read_text():

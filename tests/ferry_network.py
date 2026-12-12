@@ -3,18 +3,19 @@ import gzip,os,re,socket,struct,subprocess,tempfile,time,sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from mapbuilder.bridges import box
-from integration import BIN,ROOT,header,receive
+from integration import BIN,ROOT,header,receive,mission_fixture
 
 def run():
     with tempfile.TemporaryDirectory(prefix='frankenforce-ferry-') as name:
         temp=Path(name);n=2048;boat=bytearray(box([(2049,2052),(2061,2052),(2061,2058),(2049,2058)],[.1]*4,.1));struct.pack_into('<I',boat,32,13<<16)
+        mission_fixture(temp,'map.gz')
         with gzip.open(temp/'map.gz','wb') as f:
             f.write(struct.pack('<8sI7dI',b'DCMAP013',n,2.,0.,4096.,0.,0.,2055.,2055.,0));f.write(bytes(n*n*2));f.write(struct.pack('<H',0x6b4d)*(n*n));f.write(bytes(n*n));f.write(struct.pack('<I',1));f.write(boat);f.write(struct.pack('<I7f',0,2055.,2055.,2055.,2067.,.1,12.,6.))
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as reserve:
             reserve.bind(('127.0.0.1',0));port=reserve.getsockname()[1]
         env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='dummy',FRANKENFORCE_MIDI_DEVICE='none')
         with (temp/'server.log').open('w') as log:
-            server=subprocess.Popen([BIN,'--server','--map',str(temp/'map.gz'),'--port',str(port),'--seconds','14','--no-audio'],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+            server=subprocess.Popen([BIN,'--server','--map',str(temp/'map.gz'),'--port',str(port),'--seconds','14','--no-audio'],cwd=temp,env=env,stdout=log,stderr=subprocess.STDOUT)
             try:
                 deadline=time.monotonic()+5
                 while 'SERVER READY' not in (temp/'server.log').read_text():

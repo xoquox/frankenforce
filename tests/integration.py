@@ -4,6 +4,13 @@ import os, json, pathlib, re, socket, struct, subprocess, tempfile, time
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 BIN=os.environ.get('FRANKENFORCE_BINARY',str(ROOT/'frankenforce'))
 
+def mission_fixture(folder,map_name):
+    missions=folder/'missions';missions.mkdir()
+    (missions/'index.txt').write_text('missions/network.lua\n')
+    (missions/'network.lua').write_text(
+        'mission("NETZTEST", "NETZTEST", "SEKTOR", '+json.dumps(map_name)+')\n'
+        'start(map_spawn_x,map_spawn_z)\nfunction on_tick() end\n')
+
 def header(kind,player,seq,token,map_hash):
     return b'FF12'+bytes([12,kind,player,0])+struct.pack('!IIII',seq,token,map_hash,0)
 

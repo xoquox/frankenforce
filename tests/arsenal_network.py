@@ -1,17 +1,18 @@
 """Authoritative four-slot inventory and physical projectiles over real UDP."""
 import gzip,os,re,socket,struct,subprocess,tempfile,time
 from pathlib import Path
-from integration import header,receive
+from integration import header,receive,mission_fixture
 ROOT=Path(__file__).resolve().parents[1]
 def run():
     with tempfile.TemporaryDirectory(prefix='frankenforce-arsenal-net-') as name:
         folder=Path(name);terrain=folder/'flat.gz';n=2048
+        mission_fixture(folder,'flat.gz')
         with gzip.open(terrain,'wb') as f:
             f.write(struct.pack('<8sI7dI',b'DCMAP005',n,2.,0.,4096.,0.,0.,2048.,2048.,0));f.write(bytes(n*n*5));f.write(struct.pack('<I',0))
         with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
         env=dict(os.environ,FRANKENFORCE_CONFIG=str(folder/'settings.cfg'))
         with (folder/'server.log').open('w') as log:
-            server=subprocess.Popen([str(ROOT/'frankenforce'),'--server','--map',str(terrain),'--port',str(port),'--seconds','18','--no-audio'],cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT)
+            server=subprocess.Popen([str(ROOT/'frankenforce'),'--server','--map',str(terrain),'--port',str(port),'--seconds','18','--no-audio'],cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT)
             try:
                 deadline=time.monotonic()+6
                 while 'SERVER READY' not in (folder/'server.log').read_text():
